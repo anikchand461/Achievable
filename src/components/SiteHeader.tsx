@@ -147,6 +147,7 @@ export function SiteHeader() {
               <div className="relative" ref={moreRef}>
                 <button
                   type="button"
+                  data-tour="nav-more"
                   onClick={() => {
                     setMoreOpen((v) => !v);
                     setAccountOpen(false);
@@ -237,6 +238,7 @@ export function SiteHeader() {
               <div className="relative hidden sm:block" ref={accountRef}>
                 <button
                   type="button"
+                  data-tour="nav-account"
                   onClick={() => {
                     setAccountOpen((v) => !v);
                     setMoreOpen(false);
@@ -397,6 +399,7 @@ export function SiteHeader() {
             {isAuthed && (
               <button
                 type="button"
+                data-tour="nav-menu"
                 onClick={() => setMobileOpen((v) => !v)}
                 aria-label="Toggle navigation menu"
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-foreground xl:hidden cursor-pointer"
@@ -536,6 +539,7 @@ export function SiteHeader() {
           />
           <OnboardingTour
             userEmail={session?.user?.email}
+            isOwner={Boolean(session?.user?.isOwner)}
             open={tourOpen}
             onClose={() => setTourOpen(false)}
           />

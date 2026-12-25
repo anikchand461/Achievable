@@ -1,114 +1,189 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Compass, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Compass, Menu, X } from "lucide-react";
 
 interface TourStep {
+  id: string;
   target: string;
+  mobileTarget: string;
   title: string;
   description: string;
 }
 
-const TOUR_STEPS: TourStep[] = [
+const BASE_TOUR_STEPS: TourStep[] = [
   {
+    id: "explore",
     target: "nav-explore",
-    title: "Explore curated resources",
+    mobileTarget: "nav-menu",
+    title: "Explore curated library",
     description:
-      "Browse hand-picked courses, sheets, and tools filtered by topic, type, and pricing.",
+      "Browse 48+ hand-picked courses, sheets, tools, and books filtered across 17 topic shelves, types, and pricing.",
   },
   {
+    id: "paths",
     target: "nav-paths",
+    mobileTarget: "nav-menu",
     title: "Follow learning paths",
     description:
-      "Use structured step-by-step roadmaps when you want a clear order instead of guessing.",
+      "Use structured step-by-step roadmaps for CS Foundations, Full-Stack, AI Engineering, and Interviews.",
   },
   {
+    id: "campus",
     target: "nav-campus",
-    title: "Campus Hub",
+    mobileTarget: "nav-menu",
+    title: "Campus Hub & PYQ tools",
     description:
-      "Check in once with your university roll number to unlock PYQs, activity tracker, and SGPA tools.",
+      "Verify your university roll number once to unlock semester PYQ sync, the 100-point MAR tracker, and the SGPA calculator.",
   },
   {
+    id: "hackathons",
+    target: "nav-hackathons",
+    mobileTarget: "nav-menu",
+    title: "Hackathons & deadlines",
+    description:
+      "Track upcoming India and global hackathons with live closing countdowns so you never miss a deadline.",
+  },
+  {
+    id: "more",
+    target: "nav-more",
+    mobileTarget: "nav-menu",
+    title: "This week & how it works",
+    description:
+      "Check fresh weekly resource picks and our 9-point review standards inside More (or the Menu on mobile).",
+  },
+  {
+    id: "search",
     target: "nav-search",
+    mobileTarget: "nav-menu",
     title: "Instant search (⌘K)",
     description:
-      "Press ⌘K (or Ctrl+K) from anywhere to jump straight to any resource, shelf, or hackathon.",
+      "Press ⌘K (Ctrl+K) or tap Search in the menu to jump straight to any resource, shelf, or hackathon.",
   },
   {
+    id: "saved",
     target: "nav-saved",
+    mobileTarget: "nav-menu",
     title: "Your saved picks",
     description:
-      "Bookmark cards as you browse and come back to your saved list anytime here.",
+      "Bookmark any card while browsing and revisit your saved collection anytime here.",
   },
   {
+    id: "submit",
     target: "nav-submit",
+    mobileTarget: "nav-menu",
     title: "Share a resource",
     description:
-      "Found something genuinely useful? Submit it here for the review queue.",
+      "Found a high-signal course, sheet, or tool? Submit it here for owner review and publishing.",
+  },
+  {
+    id: "account",
+    target: "nav-account",
+    mobileTarget: "nav-menu",
+    title: "Account, theme & tour",
+    description:
+      "Switch Light/Dark mode, replay this Quick tour anytime, or sign out from your account menu.",
   },
 ];
 
-interface SpotlightRect {
+const ADMIN_TOUR_STEP: TourStep = {
+  id: "admin",
+  target: "nav-account",
+  mobileTarget: "nav-menu",
+  title: "Owner admin controls",
+  description:
+    "Open Admin Console, Student Deals, and Programs anytime from your Owner menu.",
+};
+
+interface SpotlightState {
   top: number;
   left: number;
   width: number;
   height: number;
+  viaMobileMenu: boolean;
 }
 
+function isElementVisible(el: Element | null): el is HTMLElement {
+  if (!el) return false;
+  const box = el.getBoundingClientRect();
+  return box.width > 0 && box.height > 0;
+}
+
+/**
+ * Interactive guided tour covering every core section on desktop, tablet, and mobile.
+ */
 export function OnboardingTour({
   userEmail,
+  isOwner = false,
   open,
   onClose,
 }: {
   userEmail?: string | null;
+  isOwner?: boolean;
   open: boolean;
   onClose: () => void;
 }) {
   const [stepIndex, setStepIndex] = useState(0);
-  const [rect, setRect] = useState<SpotlightRect | null>(null);
+  const [spotlight, setSpotlight] = useState<SpotlightState | null>(null);
   const [viewport, setViewport] = useState({ width: 1200, height: 800 });
 
-  const visibleSteps = useMemo(() => {
-    if (!open || typeof document === "undefined") return TOUR_STEPS;
-    const available = TOUR_STEPS.filter((step) => {
-      const el = document.querySelector(`[data-tour="${step.target}"]`);
-      if (!el) return false;
-      const box = el.getBoundingClientRect();
-      return box.width > 0 && box.height > 0;
-    });
-    return available.length > 0 ? available : TOUR_STEPS;
-  }, [open]);
+  const steps = useMemo(
+    () => (isOwner ? [...BASE_TOUR_STEPS, ADMIN_TOUR_STEP] : BASE_TOUR_STEPS),
+    [isOwner]
+  );
 
-  const currentStep = visibleSteps[Math.min(stepIndex, visibleSteps.length - 1)];
+  const safeStepIndex = Math.min(stepIndex, steps.length - 1);
+  const currentStep = steps[safeStepIndex];
 
   const measure = useCallback(() => {
     if (!open || !currentStep) return;
     setViewport({ width: window.innerWidth, height: window.innerHeight });
-    const el = document.querySelector(`[data-tour="${currentStep.target}"]`);
-    if (!el) {
-      setRect(null);
+
+    const primaryEl = document.querySelector(`[data-tour="${currentStep.target}"]`);
+    if (isElementVisible(primaryEl)) {
+      const box = primaryEl.getBoundingClientRect();
+      setSpotlight({
+        top: box.top - 4,
+        left: box.left - 4,
+        width: box.width + 8,
+        height: box.height + 8,
+        viaMobileMenu: false,
+      });
       return;
     }
-    const box = el.getBoundingClientRect();
-    if (box.width === 0 || box.height === 0) {
-      setRect(null);
+
+    const fallbackEl = document.querySelector(
+      `[data-tour="${currentStep.mobileTarget}"]`
+    );
+    if (isElementVisible(fallbackEl)) {
+      const box = fallbackEl.getBoundingClientRect();
+      setSpotlight({
+        top: box.top - 4,
+        left: box.left - 4,
+        width: box.width + 8,
+        height: box.height + 8,
+        viaMobileMenu: currentStep.mobileTarget === "nav-menu",
+      });
       return;
     }
-    setRect({
-      top: box.top - 4,
-      left: box.left - 4,
-      width: box.width + 8,
-      height: box.height + 8,
-    });
+
+    setSpotlight(null);
   }, [open, currentStep]);
 
-  useEffect(() => {
-    if (!open) return;
-    const id = window.requestAnimationFrame(() => {
-      setStepIndex(0);
-    });
-    return () => window.cancelAnimationFrame(id);
-  }, [open]);
+  const finish = useCallback(() => {
+    if (userEmail && typeof window !== "undefined") {
+      try {
+        localStorage.setItem(
+          `campushive-tour-done:${userEmail.toLowerCase()}`,
+          "1"
+        );
+      } catch {
+        // ignore storage errors
+      }
+    }
+    setStepIndex(0);
+    onClose();
+  }, [userEmail, onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -116,7 +191,17 @@ export function OnboardingTour({
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        finish();
+      } else if (e.key === "ArrowRight") {
+        if (safeStepIndex >= steps.length - 1) {
+          finish();
+        } else {
+          setStepIndex((i) => Math.min(steps.length - 1, i + 1));
+        }
+      } else if (e.key === "ArrowLeft") {
+        setStepIndex((i) => Math.max(0, i - 1));
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -125,49 +210,42 @@ export function OnboardingTour({
       window.removeEventListener("scroll", measure, true);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, measure, onClose]);
-
-  const finish = useCallback(() => {
-    if (userEmail && typeof window !== "undefined") {
-      try {
-        localStorage.setItem(`campushive-tour-done:${userEmail.toLowerCase()}`, "1");
-      } catch {
-        // ignore storage errors
-      }
-    }
-    onClose();
-  }, [userEmail, onClose]);
+  }, [open, measure, finish, safeStepIndex, steps.length]);
 
   if (!open || !currentStep) return null;
 
-  const cardWidth = Math.min(320, viewport.width - 24);
-  const anchorX = rect ? rect.left + rect.width / 2 : viewport.width / 2;
+  const cardWidth = Math.min(340, viewport.width - 24);
+  const anchorX = spotlight
+    ? spotlight.left + spotlight.width / 2
+    : viewport.width / 2;
   const cardLeft = Math.max(
     12,
     Math.min(anchorX - cardWidth / 2, viewport.width - cardWidth - 12)
   );
-  const rawTop = rect ? rect.top + rect.height + 14 : 96;
-  const cardTop = Math.max(12, Math.min(rawTop, viewport.height - 230));
-  const arrowLeft = Math.max(18, Math.min(anchorX - cardLeft - 7, cardWidth - 30));
-  const isLast = stepIndex >= visibleSteps.length - 1;
+  const rawTop = spotlight ? spotlight.top + spotlight.height + 14 : 96;
+  const cardTop = Math.max(12, Math.min(rawTop, viewport.height - 250));
+  const arrowLeft = Math.max(
+    18,
+    Math.min(anchorX - cardLeft - 7, cardWidth - 30)
+  );
+  const isLast = safeStepIndex >= steps.length - 1;
 
   return (
     <div
       className="fixed inset-0 z-50"
       role="dialog"
       aria-modal="true"
-      aria-label="Quick guide"
+      aria-label="Quick tour"
     >
-      {/* Dimmed backdrop via spotlight box-shadow when target exists */}
-      {rect ? (
+      {spotlight ? (
         <div
           aria-hidden="true"
           onClick={finish}
           style={{
-            top: rect.top,
-            left: rect.left,
-            width: rect.width,
-            height: rect.height,
+            top: spotlight.top,
+            left: spotlight.left,
+            width: spotlight.width,
+            height: spotlight.height,
             boxShadow: "0 0 0 9999px rgba(8, 10, 15, 0.68)",
           }}
           className="fixed rounded-full ring-2 ring-brand transition-all duration-300 ease-out"
@@ -180,29 +258,37 @@ export function OnboardingTour({
         />
       )}
 
-      {/* Guided tooltip card with arrow pointing to the active button */}
       <div
         style={{
           top: cardTop,
           left: cardLeft,
           width: cardWidth,
         }}
-        className="animate-pop-in fixed rounded-2xl border border-line bg-surface p-4 shadow-[var(--shadow-lift)]"
+        className="animate-pop-in fixed rounded-2xl border border-line bg-surface shadow-[var(--shadow-lift)]"
       >
-        {rect && (
+        {spotlight && (
           <div
             aria-hidden="true"
             style={{ left: arrowLeft }}
             className="absolute -top-2 h-3.5 w-3.5 rotate-45 border-l border-t border-line bg-surface"
           />
         )}
+        <div className="max-h-[calc(100dvh-32px)] overflow-y-auto p-4">
 
         <div className="flex items-start justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-honey-soft px-2.5 py-0.5 text-[11px] font-medium text-honey-text">
-            <Compass className="h-3 w-3" />
-            <span>
-              Step {stepIndex + 1} of {visibleSteps.length}
-            </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-honey-soft px-2.5 py-0.5 text-[11px] font-medium text-honey-text">
+              <Compass className="h-3 w-3" />
+              <span>
+                Step {safeStepIndex + 1} of {steps.length}
+              </span>
+            </div>
+            {spotlight?.viaMobileMenu && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                <Menu className="h-2.5 w-2.5" />
+                In Menu
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -221,7 +307,18 @@ export function OnboardingTour({
           {currentStep.description}
         </p>
 
-        <div className="mt-4 flex items-center justify-between gap-2">
+        <div className="mt-3 flex items-center gap-1" aria-hidden="true">
+          {steps.map((step, idx) => (
+            <span
+              key={step.id}
+              className={`h-1 flex-1 rounded-full transition-colors ${
+                idx <= safeStepIndex ? "bg-brand" : "bg-surface-2"
+              }`}
+            />
+          ))}
+        </div>
+
+        <div className="mt-3.5 flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={finish}
@@ -231,7 +328,7 @@ export function OnboardingTour({
           </button>
 
           <div className="flex items-center gap-1.5">
-            {stepIndex > 0 && (
+            {safeStepIndex > 0 && (
               <button
                 type="button"
                 onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
@@ -247,7 +344,7 @@ export function OnboardingTour({
                 if (isLast) {
                   finish();
                 } else {
-                  setStepIndex((i) => Math.min(visibleSteps.length - 1, i + 1));
+                  setStepIndex((i) => Math.min(steps.length - 1, i + 1));
                 }
               }}
               className="btn-hive px-3.5 py-1.5 text-xs cursor-pointer"
@@ -256,6 +353,7 @@ export function OnboardingTour({
               {!isLast && <ArrowRight className="h-3 w-3" />}
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>
