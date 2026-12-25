@@ -3,8 +3,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-# Load .env.local first (if present), then .env
-load_dotenv(ROOT_DIR / ".env.local", override=True)
+# Load .env.local first (if present), then .env, while preserving explicit process env vars
+load_dotenv(ROOT_DIR / ".env.local", override=False)
 load_dotenv(ROOT_DIR / ".env", override=False)
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()

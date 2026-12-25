@@ -4,8 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarClock } from "lucide-react";
 import { HACKATHONS, getHackathonStatus } from "@/data/events";
+import { useSession } from "@/components/AuthProvider";
 
 export function ClosingSoonSection() {
+  const { data: session } = useSession();
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -33,9 +35,11 @@ export function ClosingSoonSection() {
           <Link href="/hackathons" className="text-brand-text hover:underline">
             Hackathons →
           </Link>
-          <Link href="/programs" className="text-brand-text hover:underline">
-            Programs →
-          </Link>
+          {session?.user?.isOwner && (
+            <Link href="/programs" className="text-brand-text hover:underline">
+              Programs →
+            </Link>
+          )}
         </div>
       </div>
 

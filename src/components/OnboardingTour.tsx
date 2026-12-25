@@ -66,7 +66,7 @@ export function OnboardingTour({
 }) {
   const [stepIndex, setStepIndex] = useState(0);
   const [rect, setRect] = useState<SpotlightRect | null>(null);
-  const [viewportWidth, setViewportWidth] = useState(1200);
+  const [viewport, setViewport] = useState({ width: 1200, height: 800 });
 
   const visibleSteps = useMemo(() => {
     if (!open || typeof document === "undefined") return TOUR_STEPS;
@@ -83,7 +83,7 @@ export function OnboardingTour({
 
   const measure = useCallback(() => {
     if (!open || !currentStep) return;
-    setViewportWidth(window.innerWidth);
+    setViewport({ width: window.innerWidth, height: window.innerHeight });
     const el = document.querySelector(`[data-tour="${currentStep.target}"]`);
     if (!el) {
       setRect(null);
@@ -140,13 +140,14 @@ export function OnboardingTour({
 
   if (!open || !currentStep) return null;
 
-  const cardWidth = Math.min(320, viewportWidth - 24);
-  const anchorX = rect ? rect.left + rect.width / 2 : viewportWidth / 2;
+  const cardWidth = Math.min(320, viewport.width - 24);
+  const anchorX = rect ? rect.left + rect.width / 2 : viewport.width / 2;
   const cardLeft = Math.max(
     12,
-    Math.min(anchorX - cardWidth / 2, viewportWidth - cardWidth - 12)
+    Math.min(anchorX - cardWidth / 2, viewport.width - cardWidth - 12)
   );
-  const cardTop = rect ? rect.top + rect.height + 14 : 96;
+  const rawTop = rect ? rect.top + rect.height + 14 : 96;
+  const cardTop = Math.max(12, Math.min(rawTop, viewport.height - 230));
   const arrowLeft = Math.max(18, Math.min(anchorX - cardLeft - 7, cardWidth - 30));
   const isLast = stepIndex >= visibleSteps.length - 1;
 

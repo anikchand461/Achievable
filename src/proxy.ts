@@ -5,6 +5,8 @@ import { getBackendUrl } from "@/lib/backend";
 const SESSION_COOKIE_NAME = "campushive_session";
 const backendUrl = getBackendUrl();
 
+const OWNER_ONLY_PATHS = ["/student-deals", "/programs"];
+
 const PUBLIC_PATHS = new Set([
   "/login",
   "/favicon.ico",
@@ -77,7 +79,9 @@ export async function proxy(request: NextRequest) {
         : redirectToLogin(request, true);
     }
     if (
-      (pathname === "/student-deals" || pathname.startsWith("/student-deals/")) &&
+      OWNER_ONLY_PATHS.some(
+        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+      ) &&
       !data.user.isOwner
     ) {
       return NextResponse.redirect(new URL("/", request.url));

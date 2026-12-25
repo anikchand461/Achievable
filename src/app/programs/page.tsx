@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Calendar, Coins } from "lucide-react";
+import { ArrowUpRight, Calendar, Coins, ShieldAlert } from "lucide-react";
 import { PROGRAMS } from "@/data/events";
 import { GoodFirstIssues } from "@/components/GoodFirstIssues";
+import { getServerAuthUser } from "@/lib/owner";
 
 export const metadata: Metadata = {
   title: "Open source programs",
@@ -10,7 +12,27 @@ export const metadata: Metadata = {
     "Open source mentorships and fellowship deadlines in one place: GSoC, LFX, Outreachy, MLH Fellowship.",
 };
 
-export default function ProgramsPage() {
+async function ProgramsGate() {
+  const user = await getServerAuthUser();
+
+  if (!user?.email || !user.isOwner) {
+    return (
+      <div className="mx-auto max-w-lg px-4 py-16 text-center space-y-4">
+        <ShieldAlert className="mx-auto h-8 w-8 text-rose-500" />
+        <h1 className="text-2xl font-semibold">Admin access required</h1>
+        <p className="text-sm text-muted-foreground">
+          This section is restricted to the site administrator.
+        </p>
+        <Link
+          href="/"
+          className="inline-flex rounded-full bg-surface px-5 py-2.5 text-sm font-medium shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
+        >
+          Back to home
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-8">
       <div className="space-y-3">
@@ -79,5 +101,19 @@ export default function ProgramsPage() {
 
       <GoodFirstIssues />
     </div>
+  );
+}
+
+export default function ProgramsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-6xl px-4 py-12 text-sm text-muted-foreground">
+          Checking access...
+        </div>
+      }
+    >
+      <ProgramsGate />
+    </Suspense>
   );
 }

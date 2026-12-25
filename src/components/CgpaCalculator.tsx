@@ -92,7 +92,7 @@ export function CgpaCalculator() {
         </div>
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {rows.map((row) => (
           <div
             key={row.id}
@@ -103,7 +103,7 @@ export function CgpaCalculator() {
               value={row.name}
               onChange={(e) => updateRow(row.id, { name: e.target.value })}
               aria-label="Subject name"
-              className="col-span-6 sm:col-span-7 h-9 rounded-lg bg-background px-3 text-xs sm:text-sm text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
+              className="col-span-12 sm:col-span-7 h-9 rounded-lg bg-background px-3 text-xs sm:text-sm text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
             />
             <input
               type="number"
@@ -115,13 +115,13 @@ export function CgpaCalculator() {
                 updateRow(row.id, { credits: Number(e.target.value) })
               }
               aria-label="Credits"
-              className="col-span-2 h-9 rounded-lg bg-background px-2 text-center font-mono text-xs sm:text-sm text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
+              className="col-span-5 sm:col-span-2 h-9 rounded-lg bg-background px-2 text-center font-mono text-xs sm:text-sm text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
             />
             <select
               value={row.grade}
               onChange={(e) => updateRow(row.id, { grade: e.target.value })}
               aria-label="Grade"
-              className="col-span-3 sm:col-span-2 h-9 rounded-lg bg-background px-2 font-mono text-xs sm:text-sm text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
+              className="col-span-5 sm:col-span-2 h-9 rounded-lg bg-background px-2 font-mono text-xs sm:text-sm text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
             >
               {Object.entries(GRADE_POINTS).map(([g, pts]) => (
                 <option key={g} value={g}>
@@ -133,7 +133,7 @@ export function CgpaCalculator() {
               type="button"
               onClick={() => removeRow(row.id)}
               aria-label="Remove subject"
-              className="col-span-1 inline-flex h-9 items-center justify-center rounded-lg text-faint hover:text-foreground cursor-pointer"
+              className="col-span-2 sm:col-span-1 inline-flex h-9 items-center justify-center rounded-lg text-faint hover:text-foreground cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
             </button>

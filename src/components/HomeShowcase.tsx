@@ -164,8 +164,8 @@ export function HeroWorkspacePreview() {
         </div>
 
         {/* Interactive Split Body */}
-        <div className="grid gap-8 p-6 sm:p-8 lg:grid-cols-12 lg:items-center">
-          <div key={`left-${activeStep}`} className="animate-reveal lg:col-span-5 space-y-4 text-left">
+        <div className="grid grid-cols-1 gap-8 p-5 sm:p-8 lg:grid-cols-12 lg:items-center">
+          <div key={`left-${activeStep}`} className="animate-reveal min-w-0 lg:col-span-5 space-y-4 text-left">
             <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 font-mono text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
               <span>STEP {current.num} / 03</span>
               {!paused && <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400 animate-ping" />}
@@ -187,7 +187,7 @@ export function HeroWorkspacePreview() {
             </div>
           </div>
 
-          <div key={`right-${activeStep}`} className="animate-reveal lg:col-span-7">
+          <div key={`right-${activeStep}`} className="animate-reveal min-w-0 lg:col-span-7">
             {activeStep === 0 && (
               <div className="rounded-2xl border border-line bg-background/80 p-5 space-y-4">
                 <div className="flex items-center justify-between gap-2">
@@ -298,9 +298,9 @@ export function BentoFeaturesGrid() {
         </div>
       </ScrollReveal>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Bento 1: 2 cols wide with stacked 3D SVG layers */}
-        <ScrollReveal className="lg:col-span-2" delayMs={60}>
+        <ScrollReveal className="min-w-0 lg:col-span-2" delayMs={60}>
           <div className="card-surface shimmer-card h-full rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
             <div className="space-y-3 max-w-md">
               <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-500/25">
@@ -327,8 +327,8 @@ export function BentoFeaturesGrid() {
               </div>
             </div>
 
-            <div className="shrink-0 self-center">
-              <StackedLayersSvg className="h-56 w-60" />
+            <div className="shrink-0 self-center max-w-full">
+              <StackedLayersSvg className="h-48 w-52 sm:h-56 sm:w-60 max-w-full" />
             </div>
           </div>
         </ScrollReveal>
@@ -407,7 +407,7 @@ export function BentoFeaturesGrid() {
         </ScrollReveal>
 
         {/* Bento 4: 2 cols wide Campus Suite */}
-        <ScrollReveal className="lg:col-span-2" delayMs={180}>
+        <ScrollReveal className="min-w-0 lg:col-span-2" delayMs={180}>
           <div className="card-surface shimmer-card h-full rounded-3xl p-6 sm:p-8 grid gap-6 sm:grid-cols-2 sm:items-center">
             <div className="space-y-3">
               <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 ring-1 ring-indigo-500/25">

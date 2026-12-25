@@ -144,21 +144,21 @@ export function LiveScrollActivitySection() {
   return (
     <section
       ref={sectionRef}
-      className="relative overflow-hidden rounded-3xl border border-line bg-surface p-7 sm:p-11 shadow-[var(--shadow-card)]"
+      className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 sm:p-8 lg:p-11 shadow-[var(--shadow-card)]"
     >
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-indigo-500/15 blur-3xl"
       />
 
-      <div className="relative grid gap-10 lg:grid-cols-12 lg:items-center">
-        <div className="lg:col-span-5 space-y-6">
+      <div className="relative grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10 lg:items-center">
+        <div className="min-w-0 lg:col-span-5 space-y-6">
           <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
-            <Clock className="h-3 w-3" />
+            <Clock className="h-3 w-3 shrink-0" />
             <span>Zero wasted study hours</span>
           </div>
 
-          <h2 className="text-2xl font-bold tracking-[-0.02em] text-foreground sm:text-4xl">
+          <h2 className="text-2xl font-bold tracking-[-0.02em] text-foreground sm:text-3xl lg:text-4xl">
             While you focus on{" "}
             <span className="text-indigo-600 dark:text-indigo-400">one subject.</span>
           </h2>
@@ -168,7 +168,7 @@ export function LiveScrollActivitySection() {
             deadlines organized in one calm feed—so you skip endless searching.
           </p>
 
-          <div className="flex flex-wrap items-center gap-8 sm:gap-10 pt-2">
+          <div className="flex flex-wrap items-center gap-6 sm:gap-10 pt-2">
             <div>
               <div className="font-mono text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                 {picksCount}
@@ -188,23 +188,23 @@ export function LiveScrollActivitySection() {
           </div>
 
           <div className="flex items-center gap-3 pt-1">
-            <div className="animate-bob-1">
-              <CompanionBlobSvg variant="indigo" className="h-14 w-14" />
+            <div className="animate-bob-1 shrink-0">
+              <CompanionBlobSvg variant="indigo" className="h-12 w-12 sm:h-14 sm:w-14" />
             </div>
-            <div className="rounded-2xl border border-line bg-background/80 px-3.5 py-2 text-xs text-muted-foreground">
+            <div className="min-w-0 flex-1 rounded-2xl border border-line bg-background/80 px-3.5 py-2 text-xs text-muted-foreground">
               <span className="font-medium text-foreground">All synced!</span>{" "}
               Scroll-triggered live feed →
             </div>
           </div>
         </div>
 
-        <div className="lg:col-span-7">
-          <div className="rounded-2xl border border-line bg-background/85 p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between border-b border-line pb-3 text-xs">
+        <div className="min-w-0 lg:col-span-7">
+          <div className="rounded-2xl border border-line bg-background/85 p-3.5 sm:p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2 border-b border-line pb-3 text-xs">
               <span className="font-semibold text-foreground">
                 Today&apos;s workspace feed
               </span>
-              <span className="font-mono text-[11px] text-faint">
+              <span className="font-mono text-[11px] text-faint shrink-0">
                 LIVE · {visibleRows}/{FEED_ROWS.length}
               </span>
             </div>
@@ -222,25 +222,25 @@ export function LiveScrollActivitySection() {
                 return (
                   <div
                     key={row.title}
-                    className={`flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3.5 py-2.5 transition-all duration-500 ease-out ${
+                    className={`flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 rounded-xl border border-line bg-surface px-3 sm:px-3.5 py-2.5 transition-all duration-500 ease-out ${
                       shown
                         ? "opacity-100 translate-y-0"
                         : "opacity-0 translate-y-4"
                     }`}
                   >
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-medium text-foreground">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-medium text-foreground leading-snug sm:truncate">
                         {row.title}
                       </div>
-                      <div className="text-[11px] text-faint">{row.sub}</div>
+                      <div className="text-[11px] text-faint mt-0.5">{row.sub}</div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 pt-0.5 sm:pt-0">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[10.5px] font-medium ${badgeClass}`}
+                        className={`rounded-full px-2 sm:px-2.5 py-0.5 text-[10.5px] font-medium ${badgeClass}`}
                       >
                         {row.status}
                       </span>
-                      <span className="font-mono text-[10.5px] text-faint">
+                      <span className="hidden min-[380px]:inline font-mono text-[10.5px] text-faint">
                         {row.time}
                       </span>
                     </div>

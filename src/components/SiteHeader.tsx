@@ -34,7 +34,6 @@ const PRIMARY_LINKS = [
 
 const MORE_LINKS = [
   { href: "/this-week", label: "This week", desc: "Fresh picks added recently" },
-  { href: "/programs", label: "Programs", desc: "GSoC, LFX & fellowships" },
   { href: "/about", label: "How it works", desc: "Our curation & review standards" },
 ];
 
@@ -112,7 +111,7 @@ export function SiteHeader() {
   return (
     <>
       <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 rounded-2xl border border-line bg-surface/80 px-4 sm:px-5 backdrop-blur-md shadow-[var(--shadow-card)]">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 sm:gap-4 lg:gap-6 rounded-2xl border border-line bg-surface/80 px-3.5 sm:px-5 backdrop-blur-md shadow-[var(--shadow-card)]">
           {/* Left: Brand */}
           <Link
             href={session?.user ? "/" : "/login"}
@@ -124,7 +123,7 @@ export function SiteHeader() {
 
           {/* Center: Spacious Nav Links (authenticated users only) */}
           {isAuthed && (
-            <nav className="hidden items-center gap-2 lg:flex" aria-label="Primary">
+            <nav className="hidden items-center gap-2 xl:flex" aria-label="Primary">
               {PRIMARY_LINKS.map((item) => {
                 const active =
                   pathname === item.href ||
@@ -299,6 +298,14 @@ export function SiteHeader() {
                             <Tag className="h-4 w-4 text-muted-foreground" />
                             <span>Student Deals</span>
                           </Link>
+                          <Link
+                            href="/programs"
+                            onClick={() => setAccountOpen(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
+                          >
+                            <Compass className="h-4 w-4 text-muted-foreground" />
+                            <span>Programs</span>
+                          </Link>
                         </>
                       )}
 
@@ -392,7 +399,7 @@ export function SiteHeader() {
                 type="button"
                 onClick={() => setMobileOpen((v) => !v)}
                 aria-label="Toggle navigation menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-foreground lg:hidden cursor-pointer"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-foreground xl:hidden cursor-pointer"
               >
                 {mobileOpen ? (
                   <X className="h-4 w-4" />
@@ -405,7 +412,7 @@ export function SiteHeader() {
         </div>
 
         {isAuthed && mobileOpen && (
-          <div className="mx-auto mt-2 max-w-6xl rounded-2xl border border-line bg-surface/95 px-5 py-4 backdrop-blur-xl shadow-[var(--shadow-lift)] lg:hidden">
+          <div className="mx-auto mt-2 max-h-[calc(100dvh-5.5rem)] max-w-6xl overflow-y-auto rounded-2xl border border-line bg-surface/95 px-5 py-4 backdrop-blur-xl shadow-[var(--shadow-lift)] xl:hidden">
             <button
               type="button"
               onClick={() => {
@@ -436,6 +443,13 @@ export function SiteHeader() {
                     className="rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                   >
                     Student Deals (Admin)
+                  </Link>
+                  <Link
+                    href="/programs"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                  >
+                    Programs (Admin)
                   </Link>
                   <Link
                     href="/admin"

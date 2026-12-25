@@ -65,20 +65,20 @@ export function StackConstellationSection() {
 
   return (
     <ScrollReveal>
-      <section className="relative overflow-hidden rounded-3xl border border-line bg-surface p-7 sm:p-11 shadow-[var(--shadow-card)]">
+      <section className="relative overflow-hidden rounded-3xl border border-line bg-surface p-5 sm:p-8 lg:p-11 shadow-[var(--shadow-card)]">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -left-20 -bottom-24 h-72 w-72 rounded-full bg-indigo-500/15 blur-3xl"
         />
 
-        <div className="relative grid gap-10 lg:grid-cols-12 lg:items-center">
+        <div className="relative grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10 lg:items-center">
           {/* Left: Stack Roster (inspired by 00:02-00:04 in ari.mp4) */}
-          <div className="lg:col-span-6 space-y-6">
+          <div className="min-w-0 lg:col-span-6 space-y-6">
             <div className="space-y-2">
               <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
                 04 · Arsenal
               </div>
-              <h2 className="text-3xl font-bold tracking-[-0.025em] text-foreground sm:text-4xl">
+              <h2 className="text-2xl font-bold tracking-[-0.025em] text-foreground sm:text-3xl lg:text-4xl">
                 Every stack, one library.
               </h2>
               <p className="text-sm leading-relaxed text-muted-foreground">
@@ -111,7 +111,7 @@ export function StackConstellationSection() {
                         {cluster.id} &nbsp; {cluster.name}
                       </span>
                       <span
-                        className={`truncate text-xs transition-colors ${
+                        className={`text-xs leading-relaxed sm:truncate transition-colors ${
                           active
                             ? "text-foreground font-medium"
                             : "text-muted-foreground"
@@ -134,7 +134,7 @@ export function StackConstellationSection() {
           </div>
 
           {/* Right: Interactive Node Constellation Map */}
-          <div className="lg:col-span-6">
+          <div className="min-w-0 lg:col-span-6">
             <div className="rounded-2xl border border-line bg-background/80 p-4 sm:p-5">
               <svg
                 viewBox="0 0 370 280"

@@ -65,9 +65,8 @@ export function CommandPalette({
       .slice(0, 10);
   }, [allItems, query]);
 
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [query, open]);
+  const safeActiveIndex =
+    results.length > 0 ? Math.min(activeIndex, results.length - 1) : 0;
 
   useEffect(() => {
     if (!open) return;
@@ -83,21 +82,21 @@ export function CommandPalette({
         setActiveIndex((i) =>
           results.length ? (i - 1 + results.length) % results.length : 0
         );
-      } else if (e.key === "Enter" && results[activeIndex]) {
+      } else if (e.key === "Enter" && results[safeActiveIndex]) {
         e.preventDefault();
-        router.push(results[activeIndex].href);
+        router.push(results[safeActiveIndex].href);
         onClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, results, activeIndex, router, onClose]);
+  }, [open, results, safeActiveIndex, router, onClose]);
 
   if (!open) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-20 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 px-4 pt-6 sm:pt-20 backdrop-blur-xs"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -113,7 +112,10 @@ export function CommandPalette({
             autoFocus
             type="text"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIndex(0);
+            }}
             placeholder="Search resources, shelves, hackathons..."
             className="w-full bg-transparent text-sm text-foreground placeholder:text-faint focus:outline-none"
           />
@@ -127,14 +129,14 @@ export function CommandPalette({
           </button>
         </div>
 
-        <div className="max-h-80 overflow-y-auto p-2">
+        <div className="max-h-[min(20rem,calc(100dvh-9rem))] overflow-y-auto p-2">
           {results.length === 0 ? (
             <div className="p-6 text-center text-sm text-muted-foreground">
               No matches for &ldquo;{query}&rdquo;
             </div>
           ) : (
             results.map((item, idx) => {
-              const active = idx === activeIndex;
+              const active = idx === safeActiveIndex;
               return (
                 <button
                   key={item.id}

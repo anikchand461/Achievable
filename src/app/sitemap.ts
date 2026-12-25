@@ -12,7 +12,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/campus",
     "/this-week",
     "/hackathons",
-    "/programs",
     "/submit",
     "/saved",
     "/about",

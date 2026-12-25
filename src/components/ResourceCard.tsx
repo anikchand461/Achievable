@@ -37,8 +37,8 @@ export function ResourceCard({ resource }: { resource: Resource }) {
 
   return (
     <>
-      <article className="card-surface group relative flex flex-col justify-between rounded-2xl p-5 sm:p-6">
-        <div>
+      <article className="card-surface group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-5 sm:p-6">
+        <div className="min-w-0">
           <button
             type="button"
             onClick={() => setPreviewOpen(true)}
@@ -60,12 +60,12 @@ export function ResourceCard({ resource }: { resource: Resource }) {
             </span>
           </button>
 
-          <div className="mb-3 flex items-center justify-between gap-3 text-xs text-faint">
+          <div className="mb-3 flex min-w-0 items-center justify-between gap-3 text-xs text-faint">
             <a
               href={resource.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 font-mono truncate hover:text-foreground transition-colors"
+              className="inline-flex min-w-0 items-center gap-2 font-mono truncate hover:text-foreground transition-colors"
             >
               <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-2 font-sans text-[10px] font-semibold text-muted-foreground ring-1 ring-line">
                 {domainInitial}

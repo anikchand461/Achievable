@@ -13,7 +13,7 @@ export function SiteFooter() {
   if (!isAuthed) {
     return (
       <footer className="mt-16 border-t border-line bg-surface/50">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 text-xs text-faint sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-1.5 px-4 py-6 text-xs text-faint sm:flex-row sm:items-center sm:px-6">
           <span>&copy; 2026 CampusHive. All rights reserved.</span>
           <span>Sign in required to explore CampusHive.</span>
         </div>
@@ -96,11 +96,13 @@ export function SiteFooter() {
                   Hackathons
                 </Link>
               </li>
-              <li>
-                <Link href="/programs" className="hover:text-foreground">
-                  Program deadlines
-                </Link>
-              </li>
+              {session?.user?.isOwner && (
+                <li>
+                  <Link href="/programs" className="hover:text-foreground">
+                    Program deadlines
+                  </Link>
+                </li>
+              )}
             </ul>
           </div>
 
