@@ -1,0 +1,82 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { CalendarClock } from "lucide-react";
+import { HACKATHONS, getHackathonStatus } from "@/data/events";
+
+export function ClosingSoonSection() {
+  const [now, setNow] = useState<Date | null>(null);
+
+  useEffect(() => {
+    setNow(new Date());
+  }, []);
+
+  const refDate = now ?? new Date("2026-12-25T12:00:00Z");
+  const closingSoon = HACKATHONS.filter(
+    (h) => !getHackathonStatus(h.deadlineIso, refDate).isExpired
+  ).slice(0, 3);
+
+  return (
+    <section className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            Closing soon
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Upcoming hackathon and open-source program deadlines.
+          </p>
+        </div>
+        <div className="flex items-center gap-4 text-sm font-medium">
+          <Link href="/hackathons" className="text-brand-text hover:underline">
+            Hackathons →
+          </Link>
+          <Link href="/programs" className="text-brand-text hover:underline">
+            Programs →
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        {closingSoon.map((hack) => {
+          const status = getHackathonStatus(hack.deadlineIso, refDate);
+          return (
+            <a
+              key={hack.id}
+              href={hack.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="card-surface flex flex-col justify-between rounded-2xl p-5"
+            >
+              <div>
+                <div className="mb-2.5 flex items-center justify-between gap-2 text-xs">
+                  <span className="text-muted-foreground">
+                    Hackathon · {hack.location}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-medium ${
+                      status.daysLeft <= 1
+                        ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                        : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                    }`}
+                  >
+                    {status.label}
+                  </span>
+                </div>
+                <h3 className="text-[16px] font-semibold text-foreground">
+                  {hack.title}
+                </h3>
+              </div>
+
+              <div className="mt-4 flex items-center gap-1.5 text-xs text-faint">
+                <CalendarClock className="h-3.5 w-3.5" />
+                <span>Apply by {hack.deadlineLabel}</span>
+              </div>
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

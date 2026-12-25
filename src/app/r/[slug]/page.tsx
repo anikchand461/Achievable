@@ -1,0 +1,234 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import {
+  RESOURCES,
+  getResourceBySlug,
+  getResourcesByShelf,
+} from "@/data/resources";
+import { getShelfBySlug } from "@/data/shelves";
+import { SaveButton } from "@/components/SaveButton";
+import { ResourceCard } from "@/components/ResourceCard";
+
+export function generateStaticParams() {
+  return RESOURCES.map((r) => ({ slug: r.slug }));
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const resource = getResourceBySlug(slug);
+  if (!resource) return { title: "Resource not found" };
+  return {
+    title: resource.title,
+    description: resource.summary,
+  };
+}
+
+export default async function ResourceDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const resource = getResourceBySlug(slug);
+  if (!resource) notFound();
+
+  const shelf = getShelfBySlug(resource.shelf);
+  const related = getResourcesByShelf(resource.shelf)
+    .filter((r) => r.slug !== resource.slug)
+    .slice(0, 3);
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-12">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Link href="/" className="hover:text-foreground">
+            Home
+          </Link>
+          <span>/</span>
+          {shelf && (
+            <>
+              <Link href={`/s/${shelf.slug}`} className="hover:text-foreground">
+                {shelf.name}
+              </Link>
+              <span>/</span>
+            </>
+          )}
+          <span className="text-foreground font-medium truncate">
+            {resource.title}
+          </span>
+        </div>
+
+        <div className="rounded-3xl bg-surface p-6 sm:p-9 shadow-[var(--shadow-card)] space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="rounded-full bg-surface-2 px-3 py-1 font-mono text-muted-foreground">
+                {resource.domain}
+              </span>
+              <span className="rounded-full bg-surface-2 px-3 py-1 font-medium text-muted-foreground">
+                {resource.type}
+              </span>
+              <span className="rounded-full bg-emerald-500/10 px-3 py-1 font-medium text-emerald-700 dark:text-emerald-300">
+                {resource.pricing}
+              </span>
+            </div>
+
+            <div className="rounded-full bg-honey-soft px-3.5 py-1 font-mono text-xs font-semibold text-honey-text">
+              Quality score: {resource.score}/9
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">
+              {resource.title}
+            </h1>
+            <p className="text-base leading-relaxed text-muted-foreground">
+              {resource.summary}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <a
+              href={resource.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-hive px-5 py-2.5 text-sm"
+            >
+              <span>Visit resource</span>
+              <ArrowUpRight className="h-4 w-4" />
+            </a>
+            <SaveButton slug={resource.slug} title={resource.title} />
+          </div>
+
+          <div className="border-t border-line pt-6 space-y-5">
+            <div className="space-y-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-faint">
+                Why it made the shelf
+              </h2>
+              <p className="text-[15px] leading-relaxed text-foreground">
+                {resource.review}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-surface-2 p-4 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold uppercase tracking-wider text-faint">
+                  9-point rubric breakdown
+                </span>
+                <span className="font-mono font-semibold text-foreground">
+                  {resource.score}/9
+                </span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {[
+                  {
+                    label: "Depth",
+                    val: Math.min(3, Math.ceil(resource.score / 3)),
+                  },
+                  {
+                    label: "Clarity",
+                    val: Math.min(3, Math.floor((resource.score + 1) / 3)),
+                  },
+                  {
+                    label: "Practicality",
+                    val: Math.max(
+                      1,
+                      resource.score -
+                        Math.min(3, Math.ceil(resource.score / 3)) -
+                        Math.min(3, Math.floor((resource.score + 1) / 3))
+                    ),
+                  },
+                ].map((metric) => (
+                  <div key={metric.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">{metric.label}</span>
+                      <span className="font-mono text-foreground">{metric.val}/3</span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-background">
+                      <div
+                        className="h-full rounded-full bg-brand"
+                        style={{ width: `${(metric.val / 3) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {resource.pricing !== "Free" && (
+                <p className="text-xs text-muted-foreground pt-1 border-t border-line">
+                  <strong className="text-foreground">Access note:</strong>{" "}
+                  {resource.pricing === "Freemium"
+                    ? "Includes a genuinely useful free tier; paid upgrade is optional."
+                    : "Paid resource — included because its depth and craft justify the cost."}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2 pt-1">
+              {resource.tags.map((tag) => (
+                <Link
+                  key={tag}
+                  href={`/explore?q=${encodeURIComponent(tag)}`}
+                  className="rounded-full bg-surface-2 px-3 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  #{tag}
+                </Link>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-3 rounded-2xl bg-surface-2 p-4 sm:grid-cols-3 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+              <span>Reviewed for signal over noise</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+              <span>Pricing verified ({resource.pricing})</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+              <span>Added {resource.addedAt}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {related.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">
+              More on {shelf?.name ?? "this shelf"}
+            </h2>
+            {shelf && (
+              <Link
+                href={`/s/${shelf.slug}`}
+                className="text-sm font-medium text-brand-text hover:underline"
+              >
+                View shelf →
+              </Link>
+            )}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            {related.map((item) => (
+              <ResourceCard key={item.slug} resource={item} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      <div>
+        <Link
+          href="/explore"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Back to Explore</span>
+        </Link>
+      </div>
+    </div>
+  );
+}

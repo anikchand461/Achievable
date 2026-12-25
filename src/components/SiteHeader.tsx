@@ -1,0 +1,512 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Bookmark,
+  ChevronDown,
+  Compass,
+  LogIn,
+  LogOut,
+  Menu,
+  Moon,
+  Search,
+  Shield,
+  Sparkles,
+  Sun,
+  Tag,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { signOut, useSession } from "@/components/AuthProvider";
+import { BrandMark } from "./BrandMark";
+import { useTheme } from "./ThemeProvider";
+import { useSaved } from "./SavedProvider";
+import { CommandPalette } from "./CommandPalette";
+import { OnboardingTour } from "./OnboardingTour";
+
+const PRIMARY_LINKS = [
+  { href: "/explore", label: "Explore", tourId: "nav-explore" },
+  { href: "/paths", label: "Paths", tourId: "nav-paths" },
+  { href: "/campus", label: "Campus Hub", tourId: "nav-campus" },
+  { href: "/hackathons", label: "Hackathons", tourId: "nav-hackathons" },
+];
+
+const MORE_LINKS = [
+  { href: "/this-week", label: "This week", desc: "Fresh picks added recently" },
+  { href: "/programs", label: "Programs", desc: "GSoC, LFX & fellowships" },
+  { href: "/about", label: "How it works", desc: "Our curation & review standards" },
+];
+
+const ALL_NAV_LINKS = [
+  ...PRIMARY_LINKS,
+  ...MORE_LINKS.map(({ href, label }) => ({ href, label })),
+];
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  const { data: session } = useSession();
+  const { theme, toggleTheme } = useTheme();
+  const { savedSlugs } = useSaved();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const email = session?.user?.email?.toLowerCase();
+    if (!email || pathname === "/login") return;
+    try {
+      const done = localStorage.getItem(`achievable-tour-done:${email}`);
+      if (!done) {
+        const timer = window.setTimeout(() => setTourOpen(true), 450);
+        return () => window.clearTimeout(timer);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [session?.user?.email, pathname]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+      if (e.key === "Escape") {
+        setMoreOpen(false);
+        setAccountOpen(false);
+      }
+    };
+    const onClickOutside = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+      if (accountRef.current && !accountRef.current.contains(e.target as Node)) {
+        setAccountOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("mousedown", onClickOutside);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("mousedown", onClickOutside);
+    };
+  }, []);
+
+  const moreActive = MORE_LINKS.some(
+    (item) => pathname === item.href || pathname.startsWith(item.href)
+  );
+
+  const firstName = session?.user?.name?.split(" ")[0] ?? "Account";
+  const initials = (session?.user?.name ?? session?.user?.email ?? "A")
+    .slice(0, 1)
+    .toUpperCase();
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 rounded-2xl border border-line bg-surface/80 px-4 sm:px-5 backdrop-blur-md shadow-[var(--shadow-card)]">
+          {/* Left: Brand */}
+          <Link
+            href="/"
+            className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground shrink-0"
+          >
+            <BrandMark className="h-7 w-7" />
+            <span>Achievable</span>
+          </Link>
+
+          {/* Center: Spacious Nav Links */}
+          <nav className="hidden items-center gap-2 lg:flex" aria-label="Primary">
+            {PRIMARY_LINKS.map((item) => {
+              const active =
+                pathname === item.href ||
+                (item.href !== "/" && pathname.startsWith(item.href));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  data-tour={item.tourId}
+                  className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200 ${
+                    active
+                      ? "bg-indigo-500/15 text-foreground ring-1 ring-indigo-500/35"
+                      : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+
+            <div className="relative" ref={moreRef}>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen((v) => !v);
+                  setAccountOpen(false);
+                }}
+                aria-expanded={moreOpen}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200 cursor-pointer ${
+                  moreActive || moreOpen
+                    ? "bg-indigo-500/15 text-foreground ring-1 ring-indigo-500/35"
+                    : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                }`}
+              >
+                <span>More</span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                    moreOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {moreOpen && (
+                <div className="animate-pop-in absolute left-0 top-11 w-64 rounded-2xl border border-line bg-surface/95 p-1.5 backdrop-blur-xl shadow-[var(--shadow-lift)]">
+                  {MORE_LINKS.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMoreOpen(false)}
+                      className="block rounded-xl px-3 py-2.5 hover:bg-surface-2 transition-colors"
+                    >
+                      <div className="text-[13px] font-medium text-foreground">
+                        {item.label}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {item.desc}
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </nav>
+
+          {/* Right: Search, Saved, Glowing CTA, Avatar Menu */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              data-tour="nav-search"
+              onClick={() => setPaletteOpen(true)}
+              aria-label="Search Achievable"
+              className="hidden md:inline-flex h-9 w-36 xl:w-44 items-center justify-between rounded-full border border-line bg-background/60 px-3 text-[12.5px] text-faint hover:border-indigo-500/40 hover:text-foreground transition-all cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Search className="h-3.5 w-3.5" />
+                <span>Search...</span>
+              </span>
+              <kbd className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                ⌘K
+              </kbd>
+            </button>
+
+            <Link
+              href="/saved"
+              data-tour="nav-saved"
+              aria-label="Saved resources"
+              className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-background/60 px-3 text-[13px] font-medium text-muted-foreground hover:border-indigo-500/40 hover:text-foreground transition-all"
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              {savedSlugs.length > 0 && (
+                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-semibold text-white">
+                  {savedSlugs.length}
+                </span>
+              )}
+            </Link>
+
+            <Link
+              href="/submit"
+              data-tour="nav-submit"
+              className="hidden sm:inline-flex btn-hive h-9 px-4 text-[13px]"
+            >
+              Submit
+            </Link>
+
+            {session?.user ? (
+              <div className="relative hidden sm:block" ref={accountRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountOpen((v) => !v);
+                    setMoreOpen(false);
+                  }}
+                  aria-expanded={accountOpen}
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-background/70 pl-1.5 pr-3 text-[13px] font-medium text-foreground hover:border-indigo-500/40 transition-all cursor-pointer"
+                >
+                  <span
+                    className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold ${
+                      session.user.isOwner
+                        ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 ring-1 ring-indigo-500/40"
+                        : "bg-surface-2 text-foreground"
+                    }`}
+                  >
+                    {initials}
+                  </span>
+                  <span className="max-w-20 truncate">{firstName}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ${
+                      accountOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {accountOpen && (
+                  <div className="animate-pop-in absolute right-0 top-11 w-64 rounded-2xl border border-line bg-surface/95 p-2 backdrop-blur-xl shadow-[var(--shadow-lift)]">
+                    <div className="border-b border-line px-3 py-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[13px] font-semibold text-foreground truncate">
+                          {session.user.name ?? firstName}
+                        </span>
+                        {session.user.isOwner && (
+                          <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-300 ring-1 ring-indigo-500/30">
+                            Owner
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                        {session.user.email}
+                      </div>
+                    </div>
+
+                    <div className="py-1.5 space-y-0.5">
+                      {session.user.isOwner && (
+                        <>
+                          <Link
+                            href="/admin"
+                            onClick={() => setAccountOpen(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-indigo-600 dark:text-indigo-300 hover:bg-surface-2 transition-colors"
+                          >
+                            <Shield className="h-4 w-4" />
+                            <span>Admin Console</span>
+                          </Link>
+                          <Link
+                            href="/student-deals"
+                            onClick={() => setAccountOpen(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
+                          >
+                            <Tag className="h-4 w-4 text-muted-foreground" />
+                            <span>Student Deals</span>
+                          </Link>
+                        </>
+                      )}
+
+                      <Link
+                        href="/campus"
+                        onClick={() => setAccountOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
+                      >
+                        <Sparkles className="h-4 w-4 text-brand-text" />
+                        <span>Campus Hub</span>
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          setTourOpen(true);
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors cursor-pointer"
+                      >
+                        <Compass className="h-4 w-4 text-muted-foreground" />
+                        <span>Quick tour</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={toggleTheme}
+                        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-2.5">
+                          {theme === "dark" ? (
+                            <Sun className="h-4 w-4 text-muted-foreground" />
+                          ) : (
+                            <Moon className="h-4 w-4 text-muted-foreground" />
+                          )}
+                          <span>
+                            {theme === "dark" ? "Light mode" : "Dark mode"}
+                          </span>
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="border-t border-line pt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          signOut();
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        <span>Sign out</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="hidden sm:flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={
+                    theme === "dark"
+                      ? "Switch to light mode"
+                      : "Switch to dark mode"
+                  }
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                >
+                  {theme === "dark" ? (
+                    <Sun className="h-4 w-4" />
+                  ) : (
+                    <Moon className="h-4 w-4" />
+                  )}
+                </button>
+                <Link
+                  href="/login"
+                  className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-background/60 px-3.5 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Sign in</span>
+                </Link>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-label="Toggle navigation menu"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-foreground lg:hidden cursor-pointer"
+            >
+              {mobileOpen ? (
+                <X className="h-4 w-4" />
+              ) : (
+                <Menu className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {mobileOpen && (
+          <div className="mx-auto mt-2 max-w-6xl rounded-2xl border border-line bg-surface/95 px-5 py-4 backdrop-blur-xl shadow-[var(--shadow-lift)] lg:hidden">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                setPaletteOpen(true);
+              }}
+              className="mb-3 flex h-10 w-full items-center gap-2 rounded-full border border-line bg-background/60 px-4 text-sm text-faint"
+            >
+              <Search className="h-4 w-4" />
+              <span>Search resources, shelves, hackathons...</span>
+            </button>
+            <div className="flex flex-col gap-1">
+              {ALL_NAV_LINKS.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setMobileOpen(false)}
+                  className="rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                >
+                  {item.label}
+                </Link>
+              ))}
+              {session?.user?.isOwner && (
+                <>
+                  <Link
+                    href="/student-deals"
+                    onClick={() => setMobileOpen(false)}
+                    className="rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                  >
+                    Student Deals (Admin)
+                  </Link>
+                  <Link
+                    href="/admin"
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-indigo-600 dark:text-indigo-300 hover:bg-surface-2"
+                  >
+                    <Shield className="h-4 w-4" />
+                    <span>Admin Console</span>
+                  </Link>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileOpen(false);
+                  setTourOpen(true);
+                }}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground cursor-pointer"
+              >
+                <Compass className="h-4 w-4" />
+                <span>Quick tour</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground cursor-pointer"
+              >
+                {theme === "dark" ? (
+                  <Sun className="h-4 w-4" />
+                ) : (
+                  <Moon className="h-4 w-4" />
+                )}
+                <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+              </button>
+              {session?.user ? (
+                <div className="mt-1 border-t border-line pt-2 flex items-center justify-between gap-2 px-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-foreground">
+                      {session.user.name ?? firstName}
+                    </div>
+                    <div className="truncate text-[11px] text-faint">
+                      {session.user.email}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileOpen(false);
+                      signOut();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>Sign out</span>
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  href="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-foreground hover:bg-surface-2"
+                >
+                  <LogIn className="h-4 w-4" />
+                  <span>Sign in</span>
+                </Link>
+              )}
+              <Link
+                href="/submit"
+                onClick={() => setMobileOpen(false)}
+                className="mt-2 btn-hive h-10 px-4 text-sm"
+              >
+                Submit a resource
+              </Link>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <OnboardingTour
+        userEmail={session?.user?.email}
+        open={tourOpen}
+        onClose={() => setTourOpen(false)}
+      />
+    </>
+  );
+}

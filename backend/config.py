@@ -1,0 +1,42 @@
+import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+# Load .env.local first (if present), then .env
+load_dotenv(ROOT_DIR / ".env.local", override=True)
+load_dotenv(ROOT_DIR / ".env", override=False)
+
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
+FRONTEND_URL = os.getenv("NEXTAUTH_URL", "http://localhost:3000").rstrip("/")
+_DEFAULT_DEV_SECRET = "achievable-dev-secret-change-me"
+SESSION_SECRET = os.getenv("NEXTAUTH_SECRET", _DEFAULT_DEV_SECRET).strip()
+if FRONTEND_URL.startswith("https://") and (
+    not SESSION_SECRET or SESSION_SECRET == _DEFAULT_DEV_SECRET or len(SESSION_SECRET) < 32
+):
+    raise RuntimeError(
+        "NEXTAUTH_SECRET must be set to a strong (>=32 char) random value in production."
+    )
+ADMIN_EMAIL_RAW = os.getenv("ADMIN_EMAIL", "")
+DATA_DIR = ROOT_DIR / ".data"
+DB_PATH = DATA_DIR / "achievable.db"
+
+SESSION_COOKIE_NAME = "achievable_session"
+SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7  # 7 days
+
+
+def is_google_auth_configured() -> bool:
+    return bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
+
+
+def is_owner_email(email: str | None) -> bool:
+    if not email or not ADMIN_EMAIL_RAW.strip():
+        return False
+    normalized = email.strip().lower()
+    allowed = {
+        item.strip().lower()
+        for item in ADMIN_EMAIL_RAW.split(",")
+        if item.strip()
+    }
+    return normalized in allowed
