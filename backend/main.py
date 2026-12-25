@@ -16,6 +16,8 @@ from auth import get_current_user, require_owner, require_user, router as auth_r
 from config import (
     FEEDBACK_TO_EMAIL,
     FRONTEND_URL,
+    RESEND_API_KEY,
+    RESEND_FROM_EMAIL,
     SMTP_HOST,
     SMTP_PASS,
     SMTP_PORT,
@@ -397,16 +399,38 @@ _feedback_timestamps: dict[str, list[float]] = {}
 
 
 def _send_feedback_email(sender_email: str, sender_name: str, category: str, message: str) -> None:
-    msg = EmailMessage()
-    msg["Subject"] = f"[CampusHive Feedback] {category}"
-    msg["From"] = SMTP_USER
-    msg["To"] = FEEDBACK_TO_EMAIL
-    msg["Reply-To"] = sender_email
-    msg.set_content(
+    subject = f"[CampusHive Feedback] {category}"
+    body = (
         f"From: {sender_name} ({sender_email})\n"
         f"Category: {category}\n\n"
         f"{message}\n"
     )
+    if RESEND_API_KEY:
+        res = httpx.post(
+            "https://api.resend.com/emails",
+            headers={
+                "Authorization": f"Bearer {RESEND_API_KEY}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "from": RESEND_FROM_EMAIL,
+                "to": [FEEDBACK_TO_EMAIL],
+                "reply_to": sender_email,
+                "subject": subject,
+                "text": body,
+            },
+            timeout=10.0,
+        )
+        if res.status_code not in (200, 201):
+            raise RuntimeError(f"Resend API error: {res.status_code}")
+        return
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = SMTP_USER
+    msg["To"] = FEEDBACK_TO_EMAIL
+    msg["Reply-To"] = sender_email
+    msg.set_content(body)
     if SMTP_PORT == 465:
         with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10) as server:
             server.login(SMTP_USER, SMTP_PASS)
@@ -420,7 +444,9 @@ def _send_feedback_email(sender_email: str, sender_name: str, category: str, mes
 
 @app.post("/api/feedback")
 def submit_feedback(payload: FeedbackRequest, current_user: dict = Depends(require_user)):
-    if not SMTP_USER or not SMTP_PASS or not FEEDBACK_TO_EMAIL:
+    has_resend = bool(RESEND_API_KEY and FEEDBACK_TO_EMAIL)
+    has_smtp = bool(SMTP_USER and SMTP_PASS and FEEDBACK_TO_EMAIL)
+    if not has_resend and not has_smtp:
         raise HTTPException(
             status_code=503,
             detail="Feedback email delivery is not configured on the server yet.",

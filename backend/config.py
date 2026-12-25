@@ -29,6 +29,10 @@ SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
 SMTP_PORT = int(os.getenv("SMTP_PORT", "465").strip() or "465")
 SMTP_USER = os.getenv("SMTP_USER", "").strip()
 SMTP_PASS = os.getenv("SMTP_PASS", "").strip()
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+RESEND_FROM_EMAIL = os.getenv(
+    "RESEND_FROM_EMAIL", "CampusHive <onboarding@resend.dev>"
+).strip()
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DATA_DIR = ROOT_DIR / ".data"
 DB_PATH = DATA_DIR / "campushive.db"
