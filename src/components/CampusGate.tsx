@@ -93,6 +93,10 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
     );
   }
 
+  if (session.user.isOwner) {
+    return <>{children}</>;
+  }
+
   if (profile?.verificationStatus === "blocked") {
     return (
       <div className="mx-auto max-w-lg px-4 py-16">

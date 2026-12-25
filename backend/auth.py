@@ -63,10 +63,11 @@ def get_current_user(request: Request) -> dict | None:
             "SELECT verification_status FROM users WHERE LOWER(email) = LOWER(?)",
             (user["email"],),
         ).fetchone()
-    if not row or row["verification_status"] == "blocked":
+    is_owner = is_owner_email(user["email"])
+    if not is_owner and (not row or row["verification_status"] == "blocked"):
         return None
-    user["isOwner"] = is_owner_email(user["email"])
-    user["verificationStatus"] = row["verification_status"]
+    user["isOwner"] = is_owner
+    user["verificationStatus"] = row["verification_status"] if row else "verified"
     return user
 
 
@@ -207,7 +208,7 @@ async def google_callback(code: str | None = None, state: str | None = None, err
             "SELECT verification_status FROM users WHERE LOWER(email) = LOWER(?)",
             (email,),
         ).fetchone()
-    if existing and existing["verification_status"] == "blocked":
+    if existing and existing["verification_status"] == "blocked" and not is_owner_email(email):
         response = RedirectResponse(f"{FRONTEND_URL}/login?error=blocked")
         response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
         return response

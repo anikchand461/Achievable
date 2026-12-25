@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from auth import get_current_user, require_owner, require_user, router as auth_router
-from config import FRONTEND_URL, is_google_auth_configured
+from config import FRONTEND_URL, is_google_auth_configured, is_owner_email
 from db import get_connection, init_db
 
 
@@ -339,9 +339,11 @@ def update_user_status(payload: UpdateUserStatusRequest, _: dict = Depends(requi
         raise HTTPException(status_code=400, detail="Valid user id and status are required.")
 
     with get_connection() as conn:
-        existing = conn.execute("SELECT id FROM users WHERE id = ?", (payload.id.strip(),)).fetchone()
+        existing = conn.execute("SELECT id, email FROM users WHERE id = ?", (payload.id.strip(),)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="User not found.")
+        if payload.verificationStatus == "blocked" and is_owner_email(existing["email"]):
+            raise HTTPException(status_code=400, detail="Cannot block the owner account.")
 
         conn.execute(
             "UPDATE users SET verification_status = ? WHERE id = ?",
@@ -377,9 +379,11 @@ def record_heartbeat(payload: HeartbeatRequest, current_user: dict = Depends(req
 def delete_user(id: str = Query(..., min_length=1), _: dict = Depends(require_owner)):
     user_id = id.strip()
     with get_connection() as conn:
-        existing = conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
+        existing = conn.execute("SELECT id, email FROM users WHERE id = ?", (user_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="User not found.")
+        if is_owner_email(existing["email"]):
+            raise HTTPException(status_code=400, detail="Cannot delete the owner account.")
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
     return {"ok": True, "deletedId": user_id}
