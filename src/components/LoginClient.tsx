@@ -1,11 +1,33 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { signIn, signOut, useSession } from "@/components/AuthProvider";
 import Link from "next/link";
 import { AlertCircle, Lock, LogOut, ShieldCheck } from "lucide-react";
 
 export function LoginClient({ configured }: { configured: boolean }) {
   const { data: session, status } = useSession();
+  const [backendOAuthConfigured, setBackendOAuthConfigured] = useState<
+    boolean | null
+  >(configured ? true : null);
+
+  useEffect(() => {
+    if (configured) return;
+    let active = true;
+    fetch("/api/health")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active) return;
+        setBackendOAuthConfigured(Boolean(json?.googleAuthConfigured));
+      })
+      .catch(() => {
+        if (!active) return;
+        setBackendOAuthConfigured(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [configured]);
 
   if (status === "loading") {
     return (
@@ -66,16 +88,16 @@ export function LoginClient({ configured }: { configured: boolean }) {
         </p>
       </div>
 
-      {!configured && (
+      {backendOAuthConfigured === false && (
         <div className="flex items-start gap-2.5 rounded-2xl bg-amber-500/10 p-4 text-xs text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/20">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <div>
             <strong>Google OAuth keys not set yet.</strong> Add{" "}
             <code className="font-mono">GOOGLE_CLIENT_ID</code>,{" "}
             <code className="font-mono">GOOGLE_CLIENT_SECRET</code>, and{" "}
-            <code className="font-mono">NEXTAUTH_SECRET</code> to{" "}
-            <code className="font-mono">.env.local</code> (see{" "}
-            <code className="font-mono">.env.example</code>).
+            <code className="font-mono">NEXTAUTH_SECRET</code> to your FastAPI
+            backend environment (or <code className="font-mono">.env.local</code>{" "}
+            locally).
           </div>
         </div>
       )}

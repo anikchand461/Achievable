@@ -9,7 +9,8 @@ export function ClosingSoonSection() {
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
-    setNow(new Date());
+    const id = window.requestAnimationFrame(() => setNow(new Date()));
+    return () => window.cancelAnimationFrame(id);
   }, []);
 
   const refDate = now ?? new Date("2026-12-25T12:00:00Z");

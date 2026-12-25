@@ -9,7 +9,9 @@ load_dotenv(ROOT_DIR / ".env", override=False)
 
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
-FRONTEND_URL = os.getenv("NEXTAUTH_URL", "http://localhost:3000").rstrip("/")
+FRONTEND_URL = (
+    os.getenv("FRONTEND_URL") or os.getenv("NEXTAUTH_URL") or "http://localhost:3000"
+).rstrip("/")
 _DEFAULT_DEV_SECRET = "campushive-dev-secret-change-me"
 SESSION_SECRET = os.getenv("NEXTAUTH_SECRET", _DEFAULT_DEV_SECRET).strip()
 if FRONTEND_URL.startswith("https://") and (
@@ -19,6 +21,7 @@ if FRONTEND_URL.startswith("https://") and (
         "NEXTAUTH_SECRET must be set to a strong (>=32 char) random value in production."
     )
 ADMIN_EMAIL_RAW = os.getenv("ADMIN_EMAIL", "")
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DATA_DIR = ROOT_DIR / ".data"
 DB_PATH = DATA_DIR / "campushive.db"
 

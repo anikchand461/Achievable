@@ -1,90 +1,169 @@
+from contextlib import contextmanager
 import json
-import sqlite3
 from pathlib import Path
-from config import DATA_DIR, DB_PATH
+import sqlite3
+from config import DATA_DIR, DATABASE_URL, DB_PATH
 
 
-def get_connection() -> sqlite3.Connection:
+class _PgConnection:
+    """Thin adapter so psycopg3 connections accept SQLite-style '?' placeholders."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    @staticmethod
+    def _to_pg_sql(sql: str) -> str:
+        return sql.replace("?", "%s")
+
+    def execute(self, sql: str, params=()):
+        return self._conn.execute(self._to_pg_sql(sql), params)
+
+    def executemany(self, sql: str, seq_of_params):
+        pg_sql = self._to_pg_sql(sql)
+        with self._conn.cursor() as cur:
+            cur.executemany(pg_sql, seq_of_params)
+
+
+@contextmanager
+def get_connection():
+    """Yield a database connection (Neon Postgres when DATABASE_URL is set, else SQLite)."""
+    if DATABASE_URL:
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except ImportError as exc:
+            raise RuntimeError(
+                "DATABASE_URL is set, but 'psycopg' is not installed. Run: pip install -r requirements.txt"
+            ) from exc
+
+        conn = psycopg.connect(
+            DATABASE_URL,
+            row_factory=dict_row,
+            prepare_threshold=None,
+        )
+        try:
+            yield _PgConnection(conn)
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+        return
+
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=5.0)
     conn.row_factory = sqlite3.Row
-    return conn
+    conn.execute("PRAGMA busy_timeout = 5000")
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+_SCHEMA_STATEMENTS = (
+    """
+    CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        email TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        image TEXT,
+        university TEXT,
+        college TEXT,
+        program_type TEXT,
+        branch TEXT,
+        roll_number TEXT,
+        verification_status TEXT NOT NULL DEFAULT 'unverified',
+        login_count INTEGER NOT NULL DEFAULT 1,
+        failed_roll_attempts INTEGER NOT NULL DEFAULT 0,
+        roll_locked_until TEXT,
+        first_login_at TEXT NOT NULL,
+        last_login_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS submissions (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        url TEXT NOT NULL,
+        shelf TEXT NOT NULL,
+        type TEXT NOT NULL,
+        pricing TEXT NOT NULL,
+        note TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        created_at TEXT NOT NULL
+    )
+    """,
+    """
+    CREATE TABLE IF NOT EXISTS pyqs (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        branch TEXT NOT NULL,
+        semester INTEGER NOT NULL,
+        years TEXT NOT NULL,
+        url TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )
+    """,
+)
 
 
 def init_db() -> None:
     """Create tables and import any existing JSON seed data once."""
-    legacy_db = DATA_DIR / "achievable.db"
-    if legacy_db.exists() and not DB_PATH.exists():
-        legacy_db.rename(DB_PATH)
+    if not DATABASE_URL:
+        legacy_db = DATA_DIR / "achievable.db"
+        if legacy_db.exists() and not DB_PATH.exists():
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            legacy_db.rename(DB_PATH)
+
     with get_connection() as conn:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS users (
-                id TEXT PRIMARY KEY,
-                email TEXT UNIQUE NOT NULL,
-                name TEXT NOT NULL,
-                image TEXT,
-                university TEXT,
-                college TEXT,
-                program_type TEXT,
-                branch TEXT,
-                roll_number TEXT,
-                verification_status TEXT NOT NULL DEFAULT 'unverified',
-                login_count INTEGER NOT NULL DEFAULT 1,
-                failed_roll_attempts INTEGER NOT NULL DEFAULT 0,
-                roll_locked_until TEXT,
-                first_login_at TEXT NOT NULL,
-                last_login_at TEXT NOT NULL
-            );
+        if not DATABASE_URL:
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA synchronous = NORMAL")
 
-            CREATE TABLE IF NOT EXISTS submissions (
-                id TEXT PRIMARY KEY,
-                title TEXT NOT NULL,
-                url TEXT NOT NULL,
-                shelf TEXT NOT NULL,
-                type TEXT NOT NULL,
-                pricing TEXT NOT NULL,
-                note TEXT,
-                status TEXT NOT NULL DEFAULT 'pending',
-                created_at TEXT NOT NULL
-            );
+        for stmt in _SCHEMA_STATEMENTS:
+            conn.execute(stmt)
 
-            CREATE TABLE IF NOT EXISTS pyqs (
-                id TEXT PRIMARY KEY,
-                code TEXT NOT NULL,
-                subject TEXT NOT NULL,
-                branch TEXT NOT NULL,
-                semester INTEGER NOT NULL,
-                years TEXT NOT NULL,
-                url TEXT NOT NULL,
-                updated_at TEXT NOT NULL
-            );
-            """
-        )
         _migrate_json_if_empty(conn)
-        existing_cols = {
-            row["name"]
-            for row in conn.execute("PRAGMA table_info(users)").fetchall()
-        }
-        if "university" not in existing_cols:
-            conn.execute("ALTER TABLE users ADD COLUMN university TEXT")
-        if "failed_roll_attempts" not in existing_cols:
+
+        if DATABASE_URL:
+            conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS university TEXT")
             conn.execute(
-                "ALTER TABLE users ADD COLUMN failed_roll_attempts INTEGER NOT NULL DEFAULT 0"
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_roll_attempts INTEGER NOT NULL DEFAULT 0"
             )
-        if "roll_locked_until" not in existing_cols:
-            conn.execute("ALTER TABLE users ADD COLUMN roll_locked_until TEXT")
+            conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS roll_locked_until TEXT")
+        else:
+            existing_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(users)").fetchall()
+            }
+            if "university" not in existing_cols:
+                conn.execute("ALTER TABLE users ADD COLUMN university TEXT")
+            if "failed_roll_attempts" not in existing_cols:
+                conn.execute(
+                    "ALTER TABLE users ADD COLUMN failed_roll_attempts INTEGER NOT NULL DEFAULT 0"
+                )
+            if "roll_locked_until" not in existing_cols:
+                conn.execute("ALTER TABLE users ADD COLUMN roll_locked_until TEXT")
+
         conn.execute("DROP INDEX IF EXISTS idx_users_roll_number_unique")
-        try:
-            conn.execute(
+
+    try:
+        with get_connection() as idx_conn:
+            idx_conn.execute(
                 """
                 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_univ_roll_unique
                 ON users (LOWER(COALESCE(university, 'MAKAUT')), UPPER(roll_number))
                 WHERE roll_number IS NOT NULL AND roll_number != ''
                 """
             )
-        except sqlite3.IntegrityError:
-            pass
+    except Exception:
+        pass
 
 
 def _load_json(path: Path) -> list[dict]:
@@ -97,16 +176,17 @@ def _load_json(path: Path) -> list[dict]:
         return []
 
 
-def _migrate_json_if_empty(conn: sqlite3.Connection) -> None:
-    if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 0:
+def _migrate_json_if_empty(conn) -> None:
+    if conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"] == 0:
         for u in _load_json(DATA_DIR / "users.json"):
             conn.execute(
                 """
-                INSERT OR IGNORE INTO users (
+                INSERT INTO users (
                     id, email, name, image, college, program_type, branch,
                     roll_number, verification_status, login_count,
                     first_login_at, last_login_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO NOTHING
                 """,
                 (
                     u.get("id"),
@@ -124,13 +204,14 @@ def _migrate_json_if_empty(conn: sqlite3.Connection) -> None:
                 ),
             )
 
-    if conn.execute("SELECT COUNT(*) FROM submissions").fetchone()[0] == 0:
+    if conn.execute("SELECT COUNT(*) AS cnt FROM submissions").fetchone()["cnt"] == 0:
         for s in _load_json(DATA_DIR / "submissions.json"):
             conn.execute(
                 """
-                INSERT OR IGNORE INTO submissions (
+                INSERT INTO submissions (
                     id, title, url, shelf, type, pricing, note, status, created_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO NOTHING
                 """,
                 (
                     s.get("id"),
@@ -145,13 +226,14 @@ def _migrate_json_if_empty(conn: sqlite3.Connection) -> None:
                 ),
             )
 
-    if conn.execute("SELECT COUNT(*) FROM pyqs").fetchone()[0] == 0:
+    if conn.execute("SELECT COUNT(*) AS cnt FROM pyqs").fetchone()["cnt"] == 0:
         for p in _load_json(DATA_DIR / "pyqs.json"):
             conn.execute(
                 """
-                INSERT OR IGNORE INTO pyqs (
+                INSERT INTO pyqs (
                     id, code, subject, branch, semester, years, url, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (id) DO NOTHING
                 """,
                 (
                     p.get("id"),

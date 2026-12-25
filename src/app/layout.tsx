@@ -4,6 +4,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SavedProvider } from "@/components/SavedProvider";
 import { AuthProvider } from "@/components/AuthProvider";
+import { AuthGate } from "@/components/AuthGate";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ScrollProgressHud } from "@/components/ScrollProgressHud";
@@ -61,7 +62,7 @@ export default function RootLayout({
               </a>
               <SiteHeader />
               <main id="main" className="flex-1">
-                {children}
+                <AuthGate>{children}</AuthGate>
               </main>
               <SiteFooter />
               <ScrollProgressHud />

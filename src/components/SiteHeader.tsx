@@ -56,6 +56,8 @@ export function SiteHeader() {
   const moreRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
 
+  const isAuthed = Boolean(session?.user) && pathname !== "/login";
+
   useEffect(() => {
     const email = session?.user?.email?.toLowerCase();
     if (!email || pathname === "/login") return;
@@ -73,6 +75,7 @@ export function SiteHeader() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        if (!isAuthed) return;
         e.preventDefault();
         setPaletteOpen((v) => !v);
       }
@@ -95,7 +98,7 @@ export function SiteHeader() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("mousedown", onClickOutside);
     };
-  }, []);
+  }, [isAuthed]);
 
   const moreActive = MORE_LINKS.some(
     (item) => pathname === item.href || pathname.startsWith(item.href)
@@ -112,118 +115,124 @@ export function SiteHeader() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-6 rounded-2xl border border-line bg-surface/80 px-4 sm:px-5 backdrop-blur-md shadow-[var(--shadow-card)]">
           {/* Left: Brand */}
           <Link
-            href="/"
+            href={session?.user ? "/" : "/login"}
             className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground shrink-0"
           >
             <BrandMark className="h-7 w-7" />
             <span>CampusHive</span>
           </Link>
 
-          {/* Center: Spacious Nav Links */}
-          <nav className="hidden items-center gap-2 lg:flex" aria-label="Primary">
-            {PRIMARY_LINKS.map((item) => {
-              const active =
-                pathname === item.href ||
-                (item.href !== "/" && pathname.startsWith(item.href));
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  data-tour={item.tourId}
-                  className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200 ${
-                    active
+          {/* Center: Spacious Nav Links (authenticated users only) */}
+          {isAuthed && (
+            <nav className="hidden items-center gap-2 lg:flex" aria-label="Primary">
+              {PRIMARY_LINKS.map((item) => {
+                const active =
+                  pathname === item.href ||
+                  (item.href !== "/" && pathname.startsWith(item.href));
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    data-tour={item.tourId}
+                    className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200 ${
+                      active
+                        ? "bg-indigo-500/15 text-foreground ring-1 ring-indigo-500/35"
+                        : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+
+              <div className="relative" ref={moreRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen((v) => !v);
+                    setAccountOpen(false);
+                  }}
+                  aria-expanded={moreOpen}
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200 cursor-pointer ${
+                    moreActive || moreOpen
                       ? "bg-indigo-500/15 text-foreground ring-1 ring-indigo-500/35"
                       : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
                   }`}
                 >
-                  {item.label}
-                </Link>
-              );
-            })}
+                  <span>More</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      moreOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
 
-            <div className="relative" ref={moreRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreOpen((v) => !v);
-                  setAccountOpen(false);
-                }}
-                aria-expanded={moreOpen}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200 cursor-pointer ${
-                  moreActive || moreOpen
-                    ? "bg-indigo-500/15 text-foreground ring-1 ring-indigo-500/35"
-                    : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-                }`}
-              >
-                <span>More</span>
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                    moreOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-
-              {moreOpen && (
-                <div className="animate-pop-in absolute left-0 top-11 w-64 rounded-2xl border border-line bg-surface/95 p-1.5 backdrop-blur-xl shadow-[var(--shadow-lift)]">
-                  {MORE_LINKS.map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMoreOpen(false)}
-                      className="block rounded-xl px-3 py-2.5 hover:bg-surface-2 transition-colors"
-                    >
-                      <div className="text-[13px] font-medium text-foreground">
-                        {item.label}
-                      </div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {item.desc}
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          </nav>
+                {moreOpen && (
+                  <div className="animate-pop-in absolute left-0 top-11 w-64 rounded-2xl border border-line bg-surface/95 p-1.5 backdrop-blur-xl shadow-[var(--shadow-lift)]">
+                    {MORE_LINKS.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMoreOpen(false)}
+                        className="block rounded-xl px-3 py-2.5 hover:bg-surface-2 transition-colors"
+                      >
+                        <div className="text-[13px] font-medium text-foreground">
+                          {item.label}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {item.desc}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </nav>
+          )}
 
           {/* Right: Search, Saved, Glowing CTA, Avatar Menu */}
           <div className="flex items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              data-tour="nav-search"
-              onClick={() => setPaletteOpen(true)}
-              aria-label="Search CampusHive"
-              className="hidden md:inline-flex h-9 w-36 xl:w-44 items-center justify-between rounded-full border border-line bg-background/60 px-3 text-[12.5px] text-faint hover:border-indigo-500/40 hover:text-foreground transition-all cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Search className="h-3.5 w-3.5" />
-                <span>Search...</span>
-              </span>
-              <kbd className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                ⌘K
-              </kbd>
-            </button>
+            {isAuthed && (
+              <>
+                <button
+                  type="button"
+                  data-tour="nav-search"
+                  onClick={() => setPaletteOpen(true)}
+                  aria-label="Search CampusHive"
+                  className="hidden md:inline-flex h-9 w-36 xl:w-44 items-center justify-between rounded-full border border-line bg-background/60 px-3 text-[12.5px] text-faint hover:border-indigo-500/40 hover:text-foreground transition-all cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Search className="h-3.5 w-3.5" />
+                    <span>Search...</span>
+                  </span>
+                  <kbd className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                    ⌘K
+                  </kbd>
+                </button>
 
-            <Link
-              href="/saved"
-              data-tour="nav-saved"
-              aria-label="Saved resources"
-              className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-background/60 px-3 text-[13px] font-medium text-muted-foreground hover:border-indigo-500/40 hover:text-foreground transition-all"
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              {savedSlugs.length > 0 && (
-                <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-semibold text-white">
-                  {savedSlugs.length}
-                </span>
-              )}
-            </Link>
+                <Link
+                  href="/saved"
+                  data-tour="nav-saved"
+                  aria-label="Saved resources"
+                  className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-background/60 px-3 text-[13px] font-medium text-muted-foreground hover:border-indigo-500/40 hover:text-foreground transition-all"
+                >
+                  <Bookmark className="h-3.5 w-3.5" />
+                  {savedSlugs.length > 0 && (
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-semibold text-white">
+                      {savedSlugs.length}
+                    </span>
+                  )}
+                </Link>
 
-            <Link
-              href="/submit"
-              data-tour="nav-submit"
-              className="hidden sm:inline-flex btn-hive h-9 px-4 text-[13px]"
-            >
-              Submit
-            </Link>
+                <Link
+                  href="/submit"
+                  data-tour="nav-submit"
+                  className="hidden sm:inline-flex btn-hive h-9 px-4 text-[13px]"
+                >
+                  Submit
+                </Link>
+              </>
+            )}
 
             {session?.user ? (
               <div className="relative hidden sm:block" ref={accountRef}>
@@ -349,7 +358,7 @@ export function SiteHeader() {
                 )}
               </div>
             ) : (
-              <div className="hidden sm:flex items-center gap-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={toggleTheme}
@@ -366,32 +375,36 @@ export function SiteHeader() {
                     <Moon className="h-4 w-4" />
                   )}
                 </button>
-                <Link
-                  href="/login"
-                  className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-background/60 px-3.5 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
-                >
-                  <LogIn className="h-3.5 w-3.5" />
-                  <span>Sign in</span>
-                </Link>
+                {pathname !== "/login" && (
+                  <Link
+                    href="/login"
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-background/60 px-3.5 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span>Sign in</span>
+                  </Link>
+                )}
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => setMobileOpen((v) => !v)}
-              aria-label="Toggle navigation menu"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-foreground lg:hidden cursor-pointer"
-            >
-              {mobileOpen ? (
-                <X className="h-4 w-4" />
-              ) : (
-                <Menu className="h-4 w-4" />
-              )}
-            </button>
+            {isAuthed && (
+              <button
+                type="button"
+                onClick={() => setMobileOpen((v) => !v)}
+                aria-label="Toggle navigation menu"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-foreground lg:hidden cursor-pointer"
+              >
+                {mobileOpen ? (
+                  <X className="h-4 w-4" />
+                ) : (
+                  <Menu className="h-4 w-4" />
+                )}
+              </button>
+            )}
           </div>
         </div>
 
-        {mobileOpen && (
+        {isAuthed && mobileOpen && (
           <div className="mx-auto mt-2 max-w-6xl rounded-2xl border border-line bg-surface/95 px-5 py-4 backdrop-blur-xl shadow-[var(--shadow-lift)] lg:hidden">
             <button
               type="button"
@@ -501,12 +514,19 @@ export function SiteHeader() {
         )}
       </header>
 
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-      <OnboardingTour
-        userEmail={session?.user?.email}
-        open={tourOpen}
-        onClose={() => setTourOpen(false)}
-      />
+      {isAuthed && (
+        <>
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+          />
+          <OnboardingTour
+            userEmail={session?.user?.email}
+            open={tourOpen}
+            onClose={() => setTourOpen(false)}
+          />
+        </>
+      )}
     </>
   );
 }

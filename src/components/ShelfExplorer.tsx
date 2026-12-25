@@ -24,8 +24,15 @@ import {
 } from "lucide-react";
 import type { Shelf } from "@/data/shelves";
 
+export interface ShelfPreviewItem {
+  title: string;
+  domain: string;
+  pricing: string;
+}
+
 export interface ShelfWithCount extends Shelf {
   count: number;
+  previews?: ShelfPreviewItem[];
 }
 
 const SHELF_ICONS: Record<string, LucideIcon> = {
@@ -59,6 +66,18 @@ const GROUPS: Array<"All" | Shelf["group"]> = [
   "Foundations",
   "Build",
   "Career",
+];
+
+const FAN_CLASSES = [
+  "-rotate-6 -translate-x-2 translate-y-2 group-hover:-rotate-8 group-hover:-translate-y-0.5",
+  "z-10 translate-y-0.5 group-hover:-translate-y-1.5",
+  "rotate-6 translate-x-2 translate-y-2 group-hover:rotate-8 group-hover:-translate-y-0.5",
+];
+
+const CARD_THEMES = [
+  "bg-[#18181f] text-zinc-100 border-white/15",
+  "bg-white text-zinc-900 border-zinc-200",
+  "bg-[#1e1b2e] text-indigo-50 border-indigo-400/25",
 ];
 
 export function ShelfExplorer({ shelves }: { shelves: ShelfWithCount[] }) {
@@ -100,17 +119,19 @@ export function ShelfExplorer({ shelves }: { shelves: ShelfWithCount[] }) {
         })}
       </div>
 
-      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {visible.map((shelf) => {
           const Icon = SHELF_ICONS[shelf.slug] ?? Code2;
           const badgeStyle = GROUP_STYLES[shelf.group];
+          const previews = shelf.previews ?? [];
+
           return (
             <Link
               key={shelf.slug}
               href={`/s/${shelf.slug}`}
-              className="card-surface group flex flex-col justify-between rounded-2xl p-4"
+              className="card-surface group relative flex flex-col justify-between overflow-hidden rounded-2xl p-4 pb-0"
             >
-              <div className="space-y-3">
+              <div className="space-y-2.5 pb-4">
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`inline-flex h-8 w-8 items-center justify-center rounded-xl ${badgeStyle}`}
@@ -122,7 +143,7 @@ export function ShelfExplorer({ shelves }: { shelves: ShelfWithCount[] }) {
                   </span>
                 </div>
                 <div>
-                  <h3 className="text-[14.5px] font-semibold text-foreground group-hover:text-brand-text transition-colors">
+                  <h3 className="text-[15px] font-semibold text-foreground group-hover:text-brand-text transition-colors">
                     {shelf.name}
                   </h3>
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -130,6 +151,37 @@ export function ShelfExplorer({ shelves }: { shelves: ShelfWithCount[] }) {
                   </p>
                 </div>
               </div>
+
+              {/* Fanned 3-card resource preview stack at bottom edge (like ResourceHive) */}
+              {previews.length > 0 && (
+                <div
+                  aria-hidden="true"
+                  className="relative mt-1 flex h-20 items-end justify-center px-1"
+                >
+                  <div className="flex w-full items-end justify-center -space-x-6">
+                    {previews.map((item, idx) => (
+                      <div
+                        key={item.title}
+                        className={`w-[42%] shrink-0 rounded-t-xl border p-2 shadow-md transition-transform duration-300 ease-out ${
+                          CARD_THEMES[(idx + shelf.slug.length) % CARD_THEMES.length]
+                        } ${FAN_CLASSES[idx] ?? ""}`}
+                      >
+                        <div className="flex items-center gap-1 opacity-70">
+                          <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                        </div>
+                        <div className="mt-1 truncate font-mono text-[8px] opacity-65">
+                          {item.domain}
+                        </div>
+                        <div className="mt-0.5 line-clamp-2 text-[9px] font-semibold leading-tight">
+                          {item.title}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </Link>
           );
         })}

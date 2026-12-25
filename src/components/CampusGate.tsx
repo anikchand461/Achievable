@@ -11,8 +11,8 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<TrackedUser | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
 
-  const [university, setUniversity] = useState("MAKAUT");
-  const [college, setCollege] = useState("HIT Haldia");
+  const [university, setUniversity] = useState("");
+  const [college, setCollege] = useState("");
   const [programType, setProgramType] =
     useState<HitProgramType>("B.Tech (MAKAUT)");
   const [branch, setBranch] = useState<string>("CSE");
@@ -60,7 +60,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
   if (status === "loading" || loadingProfile) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center text-sm text-muted-foreground">
-        Checking HIT student access...
+        Checking campus student access...
       </div>
     );
   }
@@ -74,11 +74,11 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
           </div>
           <div className="space-y-2">
             <h1 className="text-2xl font-semibold tracking-tight">
-              HIT Haldia Student Hub
+              Campus Student Hub
             </h1>
             <p className="text-sm text-muted-foreground">
-              Sign in with Google and enter your HIT / MAKAUT university roll
-              number to access PYQs, MAR tracker, and SGPA tools.
+              Sign in with Google and enter your university roll number to
+              access PYQs, activity tracker, and SGPA tools.
             </p>
           </div>
           <button
@@ -118,15 +118,15 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 rounded-full bg-honey-soft px-3 py-1 text-xs font-medium text-honey-text">
               <GraduationCap className="h-3.5 w-3.5" />
-              <span>HIT Haldia Check-In</span>
+              <span>Campus Check-In</span>
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">
-              Verify your HIT Roll Number
+              Verify your University Roll Number
             </h1>
             <p className="text-sm text-muted-foreground">
               Signed in as{" "}
               <strong className="text-foreground">{session.user.email}</strong>.
-              Enter your university roll number once to unlock HIT Hub.
+              Enter your university roll number once to unlock Campus Hub.
             </p>
           </div>
 
@@ -146,7 +146,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
                 required
                 value={university}
                 onChange={(e) => setUniversity(e.target.value)}
-                placeholder="e.g. MAKAUT"
+                placeholder="e.g. MAKAUT, AKTU, VTU"
                 className="h-10 w-full rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none focus:ring-2 focus:ring-brand/40"
               />
             </div>
@@ -160,7 +160,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
                 required
                 value={college}
                 onChange={(e) => setCollege(e.target.value)}
-                placeholder="e.g. HIT Haldia"
+                placeholder="Your college name"
                 className="h-10 w-full rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none focus:ring-2 focus:ring-brand/40"
               />
             </div>
@@ -177,7 +177,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
                 onChange={(e) => setProgramType(e.target.value as HitProgramType)}
                 className="h-10 w-full rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
               >
-                <option value="B.Tech (MAKAUT)">B.Tech (MAKAUT)</option>
+                <option value="B.Tech (MAKAUT)">B.Tech</option>
                 <option value="M.Tech">M.Tech</option>
                 <option value="MCA / BCA">MCA / BCA</option>
               </select>
@@ -226,7 +226,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
             disabled={submitting}
             className="btn-hive w-full py-2.5 text-sm cursor-pointer disabled:opacity-60"
           >
-            {submitting ? "Verifying..." : "Check in & open HIT Hub"}
+            {submitting ? "Verifying..." : "Check in & open Campus Hub"}
           </button>
         </form>
       </div>
@@ -239,8 +239,8 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
         <div className="inline-flex flex-wrap items-center gap-2 rounded-full bg-emerald-500/10 px-3.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
           <CheckCircle2 className="h-3.5 w-3.5" />
           <span>
-            Verified · {profile.university ?? "MAKAUT"} ·{" "}
-            {profile.college ?? "HIT Haldia"} · {profile.rollNumber} ·{" "}
+            Verified · {profile.university ?? "University"} ·{" "}
+            {profile.college ?? "College"} · {profile.rollNumber} ·{" "}
             {profile.branch} ({profile.programType})
           </span>
         </div>

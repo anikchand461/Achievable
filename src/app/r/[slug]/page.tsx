@@ -98,7 +98,8 @@ export default async function ResourceDetailPage({
             slug={resource.slug}
             domain={resource.domain}
             title={resource.title}
-            className="h-44 w-full"
+            url={resource.url}
+            className="h-56 w-full sm:h-64"
           />
 
           <div className="flex flex-wrap items-center gap-3 pt-1">

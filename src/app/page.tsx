@@ -13,7 +13,6 @@ import {
 } from "@/components/HomeShowcase";
 import {
   LiveScrollActivitySection,
-  SafetyTogglesSection,
   StackMarquee,
   ThreeStepGuideStrip,
 } from "@/components/AchiMotionSections";
@@ -23,10 +22,18 @@ import { FaqSection } from "@/components/FaqSection";
 export default function HomePage() {
   const thisWeek = getThisWeekResources().slice(0, 4);
 
-  const shelfCounts = SHELVES.map((shelf) => ({
-    ...shelf,
-    count: RESOURCES.filter((r) => r.shelf === shelf.slug).length,
-  }));
+  const shelfCounts = SHELVES.map((shelf) => {
+    const items = RESOURCES.filter((r) => r.shelf === shelf.slug);
+    return {
+      ...shelf,
+      count: items.length,
+      previews: items.slice(0, 3).map((r) => ({
+        title: r.title,
+        domain: r.domain,
+        pricing: r.pricing,
+      })),
+    };
+  });
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 space-y-24">
@@ -101,9 +108,6 @@ export default function HomePage() {
 
       {/* 3-Step Onboarding Strip */}
       <ThreeStepGuideStrip />
-
-      {/* Interactive Safety Controls + Expressive Companions */}
-      <SafetyTogglesSection />
 
       {/* Pick a shelf */}
       <section className="space-y-6">

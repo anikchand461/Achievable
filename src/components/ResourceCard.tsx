@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Bookmark, Eye, Globe, Star, X } from "lucide-react";
 import { Resource } from "@/data/resources";
@@ -17,6 +18,15 @@ const PRICING_STYLES: Record<Resource["pricing"], string> = {
 export function ResourceCard({ resource }: { resource: Resource }) {
   const { isSaved, toggleSave } = useSaved();
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    if (!previewOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewOpen]);
   const saved = isSaved(resource.slug);
   const shelf = getShelfBySlug(resource.shelf);
   const domainInitial = resource.domain.replace(/^www\./, "").slice(0, 1).toUpperCase();
@@ -41,7 +51,8 @@ export function ResourceCard({ resource }: { resource: Resource }) {
               slug={resource.slug}
               domain={resource.domain}
               title={resource.title}
-              className="h-28 w-full"
+              url={resource.url}
+              className="h-32 w-full"
             />
             <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full border border-line bg-surface/90 px-2.5 py-1 text-[10.5px] font-medium text-foreground shadow-sm backdrop-blur-md transition-transform group-hover:scale-105">
               <Eye className="h-3 w-3 text-indigo-500 dark:text-indigo-400" />
@@ -145,150 +156,154 @@ export function ResourceCard({ resource }: { resource: Resource }) {
         </div>
       </article>
 
-      {previewOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Preview ${resource.title}`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
-          onClick={() => setPreviewOpen(false)}
-        >
+      {previewOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="animate-pop-in w-full max-w-xl overflow-hidden rounded-3xl border border-line bg-surface shadow-[var(--shadow-lift)]"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Preview ${resource.title}`}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+            onClick={() => setPreviewOpen(false)}
           >
-            {/* Browser Preview Frame Header */}
-            <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-2/80 px-5 py-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="h-2.5 w-2.5 rounded-full bg-rose-500/75" />
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-500/75" />
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/75" />
-                <span className="ml-2 inline-flex items-center gap-1.5 truncate rounded-full border border-line bg-background/80 px-3 py-0.5 font-mono text-[11px] text-muted-foreground">
-                  <Globe className="h-3 w-3 text-indigo-500 dark:text-indigo-400 shrink-0" />
-                  <span className="truncate">{resource.url}</span>
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPreviewOpen(false)}
-                aria-label="Close preview"
-                className="rounded-full border border-line p-1.5 text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  {shelf && <span className="font-medium text-foreground">{shelf.name}</span>}
-                  <span>·</span>
-                  <span>{resource.type}</span>
-                  <span>·</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${PRICING_STYLES[resource.pricing]}`}>
-                    {resource.pricing}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="animate-pop-in w-full max-w-xl overflow-hidden rounded-3xl border border-line bg-surface shadow-[var(--shadow-lift)]"
+            >
+              {/* Browser Preview Frame Header */}
+              <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-2/80 px-5 py-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="h-2.5 w-2.5 rounded-full bg-rose-500/75" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-amber-500/75" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/75" />
+                  <span className="ml-2 inline-flex items-center gap-1.5 truncate rounded-full border border-line bg-background/80 px-3 py-0.5 font-mono text-[11px] text-muted-foreground">
+                    <Globe className="h-3 w-3 text-indigo-500 dark:text-indigo-400 shrink-0" />
+                    <span className="truncate">{resource.url}</span>
                   </span>
                 </div>
-                <h2 className="text-xl font-semibold tracking-tight text-foreground">
-                  {resource.title}
-                </h2>
-              </div>
-
-              <ResourcePreviewSvg
-                shelf={resource.shelf}
-                type={resource.type}
-                slug={resource.slug}
-                domain={resource.domain}
-                title={resource.title}
-                className="h-36 w-full"
-              />
-
-              {/* 9-Point Rubric Breakdown */}
-              <div className="rounded-2xl border border-line bg-background/70 p-4 space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold uppercase tracking-wider text-faint">
-                    Quality Rubric
-                  </span>
-                  <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-300">
-                    {resource.score}/9
-                  </span>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {[
-                    { label: "Depth", val: depthScore },
-                    { label: "Clarity", val: clarityScore },
-                    { label: "Practicality", val: practicalScore },
-                  ].map((m) => (
-                    <div key={m.label} className="space-y-1">
-                      <div className="flex justify-between text-[11px] text-muted-foreground">
-                        <span>{m.label}</span>
-                        <span className="font-mono text-foreground">{m.val}/3</span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                        <div
-                          style={{ width: `${(m.val / 3) * 100}%` }}
-                          className="h-full rounded-full bg-indigo-500"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-faint">
-                  Editorial Review
-                </div>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {resource.review || resource.summary}
-                </p>
-              </div>
-
-              {resource.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {resource.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[11px] text-muted-foreground"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-                <Link
-                  href={`/r/${resource.slug}`}
+                <button
+                  type="button"
                   onClick={() => setPreviewOpen(false)}
-                  className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                  aria-label="Close preview"
+                  className="rounded-full border border-line p-1.5 text-muted-foreground hover:text-foreground cursor-pointer shrink-0"
                 >
-                  Open full page →
-                </Link>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleSave(resource.slug)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3.5 py-2 text-xs font-medium text-foreground hover:bg-background cursor-pointer"
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    {shelf && <span className="font-medium text-foreground">{shelf.name}</span>}
+                    <span>·</span>
+                    <span>{resource.type}</span>
+                    <span>·</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${PRICING_STYLES[resource.pricing]}`}>
+                      {resource.pricing}
+                    </span>
+                  </div>
+                  <h2 className="text-xl font-semibold tracking-tight text-foreground">
+                    {resource.title}
+                  </h2>
+                </div>
+
+                <ResourcePreviewSvg
+                  shelf={resource.shelf}
+                  type={resource.type}
+                  slug={resource.slug}
+                  domain={resource.domain}
+                  title={resource.title}
+                  url={resource.url}
+                  className="h-48 w-full"
+                />
+
+                {/* 9-Point Rubric Breakdown */}
+                <div className="rounded-2xl border border-line bg-background/70 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold uppercase tracking-wider text-faint">
+                      Quality Rubric
+                    </span>
+                    <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-300">
+                      {resource.score}/9
+                    </span>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {[
+                      { label: "Depth", val: depthScore },
+                      { label: "Clarity", val: clarityScore },
+                      { label: "Practicality", val: practicalScore },
+                    ].map((m) => (
+                      <div key={m.label} className="space-y-1">
+                        <div className="flex justify-between text-[11px] text-muted-foreground">
+                          <span>{m.label}</span>
+                          <span className="font-mono text-foreground">{m.val}/3</span>
+                        </div>
+                        <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
+                          <div
+                            style={{ width: `${(m.val / 3) * 100}%` }}
+                            className="h-full rounded-full bg-indigo-500"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-faint">
+                    Editorial Review
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {resource.review || resource.summary}
+                  </p>
+                </div>
+
+                {resource.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {resource.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-[11px] text-muted-foreground"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                  <Link
+                    href={`/r/${resource.slug}`}
+                    onClick={() => setPreviewOpen(false)}
+                    className="text-xs font-medium text-muted-foreground hover:text-foreground"
                   >
-                    <Bookmark className={`h-3.5 w-3.5 ${saved ? "fill-current text-indigo-500" : ""}`} />
-                    <span>{saved ? "Saved" : "Save"}</span>
-                  </button>
-                  <a
-                    href={resource.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-hive px-5 py-2 text-xs"
-                  >
-                    <span>Visit resource</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </a>
+                    Open full page →
+                  </Link>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleSave(resource.slug)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2 px-3.5 py-2 text-xs font-medium text-foreground hover:bg-background cursor-pointer"
+                    >
+                      <Bookmark className={`h-3.5 w-3.5 ${saved ? "fill-current text-indigo-500" : ""}`} />
+                      <span>{saved ? "Saved" : "Save"}</span>
+                    </button>
+                    <a
+                      href={resource.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-hive px-5 py-2 text-xs"
+                    >
+                      <span>Visit resource</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </>
   );
 }

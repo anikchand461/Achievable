@@ -1,7 +1,26 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useSession } from "@/components/AuthProvider";
 import { BrandMark } from "./BrandMark";
 
 export function SiteFooter() {
+  const pathname = usePathname();
+  const { data: session } = useSession();
+  const isAuthed = Boolean(session?.user) && pathname !== "/login";
+
+  if (!isAuthed) {
+    return (
+      <footer className="mt-16 border-t border-line bg-surface/50">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6 text-xs text-faint sm:px-6">
+          <span>&copy; 2026 CampusHive. All rights reserved.</span>
+          <span>Sign in required to explore CampusHive.</span>
+        </div>
+      </footer>
+    );
+  }
+
   return (
     <footer className="mt-20 border-t border-line bg-surface/50">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">

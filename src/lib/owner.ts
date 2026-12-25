@@ -1,9 +1,7 @@
 import { cookies } from "next/headers";
+import { getBackendUrl } from "@/lib/backend";
 
-const backendUrl = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(
-  /\/$/,
-  ""
-);
+const backendUrl = getBackendUrl();
 
 export interface ServerAuthUser {
   email?: string;

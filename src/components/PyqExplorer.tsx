@@ -58,6 +58,10 @@ export function PyqExplorer() {
         body: JSON.stringify({ action: "sync" }),
       });
       const data = await res.json();
+      if (!res.ok) {
+        setSyncMessage(data.detail ?? "Sync check failed.");
+        return;
+      }
       if (Array.isArray(data.papers)) {
         setPapers(data.papers);
       }
@@ -88,13 +92,15 @@ export function PyqExplorer() {
         years,
       }),
     });
-    if (res.ok) {
-      const data = await res.json();
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.paper) {
       setPapers((prev) => [data.paper, ...prev]);
       setCode("");
       setSubject("");
       setUrl("");
       setShowAdd(false);
+    } else {
+      setSyncMessage(data.detail ?? "Could not add PYQ paper.");
     }
   };
 

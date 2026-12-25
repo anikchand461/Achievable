@@ -1,19 +1,24 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { getBackendUrl } from "@/lib/backend";
 
 const SESSION_COOKIE_NAME = "campushive_session";
-const backendUrl = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(
-  /\/$/,
-  ""
-);
+const backendUrl = getBackendUrl();
 
 const PUBLIC_PATHS = new Set([
   "/login",
   "/favicon.ico",
   "/robots.txt",
-  "/sitemap.xml",
   "/opengraph-image",
 ]);
+
+const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health"];
+
+function isPublicApi(pathname: string) {
+  return PUBLIC_API_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix)
+  );
+}
 
 function redirectToLogin(request: NextRequest, clearCookie = false) {
   const loginUrl = new URL("/login", request.url);
@@ -28,20 +33,28 @@ function redirectToLogin(request: NextRequest, clearCookie = false) {
   return response;
 }
 
+function unauthorizedApiResponse(clearCookie = false) {
+  const response = NextResponse.json(
+    { error: "Please sign in with Google first." },
+    { status: 401 }
+  );
+  if (clearCookie) {
+    response.cookies.delete(SESSION_COOKIE_NAME);
+  }
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const isApi = pathname.startsWith("/api/");
 
-  if (
-    PUBLIC_PATHS.has(pathname) ||
-    pathname.startsWith("/api/") ||
-    pathname.startsWith("/_next/")
-  ) {
+  if (PUBLIC_PATHS.has(pathname) || (isApi && isPublicApi(pathname))) {
     return NextResponse.next();
   }
 
   const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   if (!sessionCookie) {
-    return redirectToLogin(request);
+    return isApi ? unauthorizedApiResponse() : redirectToLogin(request);
   }
 
   try {
@@ -50,13 +63,18 @@ export async function proxy(request: NextRequest) {
         cookie: `${SESSION_COOKIE_NAME}=${sessionCookie}`,
       },
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) {
-      return redirectToLogin(request, true);
+      return isApi
+        ? unauthorizedApiResponse(true)
+        : redirectToLogin(request, true);
     }
     const data = await res.json();
     if (!data?.user?.email) {
-      return redirectToLogin(request, true);
+      return isApi
+        ? unauthorizedApiResponse(true)
+        : redirectToLogin(request, true);
     }
     if (
       (pathname === "/student-deals" || pathname.startsWith("/student-deals/")) &&
@@ -66,7 +84,7 @@ export async function proxy(request: NextRequest) {
     }
     return NextResponse.next();
   } catch {
-    return redirectToLogin(request);
+    return isApi ? unauthorizedApiResponse() : redirectToLogin(request);
   }
 }
 

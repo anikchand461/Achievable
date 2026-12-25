@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from auth import get_current_user, require_owner, require_user, router as auth_router
-from config import FRONTEND_URL
+from config import FRONTEND_URL, is_google_auth_configured
 from db import get_connection, init_db
 
 
@@ -135,7 +135,10 @@ class PyqRequest(BaseModel):
 
 @app.get("/api/health")
 def health():
-    return {"ok": True}
+    return {
+        "ok": True,
+        "googleAuthConfigured": is_google_auth_configured(),
+    }
 
 
 # ---------- Users ----------
@@ -361,9 +364,9 @@ def delete_user(id: str = Query(..., min_length=1), _: dict = Depends(require_ow
 # ---------- Submissions ----------
 
 @app.get("/api/submissions")
-def list_submissions(current_user: dict | None = Depends(get_current_user)):
+def list_submissions(current_user: dict = Depends(require_user)):
     with get_connection() as conn:
-        if current_user and current_user.get("isOwner"):
+        if current_user.get("isOwner"):
             rows = conn.execute(
                 "SELECT * FROM submissions ORDER BY created_at DESC"
             ).fetchall()
@@ -374,11 +377,31 @@ def list_submissions(current_user: dict | None = Depends(get_current_user)):
     return {"submissions": [_row_to_submission(r) for r in rows]}
 
 
+_SUBMISSION_WINDOW_SECONDS = 60
+_SUBMISSION_MAX_PER_WINDOW = 5
+_submission_timestamps: dict[str, list[float]] = {}
+
+
 @app.post("/api/submissions", status_code=201)
 def create_submission(
     payload: CreateSubmissionRequest,
-    _: dict = Depends(require_user),
+    current_user: dict = Depends(require_user),
 ):
+    now_ts = datetime.now(timezone.utc).timestamp()
+    email_key = current_user["email"].lower()
+    recent = [
+        ts
+        for ts in _submission_timestamps.get(email_key, [])
+        if now_ts - ts < _SUBMISSION_WINDOW_SECONDS
+    ]
+    if len(recent) >= _SUBMISSION_MAX_PER_WINDOW:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many submissions. Please wait a minute before submitting again.",
+        )
+    recent.append(now_ts)
+    _submission_timestamps[email_key] = recent
+
     title = payload.title.strip()[:160]
     url = payload.url.strip()[:500]
     if not title or not url:
@@ -541,10 +564,23 @@ async def create_or_sync_pyq(
             with get_connection() as conn:
                 conn.executemany(
                     """
-                    INSERT OR IGNORE INTO pyqs (id, code, subject, branch, semester, years, url, updated_at)
-                    VALUES (:id, :code, :subject, :branch, :semester, :years, :url, :updated_at)
+                    INSERT INTO pyqs (id, code, subject, branch, semester, years, url, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT (id) DO NOTHING
                     """,
-                    discovered,
+                    [
+                        (
+                            item["id"],
+                            item["code"],
+                            item["subject"],
+                            item["branch"],
+                            item["semester"],
+                            item["years"],
+                            item["url"],
+                            item["updated_at"],
+                        )
+                        for item in discovered
+                    ],
                 )
 
         with get_connection() as conn:
@@ -605,10 +641,19 @@ FALLBACK_ISSUES = [
 ]
 
 
+_ISSUES_CACHE_TTL_SECONDS = 1800
+_issues_cache: dict[str, object] = {"expires_at": 0.0, "payload": None}
+
+
 @app.get("/api/issues")
-async def list_issues():
+async def list_issues(_: dict = Depends(require_user)):
+    now_ts = datetime.now(timezone.utc).timestamp()
+    cached_payload = _issues_cache.get("payload")
+    if cached_payload is not None and now_ts < float(_issues_cache.get("expires_at", 0.0)):
+        return cached_payload
+
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
+        async with httpx.AsyncClient(timeout=4.0) as client:
             res = await client.get(
                 'https://api.github.com/search/issues?q=label:"good+first+issue"+state:open+is:issue&sort=updated&order=desc&per_page=6',
                 headers={
@@ -628,6 +673,9 @@ async def list_issues():
                 }
                 for item in items
             ]
-            return {"live": True, "issues": issues or FALLBACK_ISSUES}
+            result = {"live": True, "issues": issues or FALLBACK_ISSUES}
+            _issues_cache["payload"] = result
+            _issues_cache["expires_at"] = now_ts + _ISSUES_CACHE_TTL_SECONDS
+            return result
     except Exception:
         return {"live": False, "issues": FALLBACK_ISSUES}
