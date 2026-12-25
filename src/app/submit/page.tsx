@@ -17,6 +17,11 @@ export default function SubmitPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
+  const [fbCategory, setFbCategory] = useState("General feedback");
+  const [fbMessage, setFbMessage] = useState("");
+  const [fbSending, setFbSending] = useState(false);
+  const [fbError, setFbError] = useState("");
+  const [fbDone, setFbDone] = useState(false);
 
   useEffect(() => {
     fetch("/api/submissions")
@@ -59,6 +64,31 @@ export default function SubmitPage() {
       setError("Network error while saving submission.");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleFeedback = async (e: FormEvent) => {
+    e.preventDefault();
+    setFbSending(true);
+    setFbError("");
+    setFbDone(false);
+    try {
+      const res = await fetch("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ category: fbCategory, message: fbMessage }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFbError(data.detail ?? data.error ?? "Could not send feedback.");
+      } else {
+        setFbMessage("");
+        setFbDone(true);
+      }
+    } catch {
+      setFbError("Network error while sending feedback.");
+    } finally {
+      setFbSending(false);
     }
   };
 
@@ -264,6 +294,68 @@ export default function SubmitPage() {
           </div>
         </section>
       )}
+
+      <section className="rounded-3xl bg-surface p-6 sm:p-8 shadow-[var(--shadow-card)] space-y-5">
+        <div className="space-y-1">
+          <h2 className="text-xl font-semibold tracking-tight">Send feedback</h2>
+          <p className="text-sm text-muted-foreground">
+            Spot a bug, broken link, or have a feature idea? Send it directly to the CampusHive team.
+          </p>
+        </div>
+
+        <form onSubmit={handleFeedback} className="space-y-4">
+          <div className="space-y-1.5">
+            <label htmlFor="fb-category" className="text-sm font-medium">
+              Category
+            </label>
+            <select
+              id="fb-category"
+              value={fbCategory}
+              onChange={(e) => setFbCategory(e.target.value)}
+              className="h-10 w-full sm:w-64 rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
+            >
+              <option value="General feedback">General feedback</option>
+              <option value="Bug report">Bug report</option>
+              <option value="Feature request">Feature request</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="fb-message" className="text-sm font-medium">
+              Message
+            </label>
+            <textarea
+              id="fb-message"
+              rows={3}
+              required
+              minLength={5}
+              value={fbMessage}
+              onChange={(e) => setFbMessage(e.target.value)}
+              placeholder="Share your feedback..."
+              className="w-full rounded-xl bg-background p-3.5 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none focus:ring-2 focus:ring-brand/40"
+            />
+          </div>
+
+          {fbError && <p className="text-sm text-rose-500">{fbError}</p>}
+          {fbDone && (
+            <p className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2 className="h-4 w-4" />
+              Feedback sent. Thank you!
+            </p>
+          )}
+
+          <div>
+            <button
+              type="submit"
+              disabled={fbSending}
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-background disabled:opacity-50 cursor-pointer"
+            >
+              <Send className="h-3.5 w-3.5" />
+              {fbSending ? "Sending..." : "Send feedback"}
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   );
 }

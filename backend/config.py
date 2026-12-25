@@ -21,6 +21,14 @@ if FRONTEND_URL.startswith("https://") and (
         "NEXTAUTH_SECRET must be set to a strong (>=32 char) random value in production."
     )
 ADMIN_EMAIL_RAW = os.getenv("ADMIN_EMAIL", "")
+FEEDBACK_TO_EMAIL = (
+    os.getenv("FEEDBACK_TO_EMAIL", "").strip()
+    or next((e.strip() for e in ADMIN_EMAIL_RAW.split(",") if e.strip()), "")
+)
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
+SMTP_PORT = int(os.getenv("SMTP_PORT", "465").strip() or "465")
+SMTP_USER = os.getenv("SMTP_USER", "").strip()
+SMTP_PASS = os.getenv("SMTP_PASS", "").strip()
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DATA_DIR = ROOT_DIR / ".data"
 DB_PATH = DATA_DIR / "campushive.db"

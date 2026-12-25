@@ -1,8 +1,10 @@
 import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 import re
 import secrets
+import smtplib
 from urllib.parse import unquote, urlparse
 
 import httpx
@@ -11,7 +13,16 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from auth import get_current_user, require_owner, require_user, router as auth_router
-from config import FRONTEND_URL, is_google_auth_configured, is_owner_email
+from config import (
+    FEEDBACK_TO_EMAIL,
+    FRONTEND_URL,
+    SMTP_HOST,
+    SMTP_PASS,
+    SMTP_PORT,
+    SMTP_USER,
+    is_google_auth_configured,
+    is_owner_email,
+)
 from db import get_connection, init_db
 
 
@@ -372,6 +383,82 @@ def record_heartbeat(payload: HeartbeatRequest, current_user: dict = Depends(req
             """,
             (now, delta, current_user["email"]),
         )
+    return {"ok": True}
+
+
+class FeedbackRequest(BaseModel):
+    category: str = "General feedback"
+    message: str
+
+
+_FEEDBACK_WINDOW_SECONDS = 60
+_FEEDBACK_MAX_PER_WINDOW = 3
+_feedback_timestamps: dict[str, list[float]] = {}
+
+
+def _send_feedback_email(sender_email: str, sender_name: str, category: str, message: str) -> None:
+    msg = EmailMessage()
+    msg["Subject"] = f"[CampusHive Feedback] {category}"
+    msg["From"] = SMTP_USER
+    msg["To"] = FEEDBACK_TO_EMAIL
+    msg["Reply-To"] = sender_email
+    msg.set_content(
+        f"From: {sender_name} ({sender_email})\n"
+        f"Category: {category}\n\n"
+        f"{message}\n"
+    )
+    if SMTP_PORT == 465:
+        with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.login(SMTP_USER, SMTP_PASS)
+            server.send_message(msg)
+    else:
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=10) as server:
+            server.starttls()
+            server.login(SMTP_USER, SMTP_PASS)
+            server.send_message(msg)
+
+
+@app.post("/api/feedback")
+def submit_feedback(payload: FeedbackRequest, current_user: dict = Depends(require_user)):
+    if not SMTP_USER or not SMTP_PASS or not FEEDBACK_TO_EMAIL:
+        raise HTTPException(
+            status_code=503,
+            detail="Feedback email delivery is not configured on the server yet.",
+        )
+
+    now_ts = datetime.now(timezone.utc).timestamp()
+    email_key = current_user["email"].lower()
+    recent = [
+        ts
+        for ts in _feedback_timestamps.get(email_key, [])
+        if now_ts - ts < _FEEDBACK_WINDOW_SECONDS
+    ]
+    if len(recent) >= _FEEDBACK_MAX_PER_WINDOW:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many feedback messages. Please wait a minute.",
+        )
+
+    category = payload.category.strip()[:60] or "General feedback"
+    message = payload.message.strip()[:2000]
+    if len(message) < 5:
+        raise HTTPException(status_code=400, detail="Please enter at least 5 characters.")
+
+    try:
+        _send_feedback_email(
+            sender_email=current_user["email"],
+            sender_name=current_user.get("name") or current_user["email"],
+            category=category,
+            message=message,
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not deliver feedback email right now.",
+        ) from exc
+
+    recent.append(now_ts)
+    _feedback_timestamps[email_key] = recent
     return {"ok": True}
 
 
