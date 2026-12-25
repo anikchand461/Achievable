@@ -3,7 +3,7 @@ import { LoginClient } from "@/components/LoginClient";
 
 export const metadata: Metadata = {
   title: "Sign in",
-  description: "Sign in with Google to Achievable.",
+  description: "Sign in with Google to CampusHive.",
 };
 
 export default function LoginPage() {

@@ -6,9 +6,7 @@ import { SavedProvider } from "@/components/SavedProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { ConstellationBackdrop } from "@/components/ConstellationBackdrop";
 import { ScrollProgressHud } from "@/components/ScrollProgressHud";
-import { CursorSpotlight } from "@/components/CinematicMotion";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -25,8 +23,8 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
   ),
   title: {
-    default: "Achievable: resources worth your time",
-    template: "%s · Achievable",
+    default: "CampusHive: resources worth your time",
+    template: "%s · CampusHive",
   },
   description:
     "Curated courses, cheat sheets, tools, and books for students and developers — free, freemium, and worth-it paid picks.",
@@ -61,15 +59,11 @@ export default function RootLayout({
               >
                 Skip to content
               </a>
-              <ConstellationBackdrop />
-              <CursorSpotlight />
               <SiteHeader />
-              <main id="main" className="relative z-10 flex-1">
+              <main id="main" className="flex-1">
                 {children}
               </main>
-              <div className="relative z-10">
-                <SiteFooter />
-              </div>
+              <SiteFooter />
               <ScrollProgressHud />
             </SavedProvider>
           </ThemeProvider>

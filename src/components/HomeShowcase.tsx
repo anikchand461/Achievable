@@ -105,10 +105,10 @@ export function HeroWorkspacePreview() {
         </div>
       </div>
 
-      {/* Indigo radial glow behind preview */}
+      {/* Subtle static Indigo radial glow behind preview */}
       <div
         aria-hidden="true"
-        className="animate-pulse-aura pointer-events-none absolute -inset-x-10 -top-12 h-72 rounded-full bg-indigo-500/25 blur-3xl"
+        className="pointer-events-none absolute -inset-x-10 -top-12 h-72 rounded-full bg-indigo-500/15 blur-3xl"
       />
 
       <div
@@ -127,7 +127,7 @@ export function HeroWorkspacePreview() {
             <span className="h-2.5 w-2.5 rounded-full bg-amber-500/70" />
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-500/70" />
             <span className="ml-2 font-mono text-[11px] text-faint">
-              achievable.app / workspace
+              campushive.app / workspace
             </span>
           </div>
 

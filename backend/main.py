@@ -22,7 +22,7 @@ async def lifespan(_: FastAPI):
 
 is_prod = FRONTEND_URL.startswith("https://")
 app = FastAPI(
-    title="Achievable API",
+    title="CampusHive API",
     version="1.0.0",
     lifespan=lifespan,
     docs_url=None if is_prod else "/docs",
@@ -613,7 +613,7 @@ async def list_issues():
                 'https://api.github.com/search/issues?q=label:"good+first+issue"+state:open+is:issue&sort=updated&order=desc&per_page=6',
                 headers={
                     "Accept": "application/vnd.github+json",
-                    "User-Agent": "Achievable-Student-Portal",
+                    "User-Agent": "CampusHive-Student-Portal",
                 },
             )
             res.raise_for_status()

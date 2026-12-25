@@ -3,9 +3,9 @@ import Link from "next/link";
 import { ArrowRight, Award, CheckCircle2, Layers, ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "How Achievable works",
+  title: "How CampusHive works",
   description:
-    "How resources are reviewed, scored, and organized into shelves on Achievable.",
+    "How resources are reviewed, scored, and organized into shelves on CampusHive.",
 };
 
 export default function AboutPage() {
@@ -13,11 +13,11 @@ export default function AboutPage() {
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-12">
       <div className="space-y-3">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          How Achievable works.
+          How CampusHive works.
         </h1>
         <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
           Great learning resources get shared every day, then lost in bookmarks.
-          Achievable keeps the best courses, tools, sheets, and books in one
+          CampusHive keeps the best courses, tools, sheets, and books in one
           calm, searchable library.
         </p>
       </div>
@@ -88,11 +88,11 @@ export default function AboutPage() {
           Disclaimer &amp; Attribution
         </h2>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Achievable indexes third-party learning resources, documentation,
+          CampusHive indexes third-party learning resources, documentation,
           hackathons, and question paper archives for educational convenience.
           All external trademarks, materials, and PDFs belong to their
           respective owners. We do not guarantee the completeness, accuracy, or
-          official authenticity of third-party materials, and Achievable is not
+          official authenticity of third-party materials, and CampusHive is not
           officially affiliated with any university or college.
         </p>
       </section>

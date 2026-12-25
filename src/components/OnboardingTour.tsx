@@ -130,7 +130,7 @@ export function OnboardingTour({
   const finish = useCallback(() => {
     if (userEmail && typeof window !== "undefined") {
       try {
-        localStorage.setItem(`achievable-tour-done:${userEmail.toLowerCase()}`, "1");
+        localStorage.setItem(`campushive-tour-done:${userEmail.toLowerCase()}`, "1");
       } catch {
         // ignore storage errors
       }

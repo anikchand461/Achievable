@@ -166,7 +166,7 @@ export function LiveScrollActivitySection() {
           </h2>
 
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Achievable keeps resources scored, PYQ links synced, and campus
+            CampusHive keeps resources scored, PYQ links synced, and campus
             deadlines organized in one calm feed—so you skip endless searching.
           </p>
 

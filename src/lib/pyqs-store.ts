@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { HIT_PYQS, HitBranch, PyqPaper } from "@/data/makaut";
-import { isSupabaseConfigured, supabaseRest } from "./supabase";
+import { ensureNeonSchema, getSql, isNeonConfigured } from "./neon";
 
 interface DbPyqRow {
   id: string;
@@ -50,12 +50,13 @@ function readLocalPyqs(): PyqPaper[] {
 }
 
 export async function readPyqs(): Promise<PyqPaper[]> {
-  if (isSupabaseConfigured) {
-    const rows = await supabaseRest<DbPyqRow[]>("achievable_pyqs", {
-      query: "order=semester.asc",
-    });
+  if (isNeonConfigured) {
+    await ensureNeonSchema();
+    const sql = getSql();
+    const rows = (await sql`
+      select * from achievable_pyqs order by semester asc, code asc
+    `) as DbPyqRow[];
     if (rows.length === 0) {
-      // Seed Supabase on first run
       await insertPyqs(HIT_PYQS);
       return HIT_PYQS;
     }
@@ -67,22 +68,16 @@ export async function readPyqs(): Promise<PyqPaper[]> {
 export async function insertPyqs(items: PyqPaper[]): Promise<void> {
   if (items.length === 0) return;
 
-  if (isSupabaseConfigured) {
-    await supabaseRest("achievable_pyqs", {
-      method: "POST",
-      prefer: "resolution=ignore-duplicates",
-      body: items.map((p) => ({
-        id: p.id,
-        code: p.code,
-        subject: p.subject,
-        branch: p.branch,
-        semester: p.semester,
-        years: p.years,
-        url: p.url,
-        resource_slug: p.resourceSlug ?? null,
-        updated_at: p.updatedAt,
-      })),
-    });
+  if (isNeonConfigured) {
+    await ensureNeonSchema();
+    const sql = getSql();
+    for (const p of items) {
+      await sql`
+        insert into achievable_pyqs (id, code, subject, branch, semester, years, url, resource_slug, updated_at)
+        values (${p.id}, ${p.code}, ${p.subject}, ${p.branch}, ${p.semester}, ${p.years}, ${p.url}, ${p.resourceSlug ?? null}, ${p.updatedAt})
+        on conflict (id) do nothing
+      `;
+    }
     return;
   }
 

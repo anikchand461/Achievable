@@ -24,7 +24,7 @@ export default function PathsPage() {
         </h1>
         <p className="max-w-2xl text-base text-muted-foreground">
           Not sure where to start? Follow a sequenced path built from
-          Achievable&apos;s highest-rated resources.
+          CampusHive&apos;s highest-rated resources.
         </p>
       </div>
 

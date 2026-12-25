@@ -1,6 +1,6 @@
-# Achievable
+# CampusHive
 
-Curated learning resources, semester PYQs, hackathons, open-source programs, and student deals for developers and **Haldia Institute of Technology (HIT)** students.
+Curated learning resources, semester PYQs, hackathons, open-source programs, and campus tools for student engineers and developers.
 
 ## Features
 
@@ -49,11 +49,10 @@ Curated learning resources, semester PYQs, hackathons, open-source programs, and
    Authorized redirect URI in Google Cloud Console:
    `http://localhost:3000/api/auth/callback/google` (and `https://your-domain.vercel.app/api/auth/callback/google` for production).
 
-3. **Optional — Persistent Production Storage (Supabase):**
+3. **Optional — Persistent Production Storage (Neon Postgres):**
    Locally, users, submissions, and PYQs are stored in `.data/*.json`. For **Vercel** production persistence:
-   - Create a free project on [Supabase](https://supabase.com).
-   - Run the SQL in [`supabase/schema.sql`](supabase/schema.sql) inside the Supabase SQL Editor.
-   - Add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to `.env.local` and Vercel Environment Variables.
+   - Create a free database on [Neon](https://neon.tech) (or via Vercel's **Storage → Neon Postgres** integration).
+   - Add `DATABASE_URL` to `.env.local` and Vercel Environment Variables — tables are created automatically on first request.
 
 3. **Run development server:**
    ```bash

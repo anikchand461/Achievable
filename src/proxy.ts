@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const SESSION_COOKIE_NAME = "achievable_session";
+const SESSION_COOKIE_NAME = "campushive_session";
 const backendUrl = (process.env.BACKEND_URL ?? "http://127.0.0.1:8000").replace(
   /\/$/,
   ""

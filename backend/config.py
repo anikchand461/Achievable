@@ -10,7 +10,7 @@ load_dotenv(ROOT_DIR / ".env", override=False)
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
 FRONTEND_URL = os.getenv("NEXTAUTH_URL", "http://localhost:3000").rstrip("/")
-_DEFAULT_DEV_SECRET = "achievable-dev-secret-change-me"
+_DEFAULT_DEV_SECRET = "campushive-dev-secret-change-me"
 SESSION_SECRET = os.getenv("NEXTAUTH_SECRET", _DEFAULT_DEV_SECRET).strip()
 if FRONTEND_URL.startswith("https://") and (
     not SESSION_SECRET or SESSION_SECRET == _DEFAULT_DEV_SECRET or len(SESSION_SECRET) < 32
@@ -20,9 +20,9 @@ if FRONTEND_URL.startswith("https://") and (
     )
 ADMIN_EMAIL_RAW = os.getenv("ADMIN_EMAIL", "")
 DATA_DIR = ROOT_DIR / ".data"
-DB_PATH = DATA_DIR / "achievable.db"
+DB_PATH = DATA_DIR / "campushive.db"
 
-SESSION_COOKIE_NAME = "achievable_session"
+SESSION_COOKIE_NAME = "campushive_session"
 SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7  # 7 days
 
 

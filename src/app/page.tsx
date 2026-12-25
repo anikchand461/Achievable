@@ -6,15 +6,11 @@ import { HACKATHONS } from "@/data/events";
 import { ResourceCard } from "@/components/ResourceCard";
 import { ClosingSoonSection } from "@/components/ClosingSoonSection";
 import { ShelfExplorer } from "@/components/ShelfExplorer";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import {
   BentoFeaturesGrid,
   HeroWorkspacePreview,
 } from "@/components/HomeShowcase";
-import { ScrollReveal } from "@/components/ScrollReveal";
-import {
-  CinematicHeroStage,
-  ScrollDepthFrame,
-} from "@/components/CinematicMotion";
 import {
   LiveScrollActivitySection,
   SafetyTogglesSection,
@@ -22,6 +18,7 @@ import {
   ThreeStepGuideStrip,
 } from "@/components/AchiMotionSections";
 import { StackConstellationSection } from "@/components/StackConstellationSection";
+import { FaqSection } from "@/components/FaqSection";
 
 export default function HomePage() {
   const thisWeek = getThisWeekResources().slice(0, 4);
@@ -33,46 +30,42 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 space-y-24">
-      {/* Centered Hero + Scroll-Scrubbed Stage + Workspace Mockup */}
+      {/* Centered Hero + Interactive Workspace Mockup (clean static backdrop) */}
       <section className="relative overflow-x-clip text-center">
-        <CinematicHeroStage>
-          <div className="relative mx-auto max-w-3xl space-y-6 animate-reveal">
-            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-300">
-              <Compass className="h-3.5 w-3.5" />
-              <span>Curated for student engineers &amp; developers</span>
-            </div>
-
-            <h1 className="text-3xl font-bold tracking-[-0.025em] text-foreground sm:text-5xl md:text-6xl sm:leading-[1.06]">
-              Resources worth your time,{" "}
-              <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-500 dark:from-indigo-400 dark:via-indigo-300 dark:to-violet-300 bg-clip-text text-transparent">
-                built for real mastery.
-              </span>
-            </h1>
-
-            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
-              Courses, sheets, system design primers, and campus tools —
-              reviewed by hand, scored out of 9, and sorted into clear shelves.
-            </p>
-
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2 sm:gap-3.5">
-              <Link href="/explore" className="btn-hive px-6 py-3 text-sm">
-                <span>Explore {RESOURCES.length} picks</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                href="/campus"
-                className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-6 py-3 text-sm font-medium text-foreground hover:border-indigo-500/40 hover:bg-surface-2 transition-all"
-              >
-                <GraduationCap className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-                <span>Open Campus Hub</span>
-              </Link>
-            </div>
+        <div className="relative mx-auto max-w-3xl space-y-6 animate-reveal">
+          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-300">
+            <Compass className="h-3.5 w-3.5" />
+            <span>Curated for student engineers &amp; developers</span>
           </div>
-        </CinematicHeroStage>
 
-        <ScrollDepthFrame>
-          <HeroWorkspacePreview />
-        </ScrollDepthFrame>
+          <h1 className="text-3xl font-bold tracking-[-0.025em] text-foreground sm:text-5xl md:text-6xl sm:leading-[1.06]">
+            Resources worth your time,{" "}
+            <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-500 dark:from-indigo-400 dark:via-indigo-300 dark:to-violet-300 bg-clip-text text-transparent">
+              built for real mastery.
+            </span>
+          </h1>
+
+          <p className="mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
+            Courses, sheets, system design primers, and campus tools —
+            reviewed by hand, scored out of 9, and sorted into clear shelves.
+          </p>
+
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-2 sm:gap-3.5">
+            <Link href="/explore" className="btn-hive px-6 py-3 text-sm">
+              <span>Explore {RESOURCES.length} picks</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/campus"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-6 py-3 text-sm font-medium text-foreground hover:border-indigo-500/40 hover:bg-surface-2 transition-all"
+            >
+              <GraduationCap className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+              <span>Open Campus Hub</span>
+            </Link>
+          </div>
+        </div>
+
+        <HeroWorkspacePreview />
       </section>
 
       {/* Stack Marquee */}
@@ -101,14 +94,10 @@ export default function HomePage() {
       <BentoFeaturesGrid />
 
       {/* Every Stack, One Library Constellation */}
-      <ScrollDepthFrame>
-        <StackConstellationSection />
-      </ScrollDepthFrame>
+      <StackConstellationSection />
 
       {/* Scroll-Triggered Live Feed + Counting Metrics */}
-      <ScrollDepthFrame>
-        <LiveScrollActivitySection />
-      </ScrollDepthFrame>
+      <LiveScrollActivitySection />
 
       {/* 3-Step Onboarding Strip */}
       <ThreeStepGuideStrip />
@@ -166,6 +155,9 @@ export default function HomePage() {
 
       {/* Closing soon */}
       <ClosingSoonSection />
+
+      {/* FAQ Accordion */}
+      <FaqSection />
 
       {/* Contribute CTA */}
       <section className="hero-surface rounded-3xl p-8 sm:p-10 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">

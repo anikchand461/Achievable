@@ -60,7 +60,7 @@ export function SiteHeader() {
     const email = session?.user?.email?.toLowerCase();
     if (!email || pathname === "/login") return;
     try {
-      const done = localStorage.getItem(`achievable-tour-done:${email}`);
+      const done = localStorage.getItem(`campushive-tour-done:${email}`);
       if (!done) {
         const timer = window.setTimeout(() => setTourOpen(true), 450);
         return () => window.clearTimeout(timer);
@@ -116,7 +116,7 @@ export function SiteHeader() {
             className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground shrink-0"
           >
             <BrandMark className="h-7 w-7" />
-            <span>Achievable</span>
+            <span>CampusHive</span>
           </Link>
 
           {/* Center: Spacious Nav Links */}
@@ -191,7 +191,7 @@ export function SiteHeader() {
               type="button"
               data-tour="nav-search"
               onClick={() => setPaletteOpen(true)}
-              aria-label="Search Achievable"
+              aria-label="Search CampusHive"
               className="hidden md:inline-flex h-9 w-36 xl:w-44 items-center justify-between rounded-full border border-line bg-background/60 px-3 text-[12.5px] text-faint hover:border-indigo-500/40 hover:text-foreground transition-all cursor-pointer"
             >
               <span className="inline-flex items-center gap-2">

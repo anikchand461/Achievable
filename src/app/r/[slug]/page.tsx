@@ -9,6 +9,7 @@ import {
 import { getShelfBySlug } from "@/data/shelves";
 import { SaveButton } from "@/components/SaveButton";
 import { ResourceCard } from "@/components/ResourceCard";
+import { ResourcePreviewSvg } from "@/components/ResourcePreviewSvg";
 
 export function generateStaticParams() {
   return RESOURCES.map((r) => ({ slug: r.slug }));
@@ -90,6 +91,15 @@ export default async function ResourceDetailPage({
               {resource.summary}
             </p>
           </div>
+
+          <ResourcePreviewSvg
+            shelf={resource.shelf}
+            type={resource.type}
+            slug={resource.slug}
+            domain={resource.domain}
+            title={resource.title}
+            className="h-44 w-full"
+          />
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <a

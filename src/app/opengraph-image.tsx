@@ -45,9 +45,9 @@ export default function OpenGraphImage() {
               fontWeight: 800,
             }}
           >
-            A
+            C
           </div>
-          <span>Achievable</span>
+          <span>CampusHive</span>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
@@ -62,7 +62,7 @@ export default function OpenGraphImage() {
             Resources worth your time, hand-picked.
           </div>
           <div style={{ fontSize: "28px", color: "#a8b1bf" }}>
-            Courses, sheets, tools, hackathons &amp; student deals for devs.
+            Courses, sheets, tools, hackathons &amp; campus tools for devs.
           </div>
         </div>
 

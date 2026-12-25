@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { isSupabaseConfigured, supabaseRest } from "./supabase";
+import { ensureNeonSchema, getSql, isNeonConfigured } from "./neon";
 
 export type SubmissionStatus = "pending" | "approved" | "rejected";
 
@@ -66,11 +66,12 @@ function readLocalSubmissions(): StoredSubmission[] {
 }
 
 export async function readSubmissions(): Promise<StoredSubmission[]> {
-  if (isSupabaseConfigured) {
-    const rows = await supabaseRest<DbSubmissionRow[]>(
-      "achievable_submissions",
-      { query: "order=created_at.desc" }
-    );
+  if (isNeonConfigured) {
+    await ensureNeonSchema();
+    const sql = getSql();
+    const rows = (await sql`
+      select * from achievable_submissions order by created_at desc, id desc
+    `) as DbSubmissionRow[];
     return rows.map(mapRow);
   }
   return readLocalSubmissions();
@@ -82,25 +83,14 @@ export async function createSubmission(
   const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const createdAt = new Date().toISOString().slice(0, 10);
 
-  if (isSupabaseConfigured) {
-    const rows = await supabaseRest<DbSubmissionRow[]>(
-      "achievable_submissions",
-      {
-        method: "POST",
-        prefer: "return=representation",
-        body: {
-          id,
-          title: input.title,
-          url: input.url,
-          shelf: input.shelf,
-          type: input.type,
-          pricing: input.pricing,
-          note: input.note,
-          status: "pending",
-          created_at: createdAt,
-        },
-      }
-    );
+  if (isNeonConfigured) {
+    await ensureNeonSchema();
+    const sql = getSql();
+    const rows = (await sql`
+      insert into achievable_submissions (id, title, url, shelf, type, pricing, note, status, created_at)
+      values (${id}, ${input.title}, ${input.url}, ${input.shelf}, ${input.type}, ${input.pricing}, ${input.note}, 'pending', ${createdAt})
+      returning *
+    `) as DbSubmissionRow[];
     return mapRow(rows[0]);
   }
 
@@ -121,16 +111,15 @@ export async function updateSubmissionStatus(
   id: string,
   status: SubmissionStatus
 ): Promise<StoredSubmission | null> {
-  if (isSupabaseConfigured) {
-    const rows = await supabaseRest<DbSubmissionRow[]>(
-      "achievable_submissions",
-      {
-        method: "PATCH",
-        query: `id=eq.${encodeURIComponent(id)}`,
-        prefer: "return=representation",
-        body: { status },
-      }
-    );
+  if (isNeonConfigured) {
+    await ensureNeonSchema();
+    const sql = getSql();
+    const rows = (await sql`
+      update achievable_submissions
+      set status = ${status}
+      where id = ${id}
+      returning *
+    `) as DbSubmissionRow[];
     return rows[0] ? mapRow(rows[0]) : null;
   }
 

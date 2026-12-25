@@ -20,7 +20,7 @@ from config import (
 from db import get_connection
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
-serializer = URLSafeTimedSerializer(SESSION_SECRET, salt="achievable-auth")
+serializer = URLSafeTimedSerializer(SESSION_SECRET, salt="campushive-auth")
 
 
 def create_session_token(user: dict) -> str:

@@ -37,9 +37,13 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      const rawSaved = localStorage.getItem("achievable-saved");
+      const rawSaved =
+        localStorage.getItem("campushive-saved") ??
+        localStorage.getItem("achievable-saved");
       if (rawSaved) setSavedSlugs(JSON.parse(rawSaved));
-      const rawSubs = localStorage.getItem("achievable-submissions");
+      const rawSubs =
+        localStorage.getItem("campushive-submissions") ??
+        localStorage.getItem("achievable-submissions");
       if (rawSubs) setSubmissions(JSON.parse(rawSubs));
     } catch {
       // ignore storage errors
@@ -50,7 +54,7 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
     setSavedSlugs((prev) => {
       const next = prev.includes(slug) ? prev.filter((s) => s !== slug) : [slug, ...prev];
       try {
-        localStorage.setItem("achievable-saved", JSON.stringify(next));
+        localStorage.setItem("campushive-saved", JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -61,6 +65,7 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
   const clearSaved = () => {
     setSavedSlugs([]);
     try {
+      localStorage.removeItem("campushive-saved");
       localStorage.removeItem("achievable-saved");
     } catch {
       // ignore
@@ -76,7 +81,7 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
     setSubmissions((prev) => {
       const next = [entry, ...prev];
       try {
-        localStorage.setItem("achievable-submissions", JSON.stringify(next));
+        localStorage.setItem("campushive-submissions", JSON.stringify(next));
       } catch {
         // ignore
       }

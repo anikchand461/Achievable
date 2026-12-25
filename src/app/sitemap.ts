@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { SHELVES } from "@/data/shelves";
 import { RESOURCES } from "@/data/resources";
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://achievable.local";
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://campushive.local";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const staticRoutes = [

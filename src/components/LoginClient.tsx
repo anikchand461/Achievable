@@ -32,7 +32,7 @@ export function LoginClient({ configured }: { configured: boolean }) {
         </div>
         <div className="flex flex-wrap justify-center gap-3 pt-2">
           <Link href="/" className="btn-hive px-5 py-2.5 text-sm">
-            Explore Achievable
+            Explore CampusHive
           </Link>
           <button
             type="button"
@@ -59,10 +59,10 @@ export function LoginClient({ configured }: { configured: boolean }) {
           <span>Curated student workspace</span>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Sign in to Achievable
+          Sign in to CampusHive
         </h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Use your Google account to access Achievable and sync your activity.
+          Use your Google account to access CampusHive and sync your activity.
         </p>
       </div>
 

@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { isSupabaseConfigured, supabaseRest } from "./supabase";
+import { ensureNeonSchema, getSql, isNeonConfigured } from "./neon";
 
 export type VerificationStatus = "unverified" | "verified" | "blocked";
 export type HitProgramType = "B.Tech (MAKAUT)" | "M.Tech" | "MCA / BCA";
@@ -27,7 +27,7 @@ interface DbUserRow {
   name: string;
   image: string | null;
   college: string | null;
-  university?: string | null;
+  university: string | null;
   program_type: HitProgramType | null;
   branch: string | null;
   roll_number: string | null;
@@ -50,8 +50,8 @@ function mapRow(row: DbUserRow): TrackedUser {
     rollNumber: row.roll_number ?? undefined,
     verificationStatus: row.verification_status ?? "unverified",
     loginCount: row.login_count ?? 1,
-    firstLoginAt: row.first_login_at,
-    lastLoginAt: row.last_login_at,
+    firstLoginAt: String(row.first_login_at),
+    lastLoginAt: String(row.last_login_at),
   };
 }
 
@@ -83,10 +83,12 @@ function readLocalUsers(): TrackedUser[] {
 }
 
 export async function readTrackedUsers(): Promise<TrackedUser[]> {
-  if (isSupabaseConfigured) {
-    const rows = await supabaseRest<DbUserRow[]>("achievable_users", {
-      query: "order=last_login_at.desc",
-    });
+  if (isNeonConfigured) {
+    await ensureNeonSchema();
+    const sql = getSql();
+    const rows = (await sql`
+      select * from achievable_users order by last_login_at desc
+    `) as DbUserRow[];
     return rows.map(mapRow);
   }
   return readLocalUsers();
@@ -95,15 +97,16 @@ export async function readTrackedUsers(): Promise<TrackedUser[]> {
 export async function getUserByEmail(
   email: string
 ): Promise<TrackedUser | undefined> {
-  if (isSupabaseConfigured) {
-    const rows = await supabaseRest<DbUserRow[]>("achievable_users", {
-      query: `email=eq.${encodeURIComponent(email.toLowerCase())}&limit=1`,
-    });
+  const emailLower = email.toLowerCase();
+  if (isNeonConfigured) {
+    await ensureNeonSchema();
+    const sql = getSql();
+    const rows = (await sql`
+      select * from achievable_users where email = ${emailLower} limit 1
+    `) as DbUserRow[];
     return rows[0] ? mapRow(rows[0]) : undefined;
   }
-  return readLocalUsers().find(
-    (u) => u.email.toLowerCase() === email.toLowerCase()
-  );
+  return readLocalUsers().find((u) => u.email.toLowerCase() === emailLower);
 }
 
 export async function recordUserLogin(input: {
@@ -114,37 +117,30 @@ export async function recordUserLogin(input: {
   const now = new Date().toISOString();
   const emailLower = input.email.toLowerCase();
 
-  if (isSupabaseConfigured) {
+  if (isNeonConfigured) {
+    await ensureNeonSchema();
+    const sql = getSql();
     const existing = await getUserByEmail(emailLower);
     if (existing) {
-      const updated = await supabaseRest<DbUserRow[]>("achievable_users", {
-        method: "PATCH",
-        query: `id=eq.${encodeURIComponent(existing.id)}`,
-        prefer: "return=representation",
-        body: {
-          name: input.name || existing.name,
-          image: input.image || existing.image || null,
-          login_count: existing.loginCount + 1,
-          last_login_at: now,
-        },
-      });
+      const updated = (await sql`
+        update achievable_users
+        set name = ${input.name || existing.name},
+            image = ${input.image || existing.image || null},
+            login_count = login_count + 1,
+            last_login_at = ${now}
+        where id = ${existing.id}
+        returning *
+      `) as DbUserRow[];
       return mapRow(updated[0]);
     }
 
-    const created = await supabaseRest<DbUserRow[]>("achievable_users", {
-      method: "POST",
-      prefer: "return=representation",
-      body: {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        email: emailLower,
-        name: input.name || emailLower.split("@")[0],
-        image: input.image || null,
-        verification_status: "unverified",
-        login_count: 1,
-        first_login_at: now,
-        last_login_at: now,
-      },
-    });
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const name = input.name || emailLower.split("@")[0];
+    const created = (await sql`
+      insert into achievable_users (id, email, name, image, verification_status, login_count, first_login_at, last_login_at)
+      values (${id}, ${emailLower}, ${name}, ${input.image || null}, 'unverified', 1, ${now}, ${now})
+      returning *
+    `) as DbUserRow[];
     return mapRow(created[0]);
   }
 
@@ -227,10 +223,12 @@ export async function verifyHitStudent(input: {
 
   const emailLower = input.email.toLowerCase();
 
-  if (isSupabaseConfigured) {
-    const dupes = await supabaseRest<DbUserRow[]>("achievable_users", {
-      query: `roll_number=eq.${encodeURIComponent(check.normalized)}&limit=1`,
-    });
+  if (isNeonConfigured) {
+    await ensureNeonSchema();
+    const sql = getSql();
+    const dupes = (await sql`
+      select * from achievable_users where roll_number = ${check.normalized} limit 1
+    `) as DbUserRow[];
     if (dupes[0] && dupes[0].email.toLowerCase() !== emailLower) {
       return {
         ok: false,
@@ -246,18 +244,17 @@ export async function verifyHitStudent(input: {
       return { ok: false, error: "This account has been blocked by admin." };
     }
 
-    const updated = await supabaseRest<DbUserRow[]>("achievable_users", {
-      method: "PATCH",
-      query: `id=eq.${encodeURIComponent(current.id)}`,
-      prefer: "return=representation",
-      body: {
-        college: "HIT Haldia",
-        program_type: input.programType,
-        branch: input.branch,
-        roll_number: check.normalized,
-        verification_status: "verified",
-      },
-    });
+    const updated = (await sql`
+      update achievable_users
+      set college = 'HIT Haldia',
+          university = 'MAKAUT',
+          program_type = ${input.programType},
+          branch = ${input.branch},
+          roll_number = ${check.normalized},
+          verification_status = 'verified'
+      where id = ${current.id}
+      returning *
+    `) as DbUserRow[];
     return { ok: true, user: mapRow(updated[0]) };
   }
 
@@ -286,6 +283,7 @@ export async function verifyHitStudent(input: {
   users[idx] = {
     ...users[idx],
     college: "HIT Haldia",
+    university: "MAKAUT",
     programType: input.programType,
     branch: input.branch,
     rollNumber: check.normalized,
@@ -300,13 +298,15 @@ export async function updateUserVerificationStatus(
   id: string,
   status: VerificationStatus
 ): Promise<TrackedUser | null> {
-  if (isSupabaseConfigured) {
-    const updated = await supabaseRest<DbUserRow[]>("achievable_users", {
-      method: "PATCH",
-      query: `id=eq.${encodeURIComponent(id)}`,
-      prefer: "return=representation",
-      body: { verification_status: status },
-    });
+  if (isNeonConfigured) {
+    await ensureNeonSchema();
+    const sql = getSql();
+    const updated = (await sql`
+      update achievable_users
+      set verification_status = ${status}
+      where id = ${id}
+      returning *
+    `) as DbUserRow[];
     return updated[0] ? mapRow(updated[0]) : null;
   }
 

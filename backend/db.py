@@ -13,6 +13,9 @@ def get_connection() -> sqlite3.Connection:
 
 def init_db() -> None:
     """Create tables and import any existing JSON seed data once."""
+    legacy_db = DATA_DIR / "achievable.db"
+    if legacy_db.exists() and not DB_PATH.exists():
+        legacy_db.rename(DB_PATH)
     with get_connection() as conn:
         conn.executescript(
             """

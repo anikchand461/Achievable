@@ -5,7 +5,7 @@ import { ResourceCard } from "@/components/ResourceCard";
 
 export const metadata: Metadata = {
   title: "This week",
-  description: "Every new resource added to Achievable this week.",
+  description: "Every new resource added to CampusHive this week.",
 };
 
 export default function ThisWeekPage() {
@@ -19,7 +19,7 @@ export default function ThisWeekPage() {
             This week
           </h1>
           <p className="max-w-2xl text-base text-muted-foreground">
-            Freshly reviewed courses, papers, and tools added to Achievable this
+            Freshly reviewed courses, papers, and tools added to CampusHive this
             week.
           </p>
         </div>

@@ -9,7 +9,7 @@ export function SiteFooter() {
           <div className="space-y-3">
             <Link href="/" className="inline-flex items-center gap-2.5 text-[15px] font-semibold">
               <BrandMark className="h-6 w-6" />
-              <span>Achievable</span>
+              <span>CampusHive</span>
             </Link>
             <p className="text-sm leading-relaxed text-muted-foreground">
               Resources worth your time, hand-picked for students and developers.
@@ -102,7 +102,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/about" className="hover:text-foreground">
-                  How Achievable works
+                  How CampusHive works
                 </Link>
               </li>
             </ul>
@@ -112,7 +112,7 @@ export function SiteFooter() {
         <div className="mt-10 space-y-3 border-t border-line pt-6 text-xs text-faint">
           <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
             <p>
-              &copy; {new Date().getFullYear()} Achievable. All rights reserved.
+              &copy; 2026 CampusHive. All rights reserved.
             </p>
             <div className="flex flex-wrap items-center gap-4">
               <Link href="/" className="hover:text-foreground">
@@ -134,7 +134,7 @@ export function SiteFooter() {
           </div>
 
           <p className="max-w-4xl text-[11px] leading-relaxed text-faint/90">
-            Disclaimer: Achievable is an independent educational directory and
+            Disclaimer: CampusHive is an independent educational directory and
             is not officially affiliated with any university or institution.
             External courses, documents, and question papers belong to their
             respective owners—we do not guarantee the accuracy, availability, or
