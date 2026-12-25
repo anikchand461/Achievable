@@ -19,6 +19,8 @@ export interface TrackedUser {
   loginCount: number;
   firstLoginAt: string;
   lastLoginAt: string;
+  lastActiveAt?: string | null;
+  activeSeconds?: number;
 }
 
 interface DbUserRow {

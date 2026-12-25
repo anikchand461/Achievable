@@ -79,6 +79,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    const sendHeartbeat = (seconds: number) => {
+      if (document.visibilityState !== "visible") return;
+      fetch("/api/users/heartbeat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ seconds }),
+      }).catch(() => {});
+    };
+    sendHeartbeat(0);
+    const interval = window.setInterval(() => sendHeartbeat(30), 30_000);
+    return () => window.clearInterval(interval);
+  }, [status]);
+
   return (
     <AuthContext.Provider
       value={{

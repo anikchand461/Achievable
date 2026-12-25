@@ -63,10 +63,10 @@ def get_current_user(request: Request) -> dict | None:
             "SELECT verification_status FROM users WHERE LOWER(email) = LOWER(?)",
             (user["email"],),
         ).fetchone()
-    if row and row["verification_status"] == "blocked":
+    if not row or row["verification_status"] == "blocked":
         return None
     user["isOwner"] = is_owner_email(user["email"])
-    user["verificationStatus"] = row["verification_status"] if row else "unverified"
+    user["verificationStatus"] = row["verification_status"]
     return user
 
 

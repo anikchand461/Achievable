@@ -59,6 +59,8 @@ def _row_to_user(row) -> dict:
         "loginCount": row["login_count"],
         "firstLoginAt": row["first_login_at"],
         "lastLoginAt": row["last_login_at"],
+        "lastActiveAt": row["last_active_at"] if "last_active_at" in row.keys() else None,
+        "activeSeconds": int(row["active_seconds"] or 0) if "active_seconds" in row.keys() else 0,
     }
 
 
@@ -348,6 +350,27 @@ def update_user_status(payload: UpdateUserStatusRequest, _: dict = Depends(requi
         updated = conn.execute("SELECT * FROM users WHERE id = ?", (payload.id.strip(),)).fetchone()
 
     return {"user": _row_to_user(updated)}
+
+
+class HeartbeatRequest(BaseModel):
+    seconds: int = 0
+
+
+@app.post("/api/users/heartbeat")
+def record_heartbeat(payload: HeartbeatRequest, current_user: dict = Depends(require_user)):
+    delta = max(0, min(int(payload.seconds), 120))
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        conn.execute(
+            """
+            UPDATE users
+            SET last_active_at = ?,
+                active_seconds = COALESCE(active_seconds, 0) + ?
+            WHERE LOWER(email) = LOWER(?)
+            """,
+            (now, delta, current_user["email"]),
+        )
+    return {"ok": True}
 
 
 @app.delete("/api/users")

@@ -82,7 +82,9 @@ _SCHEMA_STATEMENTS = (
         failed_roll_attempts INTEGER NOT NULL DEFAULT 0,
         roll_locked_until TEXT,
         first_login_at TEXT NOT NULL,
-        last_login_at TEXT NOT NULL
+        last_login_at TEXT NOT NULL,
+        last_active_at TEXT,
+        active_seconds INTEGER NOT NULL DEFAULT 0
     )
     """,
     """
@@ -137,6 +139,10 @@ def init_db() -> None:
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_roll_attempts INTEGER NOT NULL DEFAULT 0"
             )
             conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS roll_locked_until TEXT")
+            conn.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_at TEXT")
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS active_seconds INTEGER NOT NULL DEFAULT 0"
+            )
         else:
             existing_cols = {
                 row["name"]
@@ -150,6 +156,12 @@ def init_db() -> None:
                 )
             if "roll_locked_until" not in existing_cols:
                 conn.execute("ALTER TABLE users ADD COLUMN roll_locked_until TEXT")
+            if "last_active_at" not in existing_cols:
+                conn.execute("ALTER TABLE users ADD COLUMN last_active_at TEXT")
+            if "active_seconds" not in existing_cols:
+                conn.execute(
+                    "ALTER TABLE users ADD COLUMN active_seconds INTEGER NOT NULL DEFAULT 0"
+                )
 
         conn.execute("DROP INDEX IF EXISTS idx_users_roll_number_unique")
 

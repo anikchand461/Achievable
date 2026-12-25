@@ -7,6 +7,16 @@ import type { StoredSubmission, SubmissionStatus } from "@/lib/submissions-store
 import type { TrackedUser, VerificationStatus } from "@/lib/users-store";
 import { getShelfBySlug } from "@/data/shelves";
 
+function formatDuration(totalSeconds?: number): string {
+  const secs = Math.max(0, Math.floor(totalSeconds ?? 0));
+  if (secs < 60) return `${secs}s`;
+  const mins = Math.floor(secs / 60);
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  return remMins > 0 ? `${hrs}h ${remMins}m` : `${hrs}h`;
+}
+
 export function AdminClient() {
   const [submissions, setSubmissions] = useState<StoredSubmission[]>([]);
   const [users, setUsers] = useState<TrackedUser[]>([]);
@@ -285,6 +295,8 @@ export function AdminClient() {
                   <th className="px-4 py-3 font-medium">Roll No &amp; Dept</th>
                   <th className="px-4 py-3 font-medium">Status</th>
                   <th className="px-4 py-3 font-medium">Logins</th>
+                  <th className="px-4 py-3 font-medium">Time Spent</th>
+                  <th className="px-4 py-3 font-medium">Last Active</th>
                   <th className="px-4 py-3 font-medium">Action</th>
                 </tr>
               </thead>
@@ -328,6 +340,12 @@ export function AdminClient() {
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">
                       {u.loginCount}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-foreground">
+                      {formatDuration(u.activeSeconds)}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                      {(u.lastActiveAt ?? u.lastLoginAt).slice(0, 16).replace("T", " ")}
                     </td>
                     <td className="px-4 py-3 text-xs">
                       <div className="flex items-center gap-1.5">
