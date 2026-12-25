@@ -925,3 +925,160 @@ async def list_hackathons(_: dict = Depends(require_user)):
     _hackathons_cache["payload"] = result
     _hackathons_cache["expires_at"] = now_ts + _HACKATHONS_CACHE_TTL_SECONDS
     return result
+
+
+# ---------- Live Developer Tech News Feed ----------
+
+_NEWS_CACHE_TTL_SECONDS = 10800  # 3 hours
+_news_cache: dict[str, object] = {"expires_at": 0.0, "payload": None}
+
+
+def _extract_domain(url: str) -> str:
+    try:
+        return urlparse(url).netloc.replace("www.", "") or "web"
+    except Exception:
+        return "web"
+
+
+async def _fetch_hn_news(client: httpx.AsyncClient) -> list[dict]:
+    try:
+        res = await client.get("https://hacker-news.firebaseio.com/v0/topstories.json")
+        if res.status_code != 200:
+            return []
+        ids = (res.json() or [])[:10]
+        raw_items = await asyncio.gather(
+            *(client.get(f"https://hacker-news.firebaseio.com/v0/item/{i}.json") for i in ids),
+            return_exceptions=True,
+        )
+        items = []
+        for r in raw_items:
+            if isinstance(r, Exception) or getattr(r, "status_code", 0) != 200:
+                continue
+            d = r.json() or {}
+            url = str(d.get("url") or f"https://news.ycombinator.com/item?id={d.get('id')}")
+            if not _is_safe_http_url(url):
+                continue
+            ts = d.get("time")
+            published_at = (
+                datetime.fromtimestamp(int(ts), tz=timezone.utc).isoformat()
+                if isinstance(ts, (int, float))
+                else datetime.now(timezone.utc).isoformat()
+            )
+            items.append(
+                {
+                    "id": f"hn-{d.get('id')}",
+                    "title": str(d.get("title") or "Hacker News Story"),
+                    "url": url,
+                    "source": "Hacker News",
+                    "domain": _extract_domain(url),
+                    "score": int(d.get("score") or 0),
+                    "commentsCount": int(d.get("descendants") or 0),
+                    "tags": ["Engineering", "HN"],
+                    "publishedAt": published_at,
+                }
+            )
+        return items
+    except Exception:
+        return []
+
+
+async def _fetch_devto_news(client: httpx.AsyncClient) -> list[dict]:
+    try:
+        res = await client.get(
+            "https://dev.to/api/articles?top=1&per_page=10",
+            headers={"User-Agent": "CampusHive-App", "Accept": "application/json"},
+        )
+        if res.status_code != 200:
+            return []
+        items = []
+        for d in (res.json() or [])[:10]:
+            url = str(d.get("url") or "")
+            if not _is_safe_http_url(url):
+                continue
+            tags = [str(t) for t in (d.get("tag_list") or [])[:3] if t]
+            items.append(
+                {
+                    "id": f"devto-{d.get('id')}",
+                    "title": str(d.get("title") or "Dev.to Article"),
+                    "url": url,
+                    "source": "Dev.to",
+                    "domain": "dev.to",
+                    "score": int(d.get("public_reactions_count") or 0),
+                    "commentsCount": int(d.get("comments_count") or 0),
+                    "tags": tags or ["Dev", "Tutorial"],
+                    "publishedAt": str(d.get("published_at") or datetime.now(timezone.utc).isoformat()),
+                }
+            )
+        return items
+    except Exception:
+        return []
+
+
+async def _fetch_lobsters_news(client: httpx.AsyncClient) -> list[dict]:
+    try:
+        res = await client.get(
+            "https://lobste.rs/hottest.json",
+            headers={"User-Agent": "CampusHive-App", "Accept": "application/json"},
+        )
+        if res.status_code != 200:
+            return []
+        items = []
+        for d in (res.json() or [])[:10]:
+            url = str(d.get("url") or d.get("short_id_url") or "")
+            if not _is_safe_http_url(url):
+                continue
+            tags = [str(t) for t in (d.get("tags") or [])[:3] if t]
+            items.append(
+                {
+                    "id": f"lob-{d.get('short_id')}",
+                    "title": str(d.get("title") or "Lobsters Story"),
+                    "url": url,
+                    "source": "Lobste.rs",
+                    "domain": _extract_domain(url),
+                    "score": int(d.get("score") or 0),
+                    "commentsCount": int(d.get("comment_count") or 0),
+                    "tags": tags or ["Systems", "CS"],
+                    "publishedAt": str(d.get("created_at") or datetime.now(timezone.utc).isoformat()),
+                }
+            )
+        return items
+    except Exception:
+        return []
+
+
+@app.get("/api/news")
+async def list_dev_news(_: dict = Depends(require_user)):
+    now_ts = datetime.now(timezone.utc).timestamp()
+    cached_payload = _news_cache.get("payload")
+    if cached_payload is not None and now_ts < float(_news_cache.get("expires_at", 0.0)):
+        return cached_payload
+
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        hn, devto, lobsters = await asyncio.gather(
+            _fetch_hn_news(client),
+            _fetch_devto_news(client),
+            _fetch_lobsters_news(client),
+        )
+
+    merged: list[dict] = []
+    seen_urls: set[str] = set()
+    # Interleave sources so the top of the feed shows a balanced mix.
+    max_len = max(len(hn), len(devto), len(lobsters), 0)
+    for idx in range(max_len):
+        for bucket in (devto, hn, lobsters):
+            if idx < len(bucket):
+                item = bucket[idx]
+                key = item["url"].lower()
+                if key not in seen_urls:
+                    seen_urls.add(key)
+                    merged.append(item)
+
+    result = {
+        "live": len(merged) > 0,
+        "articles": merged,
+        "syncedAt": datetime.now(timezone.utc).isoformat(),
+    }
+    if merged:
+        _news_cache["payload"] = result
+        _news_cache["expires_at"] = now_ts + _NEWS_CACHE_TTL_SECONDS
+    return result

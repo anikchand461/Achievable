@@ -48,9 +48,9 @@ const BASE_TOUR_STEPS: TourStep[] = [
     id: "more",
     target: "nav-more",
     mobileTarget: "nav-menu",
-    title: "This week & how it works",
+    title: "Tech feed, This week & more",
     description:
-      "Check fresh weekly resource picks and our 9-point review standards inside More (or the Menu on mobile).",
+      "Read live developer news (HN, Dev.to, Lobsters), weekly picks, and our curation rubric inside More (or Menu on mobile).",
   },
   {
     id: "search",

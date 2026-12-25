@@ -92,6 +92,11 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/news" className="hover:text-foreground">
+                  Tech feed
+                </Link>
+              </li>
+              <li>
                 <Link href="/hackathons" className="hover:text-foreground">
                   Hackathons
                 </Link>
