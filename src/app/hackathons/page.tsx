@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CalendarClock, MapPin } from "lucide-react";
-import { HACKATHONS, Region, getHackathonStatus } from "@/data/events";
+import { HACKATHONS, Hackathon, Region, getHackathonStatus } from "@/data/events";
 
 const REGIONS: Array<Region | "Everywhere"> = [
   "Everywhere",
@@ -19,18 +19,39 @@ export default function HackathonsPage() {
   const [region, setRegion] = useState<Region | "Everywhere">("Everywhere");
   const [showEnded, setShowEnded] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
+  const [liveHackathons, setLiveHackathons] = useState<Hackathon[]>([]);
+  const [isLive, setIsLive] = useState(false);
 
   useEffect(() => {
-    setNow(new Date());
+    const id = window.requestAnimationFrame(() => setNow(new Date()));
+    fetch("/api/hackathons")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.live && Array.isArray(data.hackathons) && data.hackathons.length > 0) {
+          setLiveHackathons(data.hackathons);
+          setIsLive(true);
+        }
+      })
+      .catch(() => {});
+    return () => window.cancelAnimationFrame(id);
   }, []);
+
+  const allHackathons = useMemo(() => {
+    if (liveHackathons.length === 0) return HACKATHONS;
+    const seen = new Set(liveHackathons.map((h) => h.url.toLowerCase()));
+    return [
+      ...liveHackathons,
+      ...HACKATHONS.filter((h) => !seen.has(h.url.toLowerCase())),
+    ];
+  }, [liveHackathons]);
 
   const enriched = useMemo(() => {
     const refDate = now ?? new Date("2026-12-25T12:00:00Z");
-    return HACKATHONS.map((h) => ({
+    return allHackathons.map((h) => ({
       ...h,
       status: getHackathonStatus(h.deadlineIso, refDate),
     }));
-  }, [now]);
+  }, [allHackathons, now]);
 
   const activeList = enriched.filter((h) => !h.status.isExpired);
 
@@ -72,6 +93,11 @@ export default function HackathonsPage() {
           <span className="rounded-full bg-sky-500/10 px-3 py-1.5 font-medium text-sky-700 dark:text-sky-300">
             {onlineCount} online
           </span>
+          {isLive && (
+            <span className="rounded-full bg-emerald-500/10 px-3 py-1.5 font-medium text-emerald-700 dark:text-emerald-300">
+              Live feed synced
+            </span>
+          )}
         </div>
       </div>
 

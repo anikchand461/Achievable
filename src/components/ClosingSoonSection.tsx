@@ -3,20 +3,30 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarClock } from "lucide-react";
-import { HACKATHONS, getHackathonStatus } from "@/data/events";
+import { HACKATHONS, Hackathon, getHackathonStatus } from "@/data/events";
 import { useSession } from "@/components/AuthProvider";
 
 export function ClosingSoonSection() {
   const { data: session } = useSession();
   const [now, setNow] = useState<Date | null>(null);
+  const [liveHackathons, setLiveHackathons] = useState<Hackathon[]>([]);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => setNow(new Date()));
+    fetch("/api/hackathons")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.live && Array.isArray(data.hackathons) && data.hackathons.length > 0) {
+          setLiveHackathons(data.hackathons);
+        }
+      })
+      .catch(() => {});
     return () => window.cancelAnimationFrame(id);
   }, []);
 
   const refDate = now ?? new Date("2026-12-25T12:00:00Z");
-  const closingSoon = HACKATHONS.filter(
+  const pool = liveHackathons.length > 0 ? liveHackathons : HACKATHONS;
+  const closingSoon = pool.filter(
     (h) => !getHackathonStatus(h.deadlineIso, refDate).isExpired
   ).slice(0, 3);
 

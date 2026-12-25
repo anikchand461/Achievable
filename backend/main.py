@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import re
@@ -679,3 +680,209 @@ async def list_issues(_: dict = Depends(require_user)):
             return result
     except Exception:
         return {"live": False, "issues": FALLBACK_ISSUES}
+
+
+_HACKATHONS_CACHE_TTL_SECONDS = 3600
+_hackathons_cache: dict[str, object] = {"expires_at": 0.0, "payload": None}
+
+
+def _parse_devpost_deadline(dates_str: str) -> tuple[str, str]:
+    """Extract an approximate ISO deadline from Devpost submission_period_dates."""
+    raw = (dates_str or "").strip()
+    if not raw:
+        future = (datetime.now(timezone.utc) + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
+        return future, "Open now"
+    # Typical formats: "Dec 15, 2026 - Jan 20, 2027" or "Jan 10 - 12, 2027"
+    parts = [p.strip() for p in raw.split("-") if p.strip()]
+    end_part = parts[-1] if parts else raw
+    year_match = re.search(r"\b(20\d{2})\b", raw)
+    year = year_match.group(1) if year_match else str(datetime.now(timezone.utc).year)
+    if not re.search(r"\b20\d{2}\b", end_part):
+        end_part = f"{end_part}, {year}"
+    for fmt in ("%b %d, %Y", "%B %d, %Y"):
+        try:
+            dt = datetime.strptime(end_part, fmt).replace(
+                hour=23, minute=59, second=59, tzinfo=timezone.utc
+            )
+            return dt.strftime("%Y-%m-%dT%H:%M:%SZ"), end_part
+        except ValueError:
+            continue
+    future = (datetime.now(timezone.utc) + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
+    return future, raw[:40]
+
+
+async def _fetch_devpost_hackathons(client: httpx.AsyncClient) -> list[dict]:
+    try:
+        res = await client.get(
+            "https://devpost.com/api/hackathons?status[]=open&status[]=upcoming&order_by=deadline",
+            headers={"User-Agent": "CampusHive-App", "Accept": "application/json"},
+        )
+        if res.status_code != 200:
+            return []
+        items = []
+        for item in (res.json().get("hackathons") or [])[:10]:
+            url = str(item.get("url") or "")
+            if not _is_safe_http_url(url):
+                continue
+            loc = str((item.get("displayed_location") or {}).get("location") or "Online")
+            loc_lower = loc.lower()
+            if "online" in loc_lower or not loc.strip():
+                mode, region = "Online", "Online"
+            elif "india" in loc_lower:
+                mode, region = "In-person", "India"
+            else:
+                mode = "In-person"
+                region = (
+                    "Asia-Pacific"
+                    if any(k in loc_lower for k in ("singapore", "japan", "australia", "asia"))
+                    else "USA"
+                )
+            deadline_iso, deadline_label = _parse_devpost_deadline(
+                str(item.get("submission_period_dates") or "")
+            )
+            themes = [
+                str(t.get("name"))
+                for t in (item.get("themes") or [])[:3]
+                if isinstance(t, dict) and t.get("name")
+            ]
+            prize_raw = str(item.get("prize_amount") or "").strip()
+            prize = re.sub(r"<[^>]+>", "", prize_raw) or "Prizes & Swag"
+            items.append(
+                {
+                    "id": f"dp-{item.get('id')}",
+                    "title": str(item.get("title") or "Hackathon"),
+                    "organizer": str(item.get("organization_name") or "Devpost"),
+                    "mode": mode,
+                    "region": region,
+                    "location": loc,
+                    "deadlineIso": deadline_iso,
+                    "deadlineLabel": deadline_label,
+                    "prizePool": prize,
+                    "url": url,
+                    "tags": themes or ["Open", "Devpost"],
+                }
+            )
+        return items
+    except Exception:
+        return []
+
+
+async def _fetch_devfolio_hackathons(client: httpx.AsyncClient) -> list[dict]:
+    try:
+        res = await client.get(
+            "https://api.devfolio.co/api/hackathons?filter=application_open&page=1&limit=10",
+            headers={"User-Agent": "CampusHive-App", "Accept": "application/json"},
+        )
+        if res.status_code != 200:
+            return []
+        items = []
+        for item in (res.json().get("result") or [])[:10]:
+            slug = str(item.get("slug") or "").strip()
+            if not slug:
+                continue
+            url = f"https://{slug}.devfolio.co/"
+            is_online = bool(item.get("is_online"))
+            city = str(item.get("city") or "").strip()
+            country = str(item.get("country") or "").strip()
+            loc = "Online" if is_online else (", ".join(p for p in (city, country) if p) or "India")
+            region = "Online" if is_online else ("India" if "india" in loc.lower() or not country else "Asia-Pacific")
+            ends_at = str(item.get("ends_at") or item.get("starts_at") or "")
+            if not ends_at:
+                ends_at = (datetime.now(timezone.utc) + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
+            items.append(
+                {
+                    "id": f"df-{item.get('uuid') or slug}",
+                    "title": str(item.get("name") or slug),
+                    "organizer": "Devfolio",
+                    "mode": "Online" if is_online else "In-person",
+                    "region": region,
+                    "location": loc,
+                    "deadlineIso": ends_at,
+                    "deadlineLabel": ends_at[:10],
+                    "prizePool": "Prizes & Swag",
+                    "url": url,
+                    "tags": ["Devfolio", "Open"],
+                }
+            )
+        return items
+    except Exception:
+        return []
+
+
+async def _fetch_unstop_hackathons(client: httpx.AsyncClient) -> list[dict]:
+    try:
+        res = await client.get(
+            "https://unstop.com/api/public/opportunity/search-result?opportunity=hackathons&per_page=10&oppstatus=open",
+            headers={"User-Agent": "CampusHive-App", "Accept": "application/json"},
+        )
+        if res.status_code != 200:
+            return []
+        raw_list = ((res.json().get("data") or {}).get("data") or [])[:10]
+        items = []
+        for item in raw_list:
+            url = str(item.get("seo_url") or "")
+            if not _is_safe_http_url(url):
+                continue
+            region_raw = str(item.get("region") or "").lower()
+            is_online = region_raw == "online"
+            org = str((item.get("organisation") or {}).get("name") or "Unstop")
+            end_dt = str(
+                (item.get("regnRequirements") or {}).get("end_regn_dt")
+                or item.get("end_date")
+                or ""
+            )
+            if not end_dt:
+                end_dt = (datetime.now(timezone.utc) + timedelta(days=14)).strftime("%Y-%m-%dT23:59:59Z")
+            items.append(
+                {
+                    "id": f"us-{item.get('id')}",
+                    "title": str(item.get("title") or "Hackathon"),
+                    "organizer": org,
+                    "mode": "Online" if is_online else "In-person",
+                    "region": "Online" if is_online else "India",
+                    "location": "Online" if is_online else "India",
+                    "deadlineIso": end_dt,
+                    "deadlineLabel": end_dt[:10],
+                    "prizePool": "Prizes & Swag",
+                    "url": url,
+                    "tags": ["Unstop", "India"],
+                }
+            )
+        return items
+    except Exception:
+        return []
+
+
+@app.get("/api/hackathons")
+async def list_hackathons(_: dict = Depends(require_user)):
+    now_ts = datetime.now(timezone.utc).timestamp()
+    cached_payload = _hackathons_cache.get("payload")
+    if cached_payload is not None and now_ts < float(_hackathons_cache.get("expires_at", 0.0)):
+        return cached_payload
+
+    async with httpx.AsyncClient(timeout=5.0) as client:
+        dp, df, us = await asyncio.gather(
+            _fetch_devpost_hackathons(client),
+            _fetch_devfolio_hackathons(client),
+            _fetch_unstop_hackathons(client),
+        )
+
+    merged: list[dict] = []
+    seen_urls: set[str] = set()
+    for item in (*df, *us, *dp):
+        key = item["url"].lower()
+        if key not in seen_urls:
+            seen_urls.add(key)
+            merged.append(item)
+
+    if not merged:
+        return {"live": False, "hackathons": []}
+
+    result = {
+        "live": True,
+        "hackathons": merged,
+        "syncedAt": datetime.now(timezone.utc).isoformat(),
+    }
+    _hackathons_cache["payload"] = result
+    _hackathons_cache["expires_at"] = now_ts + _HACKATHONS_CACHE_TTL_SECONDS
+    return result
