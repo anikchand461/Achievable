@@ -456,6 +456,18 @@ def update_submission_status(payload: UpdateSubmissionStatusRequest, _: dict = D
     return {"submission": _row_to_submission(updated)}
 
 
+@app.delete("/api/submissions")
+def delete_submission(id: str = Query(..., min_length=1), _: dict = Depends(require_owner)):
+    sub_id = id.strip()
+    with get_connection() as conn:
+        existing = conn.execute("SELECT id FROM submissions WHERE id = ?", (sub_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Submission not found.")
+        conn.execute("DELETE FROM submissions WHERE id = ?", (sub_id,))
+
+    return {"ok": True, "deletedId": sub_id}
+
+
 # ---------- PYQs ----------
 
 HIT_SOURCE_PAGES = [

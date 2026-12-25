@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Clock, ExternalLink, Search, Users, X } from "lucide-react";
+import { Check, Clock, ExternalLink, Search, Trash2, Users, X } from "lucide-react";
 import type { StoredSubmission, SubmissionStatus } from "@/lib/submissions-store";
 import type { TrackedUser, VerificationStatus } from "@/lib/users-store";
 import { getShelfBySlug } from "@/data/shelves";
@@ -42,6 +42,18 @@ export function AdminClient() {
       setSubmissions((prev) =>
         prev.map((s) => (s.id === id ? { ...s, status } : s))
       );
+    }
+  };
+
+  const deleteSubmission = async (id: string, title: string) => {
+    if (!window.confirm(`Delete submission "${title}"?`)) {
+      return;
+    }
+    const res = await fetch(`/api/submissions?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      setSubmissions((prev) => prev.filter((s) => s.id !== id));
     }
   };
 
@@ -196,7 +208,7 @@ export function AdminClient() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setStatus(sub.id, "approved")}
@@ -212,6 +224,15 @@ export function AdminClient() {
                   >
                     <X className="h-3.5 w-3.5" />
                     Reject
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteSubmission(sub.id, sub.title)}
+                    aria-label={`Delete ${sub.title}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-background px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
                   </button>
                 </div>
               </div>
