@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Compass, X } from "lucide-react";
 
 interface TourStep {
   target: string;
@@ -198,7 +198,7 @@ export function OnboardingTour({
 
         <div className="flex items-start justify-between gap-2">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-honey-soft px-2.5 py-0.5 text-[11px] font-medium text-honey-text">
-            <Sparkles className="h-3 w-3" />
+            <Compass className="h-3 w-3" />
             <span>
               Step {stepIndex + 1} of {visibleSteps.length}
             </span>

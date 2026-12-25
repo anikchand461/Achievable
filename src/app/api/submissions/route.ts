@@ -1,0 +1,77 @@
+import { NextResponse } from "next/server";
+import {
+  createSubmission,
+  readSubmissions,
+  SubmissionStatus,
+  updateSubmissionStatus,
+} from "@/lib/submissions-store";
+
+export async function GET() {
+  const submissions = await readSubmissions();
+  return NextResponse.json({ submissions });
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const title = String(body.title ?? "").trim();
+    const url = String(body.url ?? "").trim();
+    const shelf = String(body.shelf ?? "dsa").trim();
+    const type = String(body.type ?? "Course").trim();
+    const pricing = String(body.pricing ?? "Free").trim();
+    const note = String(body.note ?? "").trim();
+
+    if (!title || !url) {
+      return NextResponse.json(
+        { error: "Title and URL are required." },
+        { status: 400 }
+      );
+    }
+
+    const submission = await createSubmission({
+      title,
+      url,
+      shelf,
+      type,
+      pricing,
+      note,
+    });
+
+    return NextResponse.json({ submission }, { status: 201 });
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    const id = String(body.id ?? "").trim();
+    const status = String(body.status ?? "") as SubmissionStatus;
+
+    if (!id || !["pending", "approved", "rejected"].includes(status)) {
+      return NextResponse.json(
+        { error: "Valid id and status are required." },
+        { status: 400 }
+      );
+    }
+
+    const updated = await updateSubmissionStatus(id, status);
+    if (!updated) {
+      return NextResponse.json(
+        { error: "Submission not found." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({ submission: updated });
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid request payload." },
+      { status: 400 }
+    );
+  }
+}

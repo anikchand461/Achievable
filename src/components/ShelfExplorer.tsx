@@ -18,8 +18,8 @@ import {
   Server,
   Shield,
   Smartphone,
-  Sparkles,
   Wrench,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import type { Shelf } from "@/data/shelves";
@@ -36,7 +36,7 @@ const SHELF_ICONS: Record<string, LucideIcon> = {
   frontend: Layout,
   backend: Server,
   design: Palette,
-  "ai-engineering": Sparkles,
+  "ai-engineering": Zap,
   "agent-skills": Bot,
   "ai-ml": Brain,
   mobile: Smartphone,

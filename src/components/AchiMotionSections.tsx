@@ -14,8 +14,8 @@ import {
   Layers,
   Lock,
   ShieldCheck,
-  Sparkles,
   Terminal,
+  Zap,
 } from "lucide-react";
 import { CompanionBlobSvg } from "./AchievableArt";
 import { ScrollReveal } from "./ScrollReveal";
@@ -29,7 +29,7 @@ const MARQUEE_ITEMS = [
   { label: "Semester PYQs", icon: FileText },
   { label: "SGPA Tracker", icon: GraduationCap },
   { label: "Open Source", icon: GitBranch },
-  { label: "AI Engineering", icon: Sparkles },
+  { label: "AI Engineering", icon: Zap },
   { label: "Curated Books", icon: BookOpen },
 ];
 

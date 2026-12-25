@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Briefcase, GraduationCap, MapPin, Sparkles } from "lucide-react";
+import { ArrowRight, Briefcase, GraduationCap, MapPin, Terminal } from "lucide-react";
 import { getResourcesByShelf } from "@/data/resources";
 import { HACKATHONS } from "@/data/events";
 import { ResourceCard } from "@/components/ResourceCard";
@@ -131,7 +131,7 @@ export default function CampusHubPage() {
 
         <div className="rounded-3xl bg-surface p-6 shadow-[var(--shadow-card)] space-y-4">
           <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            <Sparkles className="h-4 w-4" />
+            <Terminal className="h-4 w-4" />
             <span>Off-Campus Product &amp; OSS Track</span>
           </div>
           <h3 className="text-lg font-semibold">

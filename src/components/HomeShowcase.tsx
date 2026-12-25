@@ -13,7 +13,6 @@ import {
   Lock,
   Network,
   Search,
-  Sparkles,
   Star,
   Trophy,
 } from "lucide-react";
@@ -289,7 +288,7 @@ export function BentoFeaturesGrid() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-3 py-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
-              <Sparkles className="h-3 w-3" />
+              <Layers className="h-3 w-3" />
               <span>Built for clarity</span>
             </div>
             <h2 className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">

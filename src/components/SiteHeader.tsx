@@ -6,13 +6,13 @@ import {
   Bookmark,
   ChevronDown,
   Compass,
+  GraduationCap,
   LogIn,
   LogOut,
   Menu,
   Moon,
   Search,
   Shield,
-  Sparkles,
   Sun,
   Tag,
   X,
@@ -298,7 +298,7 @@ export function SiteHeader() {
                         onClick={() => setAccountOpen(false)}
                         className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
                       >
-                        <Sparkles className="h-4 w-4 text-brand-text" />
+                        <GraduationCap className="h-4 w-4 text-brand-text" />
                         <span>Campus Hub</span>
                       </Link>
 

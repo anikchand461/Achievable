@@ -2,7 +2,7 @@
 
 import { signIn, signOut, useSession } from "@/components/AuthProvider";
 import Link from "next/link";
-import { AlertCircle, LogOut, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertCircle, Lock, LogOut, ShieldCheck } from "lucide-react";
 
 export function LoginClient({ configured }: { configured: boolean }) {
   const { data: session, status } = useSession();
@@ -55,7 +55,7 @@ export function LoginClient({ configured }: { configured: boolean }) {
     <div className="hero-surface rounded-3xl p-8 sm:p-9 space-y-6">
       <div className="space-y-2.5 text-center">
         <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-honey-soft px-3 py-1 text-xs font-medium text-honey-text">
-          <Sparkles className="h-3.5 w-3.5" />
+          <Lock className="h-3.5 w-3.5" />
           <span>Curated student workspace</span>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">

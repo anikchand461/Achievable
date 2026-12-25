@@ -96,11 +96,6 @@ export function SiteFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/admin" className="hover:text-foreground">
-                  Review queue
-                </Link>
-              </li>
-              <li>
                 <Link href="/saved" className="hover:text-foreground">
                   Saved picks
                 </Link>
@@ -114,25 +109,37 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-line pt-6 text-xs text-faint sm:flex-row sm:items-center">
-          <p>Achievable · Hand-picked for students and devs</p>
-          <div className="flex items-center gap-4">
-            <Link href="/" className="hover:text-foreground">
-              Home
-            </Link>
-            <Link href="/explore" className="hover:text-foreground">
-              Explore
-            </Link>
-            <Link href="/paths" className="hover:text-foreground">
-              Paths
-            </Link>
-            <Link href="/saved" className="hover:text-foreground">
-              Saved
-            </Link>
-            <Link href="/submit" className="hover:text-foreground">
-              Submit
-            </Link>
+        <div className="mt-10 space-y-3 border-t border-line pt-6 text-xs text-faint">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+            <p>
+              &copy; {new Date().getFullYear()} Achievable. All rights reserved.
+            </p>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link href="/" className="hover:text-foreground">
+                Home
+              </Link>
+              <Link href="/explore" className="hover:text-foreground">
+                Explore
+              </Link>
+              <Link href="/paths" className="hover:text-foreground">
+                Paths
+              </Link>
+              <Link href="/saved" className="hover:text-foreground">
+                Saved
+              </Link>
+              <Link href="/submit" className="hover:text-foreground">
+                Submit
+              </Link>
+            </div>
           </div>
+
+          <p className="max-w-4xl text-[11px] leading-relaxed text-faint/90">
+            Disclaimer: Achievable is an independent educational directory and
+            is not officially affiliated with any university or institution.
+            External courses, documents, and question papers belong to their
+            respective owners—we do not guarantee the accuracy, availability, or
+            authenticity of third-party materials.
+          </p>
         </div>
       </div>
     </footer>

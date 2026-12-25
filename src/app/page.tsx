@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, GraduationCap, Sparkles } from "lucide-react";
+import { ArrowRight, Compass, GraduationCap } from "lucide-react";
 import { SHELVES } from "@/data/shelves";
 import { RESOURCES, getThisWeekResources } from "@/data/resources";
 import { HACKATHONS } from "@/data/events";
@@ -10,14 +10,18 @@ import {
   BentoFeaturesGrid,
   HeroWorkspacePreview,
 } from "@/components/HomeShowcase";
-import { HeroOrbitalBackdrop } from "@/components/AchievableArt";
 import { ScrollReveal } from "@/components/ScrollReveal";
+import {
+  CinematicHeroStage,
+  ScrollDepthFrame,
+} from "@/components/CinematicMotion";
 import {
   LiveScrollActivitySection,
   SafetyTogglesSection,
   StackMarquee,
   ThreeStepGuideStrip,
 } from "@/components/AchiMotionSections";
+import { StackConstellationSection } from "@/components/StackConstellationSection";
 
 export default function HomePage() {
   const thisWeek = getThisWeekResources().slice(0, 4);
@@ -29,44 +33,46 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 space-y-24">
-      {/* Centered Hero + Interactive Workspace Mockup */}
+      {/* Centered Hero + Scroll-Scrubbed Stage + Workspace Mockup */}
       <section className="relative overflow-x-clip text-center">
-        <HeroOrbitalBackdrop />
+        <CinematicHeroStage>
+          <div className="relative mx-auto max-w-3xl space-y-6 animate-reveal">
+            <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-300">
+              <Compass className="h-3.5 w-3.5" />
+              <span>Curated for student engineers &amp; developers</span>
+            </div>
 
-        <div className="relative mx-auto max-w-3xl space-y-6 animate-reveal">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>Curated for student engineers &amp; developers</span>
+            <h1 className="text-3xl font-bold tracking-[-0.025em] text-foreground sm:text-5xl md:text-6xl sm:leading-[1.06]">
+              Resources worth your time,{" "}
+              <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-500 dark:from-indigo-400 dark:via-indigo-300 dark:to-violet-300 bg-clip-text text-transparent">
+                built for real mastery.
+              </span>
+            </h1>
+
+            <p className="mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
+              Courses, sheets, system design primers, and campus tools —
+              reviewed by hand, scored out of 9, and sorted into clear shelves.
+            </p>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2 sm:gap-3.5">
+              <Link href="/explore" className="btn-hive px-6 py-3 text-sm">
+                <span>Explore {RESOURCES.length} picks</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/campus"
+                className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-6 py-3 text-sm font-medium text-foreground hover:border-indigo-500/40 hover:bg-surface-2 transition-all"
+              >
+                <GraduationCap className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
+                <span>Open Campus Hub</span>
+              </Link>
+            </div>
           </div>
+        </CinematicHeroStage>
 
-          <h1 className="text-3xl font-bold tracking-[-0.025em] text-foreground sm:text-5xl md:text-6xl sm:leading-[1.06]">
-            Resources worth your time,{" "}
-            <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-500 dark:from-indigo-400 dark:via-indigo-300 dark:to-violet-300 bg-clip-text text-transparent">
-              built for real mastery.
-            </span>
-          </h1>
-
-          <p className="mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
-            Courses, sheets, system design primers, and campus tools —
-            reviewed by hand, scored out of 9, and sorted into clear shelves.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2 sm:gap-3.5">
-            <Link href="/explore" className="btn-hive px-6 py-3 text-sm">
-              <span>Explore {RESOURCES.length} picks</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/campus"
-              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-6 py-3 text-sm font-medium text-foreground hover:border-indigo-500/40 hover:bg-surface-2 transition-all"
-            >
-              <GraduationCap className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-              <span>Open Campus Hub</span>
-            </Link>
-          </div>
-        </div>
-
-        <HeroWorkspacePreview />
+        <ScrollDepthFrame>
+          <HeroWorkspacePreview />
+        </ScrollDepthFrame>
       </section>
 
       {/* Stack Marquee */}
@@ -94,8 +100,15 @@ export default function HomePage() {
       {/* 3-Column Asymmetric Bento Grid */}
       <BentoFeaturesGrid />
 
-      {/* Scroll-Triggered Live Feed + Counting Metrics (from achi.mp4) */}
-      <LiveScrollActivitySection />
+      {/* Every Stack, One Library Constellation */}
+      <ScrollDepthFrame>
+        <StackConstellationSection />
+      </ScrollDepthFrame>
+
+      {/* Scroll-Triggered Live Feed + Counting Metrics */}
+      <ScrollDepthFrame>
+        <LiveScrollActivitySection />
+      </ScrollDepthFrame>
 
       {/* 3-Step Onboarding Strip */}
       <ThreeStepGuideStrip />

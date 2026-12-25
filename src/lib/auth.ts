@@ -35,7 +35,7 @@ export const authOptions: NextAuthOptions = {
   callbacks: {
     async signIn({ user }) {
       if (user.email) {
-        recordUserLogin({
+        await recordUserLogin({
           email: user.email,
           name: user.name,
           image: user.image,

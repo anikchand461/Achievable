@@ -6,6 +6,9 @@ import { SavedProvider } from "@/components/SavedProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ConstellationBackdrop } from "@/components/ConstellationBackdrop";
+import { ScrollProgressHud } from "@/components/ScrollProgressHud";
+import { CursorSpotlight } from "@/components/CinematicMotion";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -37,6 +40,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
@@ -57,11 +61,16 @@ export default function RootLayout({
               >
                 Skip to content
               </a>
+              <ConstellationBackdrop />
+              <CursorSpotlight />
               <SiteHeader />
-              <main id="main" className="flex-1">
+              <main id="main" className="relative z-10 flex-1">
                 {children}
               </main>
-              <SiteFooter />
+              <div className="relative z-10">
+                <SiteFooter />
+              </div>
+              <ScrollProgressHud />
             </SavedProvider>
           </ThemeProvider>
         </AuthProvider>

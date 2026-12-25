@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Layers, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Award, CheckCircle2, Layers, ShieldCheck } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "How Achievable works",
@@ -33,7 +33,7 @@ export default function AboutPage() {
         </div>
 
         <div className="rounded-2xl bg-surface p-6 shadow-[var(--shadow-card)] space-y-2.5">
-          <Sparkles className="h-5 w-5 text-honey-text" />
+          <Award className="h-5 w-5 text-honey-text" />
           <h2 className="text-base font-semibold">Scored out of 9</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
             Picks are evaluated for depth, clarity, practical exercises, and
@@ -81,6 +81,20 @@ export default function AboutPage() {
             Submit a resource
           </Link>
         </div>
+      </section>
+
+      <section className="rounded-3xl border border-line bg-surface/80 p-6 sm:p-8 space-y-2.5">
+        <h2 className="text-base font-semibold text-foreground">
+          Disclaimer &amp; Attribution
+        </h2>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Achievable indexes third-party learning resources, documentation,
+          hackathons, and question paper archives for educational convenience.
+          All external trademarks, materials, and PDFs belong to their
+          respective owners. We do not guarantee the completeness, accuracy, or
+          official authenticity of third-party materials, and Achievable is not
+          officially affiliated with any university or college.
+        </p>
       </section>
     </div>
   );

@@ -20,7 +20,15 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Achievable API", version="1.0.0", lifespan=lifespan)
+is_prod = FRONTEND_URL.startswith("https://")
+app = FastAPI(
+    title="Achievable API",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url=None if is_prod else "/docs",
+    redoc_url=None if is_prod else "/redoc",
+    openapi_url=None if is_prod else "/openapi.json",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -54,10 +62,12 @@ def _row_to_user(row) -> dict:
 
 
 def _row_to_submission(row) -> dict:
+    raw_url = row["url"] or ""
+    safe_url = raw_url if _is_safe_http_url(raw_url) else "#"
     return {
         "id": row["id"],
         "title": row["title"],
-        "url": row["url"],
+        "url": safe_url,
         "shelf": row["shelf"],
         "type": row["type"],
         "pricing": row["pricing"],
@@ -68,6 +78,8 @@ def _row_to_submission(row) -> dict:
 
 
 def _row_to_pyq(row) -> dict:
+    raw_url = row["url"] or ""
+    safe_url = raw_url if _is_safe_http_url(raw_url) else "#"
     return {
         "id": row["id"],
         "code": row["code"],
@@ -75,7 +87,7 @@ def _row_to_pyq(row) -> dict:
         "branch": row["branch"],
         "semester": row["semester"],
         "years": row["years"],
-        "url": row["url"],
+        "url": safe_url,
         "updatedAt": row["updated_at"],
     }
 
@@ -443,8 +455,12 @@ def _infer_semester(filename: str) -> int:
     return 5
 
 
+_SYNC_COOLDOWN_SECONDS = 15
+_last_sync_by_user: dict[str, float] = {}
+
+
 @app.get("/api/pyqs")
-def list_pyqs():
+def list_pyqs(_: dict = Depends(require_user)):
     with get_connection() as conn:
         rows = conn.execute("SELECT * FROM pyqs ORDER BY updated_at DESC").fetchall()
     return {
@@ -464,10 +480,19 @@ async def create_or_sync_pyq(
     ):
         raise HTTPException(
             status_code=403,
-            detail="Verify your HIT student account before adding or syncing PYQs.",
+            detail="Verify your student account before adding or syncing PYQs.",
         )
 
     if payload.action == "sync":
+        now_ts = datetime.now(timezone.utc).timestamp()
+        email_key = current_user["email"].lower()
+        last_ts = _last_sync_by_user.get(email_key, 0.0)
+        if now_ts - last_ts < _SYNC_COOLDOWN_SECONDS:
+            raise HTTPException(
+                status_code=429,
+                detail="Please wait a few seconds before syncing again.",
+            )
+        _last_sync_by_user[email_key] = now_ts
         with get_connection() as conn:
             existing_urls = {
                 r["url"] for r in conn.execute("SELECT url FROM pyqs").fetchall()
