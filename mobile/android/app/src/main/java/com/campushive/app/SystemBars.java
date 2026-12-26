@@ -49,6 +49,18 @@ public final class SystemBars {
                     window.setNavigationBarColor(navColor);
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    // Let the content extend behind the status bar so Gio can apply
+                    // its own insets without Android adding a second status-bar gap.
+                    window.setDecorFitsSystemWindows(false);
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    View decor = window.getDecorView();
+                    int flags = decor.getSystemUiVisibility();
+                    flags |= View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
+                    decor.setSystemUiVisibility(flags);
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     WindowInsetsController controller = window.getInsetsController();
                     if (controller != null) {
                         int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
