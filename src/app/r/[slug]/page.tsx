@@ -11,6 +11,7 @@ import { SaveButton } from "@/components/SaveButton";
 import { ResourceCard } from "@/components/ResourceCard";
 import { ResourcePreviewSvg } from "@/components/ResourcePreviewSvg";
 import { CourseStudyTracker } from "@/components/CourseStudyTracker";
+import { LectureWorkspace } from "@/components/LectureWorkspace";
 
 export function generateStaticParams() {
   return RESOURCES.map((r) => ({ slug: r.slug }));
@@ -45,7 +46,11 @@ export default async function ResourceDetailPage({
     .slice(0, 3);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-12">
+    <div
+      className={`mx-auto px-4 py-10 sm:px-6 space-y-12 ${
+        resource.embedPlaylistId ? "max-w-6xl" : "max-w-4xl"
+      }`}
+    >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Link href="/" className="hover:text-foreground">
@@ -94,15 +99,10 @@ export default async function ResourceDetailPage({
           </div>
 
           {resource.embedPlaylistId ? (
-            <div className="overflow-hidden rounded-2xl border border-line bg-black">
-              <iframe
-                src={`https://www.youtube.com/embed/videoseries?list=${resource.embedPlaylistId}`}
-                title={resource.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="aspect-video w-full"
-              />
-            </div>
+            <LectureWorkspace
+              playlistId={resource.embedPlaylistId}
+              title={resource.title}
+            />
           ) : (
             <ResourcePreviewSvg
               shelf={resource.shelf}
@@ -130,7 +130,6 @@ export default async function ResourceDetailPage({
 
           <CourseStudyTracker
             slug={resource.slug}
-            title={resource.title}
             totalLectures={resource.totalLectures}
           />
 
