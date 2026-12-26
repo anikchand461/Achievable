@@ -49,7 +49,7 @@ func (p *PathsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := p.app.th
-	return material.List(th.Mat, &p.list).Layout(gtx, len(data.LearningPaths)+1, func(gtx layout.Context, idx int) layout.Dimensions {
+	return th.List(gtx, &p.list, len(data.LearningPaths)+1, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

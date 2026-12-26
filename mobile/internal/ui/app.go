@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,8 +18,10 @@ import (
 	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/text"
+	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
@@ -74,13 +77,9 @@ type App struct {
 	animStart time.Time
 	animDir   int // 1 = forward/right, -1 = back/left
 
-	navBtns     [5]widget.Clickable
-	backBtn     widget.Clickable
-	themeBtn    widget.Clickable
-	themeBack   widget.Clickable
-	themeOpts   []widget.Clickable
-	showTheme   bool
-	logoutBtn   widget.Clickable
+	navBtns   [5]widget.Clickable
+	backBtn   widget.Clickable
+	avatarBtn widget.Clickable
 
 	login      *LoginScreen
 	explore    *ExploreScreen
@@ -111,7 +110,6 @@ func NewApp(w *app.Window) *App {
 		store:      st,
 		client:     cl,
 		th:         NewThemeFromPreset(cfg.ThemePreset, cfg.DarkMode),
-		themeOpts:  make([]widget.Clickable, len(ThemeModes)),
 		detailList: widget.List{List: layout.List{Axis: layout.Vertical}},
 		miniGame:   NewMiniGame(),
 	}
@@ -252,10 +250,6 @@ func (a *App) pushHistory() {
 }
 
 func (a *App) GoBack() bool {
-	if a.showTheme {
-		a.showTheme = false
-		return true
-	}
 	if a.login != nil && a.login.showMenu {
 		a.login.showMenu = false
 		return true
@@ -341,11 +335,13 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
-	if a.themeBtn.Clicked(gtx) {
-		a.showTheme = !a.showTheme
-	}
-	if a.logoutBtn.Clicked(gtx) {
-		a.SignOut()
+	if a.avatarBtn.Clicked(gtx) {
+		if a.tab != TabMore || a.sub != SubNone {
+			a.pushHistory()
+			a.tab = TabMore
+			a.sub = SubNone
+			a.triggerAnim(1)
+		}
 	}
 	if a.backBtn.Clicked(gtx) {
 		a.GoBack()
@@ -415,14 +411,14 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					ust := a.updater.State()
-					if ust.Status != updater.StatusAvailable || a.hideUpdBanner {
+					if ust.Status != updater.StatusAvailable || a.hideUpdBanner || a.tab != TabExplore || a.sub != SubNone {
 						return layout.Dimensions{}
 					}
-					return layout.Inset{Top: 6, Bottom: 2, Left: 12, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return layout.Inset{Top: 6, Bottom: 2, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						return a.th.CardBg(gtx, 10, a.th.P.SuccessSoft, a.th.P.Success, func(gtx layout.Context) layout.Dimensions {
 							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-									return a.th.Body(gtx, fmt.Sprintf("New update %s available", ust.LatestVersion))
+									return a.th.Body(gtx, fmt.Sprintf("Update %s available", ust.LatestVersion))
 								}),
 								layout.Rigid(layout.Spacer{Width: 8}.Layout),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -469,37 +465,49 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 				})
 			})
 		}),
-		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-			if !a.showTheme {
-				return layout.Dimensions{}
-			}
-			return a.th.ThemeDropdownMenu(gtx, &a.themeBack, a.themeOpts, func(m ThemeMode) {
-				a.SetTheme(m)
-				a.showTheme = false
-			}, func() {
-				a.showTheme = false
-			})
-		}),
 	)
 }
 
+func userInitials(name, email string) string {
+	parts := strings.Fields(strings.TrimSpace(name))
+	if len(parts) >= 2 {
+		return strings.ToUpper(parts[0][:1] + parts[1][:1])
+	}
+	if len(parts) == 1 && len(parts[0]) >= 1 {
+		return strings.ToUpper(parts[0][:1])
+	}
+	if email != "" {
+		return strings.ToUpper(email[:1])
+	}
+	return "U"
+}
+
 func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimensions {
+	barH := gtx.Dp(56)
 	return layout.Background{}.Layout(gtx,
 		func(gtx layout.Context) layout.Dimensions {
-			fillBox(gtx, gtx.Constraints.Min, 0, a.th.P.Surface)
-			return layout.Dimensions{Size: gtx.Constraints.Min}
+			sz := image.Pt(gtx.Constraints.Max.X, barH)
+			fillBox(gtx, sz, 0, a.th.P.Surface)
+			off := op.Offset(image.Pt(0, barH-gtx.Dp(1))).Push(gtx.Ops)
+			paint.FillShape(gtx.Ops, hairlineBorder(a.th.P.Line), clipRect(image.Pt(sz.X, gtx.Dp(1))))
+			off.Pop()
+			return layout.Dimensions{Size: sz}
 		},
 		func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 12, Bottom: 12, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.Y = barH
+			gtx.Constraints.Max.Y = barH
+			return layout.Inset{Left: 16, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						if a.sub != SubNone {
-							return layout.Inset{Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								return a.th.SecondaryBtn(gtx, &a.backBtn, "< Back")
+							return a.backBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return layout.UniformInset(10).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									return a.th.BackArrow(gtx, a.th.P.Text, 22)
+								})
 							})
 						}
 						return layout.Inset{Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return a.th.BrandMark(gtx, 28)
+							return a.th.BrandMark(gtx, 26)
 						})
 					}),
 					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -524,25 +532,37 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 						case SubAdmin:
 							title = "Admin Console"
 						}
-						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								l := material.Subtitle1(a.th.Mat, title)
-								l.Color = a.th.P.Text
-								l.Font.Weight = font.Bold
-								return l.Layout(gtx)
-							}),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return a.th.Caption(gtx, u.Name)
-							}),
-						)
+						l := material.Label(a.th.Mat, unit.Sp(17), title)
+						l.Color = a.th.P.Text
+						l.Font.Weight = font.Bold
+						l.MaxLines = 1
+						return l.Layout(gtx)
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return a.th.Chip(gtx, &a.themeBtn, a.th.Label(), a.showTheme)
+						initials := userInitials(u.Name, u.Email)
+						return a.avatarBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							touch := gtx.Dp(48)
+							circ := gtx.Dp(34)
+							return layout.Stack{Alignment: layout.Center}.Layout(gtx,
+								layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+									return layout.Dimensions{Size: image.Pt(touch, touch)}
+								}),
+								layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+									return layout.Stack{Alignment: layout.Center}.Layout(gtx,
+										layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+											paint.FillShape(gtx.Ops, a.th.P.BrandSoft, clip.Ellipse{Max: image.Pt(circ, circ)}.Op(gtx.Ops))
+											return layout.Dimensions{Size: image.Pt(circ, circ)}
+										}),
+										layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+											l := material.Caption(a.th.Mat, initials)
+											l.Color = a.th.P.BrandText
+											l.Font.Weight = font.Bold
+											return l.Layout(gtx)
+										}),
+									)
+								}),
+							)
 						})
-					}),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return a.th.DangerBtn(gtx, &a.logoutBtn, "Exit")
 					}),
 				)
 			})
@@ -658,7 +678,7 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
-	return material.List(a.th.Mat, &a.detailList).Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+	return a.th.List(gtx, &a.detailList, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 		return layout.UniformInset(16).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {

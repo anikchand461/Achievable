@@ -10,6 +10,7 @@ import (
 	"campushive/mobile/internal/data"
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
@@ -220,44 +221,72 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
-	base := material.List(th.Mat, &e.list).Layout(gtx, len(items)+1, func(gtx layout.Context, idx int) layout.Dimensions {
+	base := th.List(gtx, &e.list, len(items)+1, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
-			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 12, Bottom: 6, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					// Single compact 48dp stat strip (Saved + MAR Progress)
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-								return e.savedStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-									return th.CardBg(gtx, 12, th.P.Surface, th.P.Line, func(gtx layout.Context) layout.Dimensions {
-										return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-											layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Saved") }),
-											layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, fmt.Sprintf("%d items", len(st.SavedSlugs))) }),
-										)
-									})
+						h := gtx.Dp(48)
+						gtx.Constraints.Min.X = gtx.Constraints.Max.X
+						gtx.Constraints.Min.Y = h
+						gtx.Constraints.Max.Y = h
+						return layout.Background{}.Layout(gtx,
+							func(gtx layout.Context) layout.Dimensions {
+								fillBox(gtx, gtx.Constraints.Min, 14, th.P.Surface)
+								strokeBox(gtx, gtx.Constraints.Min, 14, hairlineBorder(th.P.Line), 1)
+								return layout.Dimensions{Size: gtx.Constraints.Min}
+							},
+							func(gtx layout.Context) layout.Dimensions {
+								return layout.Inset{Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return e.savedStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+												return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+													layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Saved: ") }),
+													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+														l := material.Label(th.Mat, unit.Sp(13), fmt.Sprintf("%d", len(st.SavedSlugs)))
+														l.Color = th.P.Text
+														l.Font.Weight = font.Bold
+														return l.Layout(gtx)
+													}),
+												)
+											})
+										}),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return th.Caption(gtx, "·")
+										}),
+										layout.Rigid(layout.Spacer{Width: 10}.Layout),
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return e.marStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+												return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+													layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "MAR: ") }),
+													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+														l := material.Label(th.Mat, unit.Sp(13), fmt.Sprintf("%d/100", marPts))
+														l.Color = th.P.BrandText
+														l.Font.Weight = font.Bold
+														return l.Layout(gtx)
+													}),
+												)
+											})
+										}),
+									)
 								})
+							},
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 12}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return th.H1(gtx, "Explore")
 							}),
-							layout.Rigid(layout.Spacer{Width: 10}.Layout),
-							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-								return e.marStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-									return th.CardBg(gtx, 12, th.P.Surface, th.P.Line, func(gtx layout.Context) layout.Dimensions {
-										return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-											layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "MAR Progress") }),
-											layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, fmt.Sprintf("%d / 100", marPts)) }),
-										)
-									})
-								})
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Caption(gtx, fmt.Sprintf("%d resources", len(items)))
 							}),
 						)
 					}),
-					layout.Rigid(layout.Spacer{Height: 14}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.H1(gtx, "Explore Library")
-					}),
-					layout.Rigid(layout.Spacer{Height: 4}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.Muted(gtx, fmt.Sprintf("%d curated & community resources", len(items)))
-					}),
-					layout.Rigid(layout.Spacer{Height: 12}.Layout),
+					layout.Rigid(layout.Spacer{Height: 10}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return th.InputBox(gtx, &e.searchEd, "Search resources, tags, domains...")
 					}),
@@ -276,7 +305,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							})
 						})
 					}),
-					layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					layout.Rigid(layout.Spacer{Height: 8}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						lbl := fmt.Sprintf("Filters (%s · %s · %s)", e.selectedType, e.selectedPricing, e.sortBy)
 						return th.Chip(gtx, &e.filterBtn, lbl, e.selectedType != "All" || e.selectedPricing != "All")
@@ -314,14 +343,21 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						}),
 						layout.Rigid(layout.Spacer{Height: 8}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							l := material.Subtitle1(th.Mat, r.Title)
+							l := material.Label(th.Mat, unit.Sp(15), r.Title)
 							l.Color = th.P.Text
 							l.Font.Weight = font.SemiBold
+							l.MaxLines = 2
+							l.Truncator = "..."
 							return l.Layout(gtx)
 						}),
 						layout.Rigid(layout.Spacer{Height: 4}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Muted(gtx, r.Summary)
+							l := material.Label(th.Mat, unit.Sp(13), r.Summary)
+							l.Color = th.P.Muted
+							l.LineHeight = unit.Sp(18)
+							l.MaxLines = 2
+							l.Truncator = "..."
+							return l.Layout(gtx)
 						}),
 						layout.Rigid(layout.Spacer{Height: 6}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {

@@ -259,7 +259,7 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := c.app.th
-	return material.List(th.Mat, &c.list).Layout(gtx, 2, func(gtx layout.Context, idx int) layout.Dimensions {
+	return th.List(gtx, &c.list, 2, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				subNames := [4]string{"PYQs", "MAR 100", "SGPA Calc", "Portals"}
@@ -296,13 +296,27 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 	})
 }
 
+func isValidHitRoll(roll string) bool {
+	if len(roll) != 11 || !strings.HasPrefix(roll, "103") {
+		return false
+	}
+	for i := 0; i < len(roll); i++ {
+		if roll[i] < '0' || roll[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 	for i, br := range data.HitBranches {
 		if c.branchBtns[i].Clicked(gtx) {
 			c.verifyBranch = br
 		}
 	}
-	if c.verifyBtn.Clicked(gtx) {
+	rollText := strings.TrimSpace(c.rollEd.Text())
+	rollValid := isValidHitRoll(rollText)
+	if c.verifyBtn.Clicked(gtx) && rollValid {
 		c.submitVerify()
 	}
 
@@ -311,7 +325,7 @@ func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 	c.mu.Unlock()
 
 	th := c.app.th
-	return material.List(th.Mat, &c.list).Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+	return th.List(gtx, &c.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 		return layout.UniformInset(16).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return th.Card(gtx, 18, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -336,13 +350,32 @@ func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 							return th.Chip(gtx, &c.branchBtns[i], data.HitBranches[i], c.verifyBranch == data.HitBranches[i])
 						})
 					}),
-					layout.Rigid(layout.Spacer{Height: 12}.Layout),
+					layout.Rigid(layout.Spacer{Height: 14}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return th.Caption(gtx, "University Roll Number")
+							}),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								l := material.Caption(th.Mat, fmt.Sprintf("%d/11", len(rollText)))
+								l.Color = th.P.Faint
+								if rollValid {
+									l.Color = th.P.Success
+								}
+								return l.Layout(gtx)
+							}),
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return th.InputBox(gtx, &c.rollEd, "e.g. 10300123045")
 					}),
 					layout.Rigid(layout.Spacer{Height: 12}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.PrimaryBtn(gtx, &c.verifyBtn, "Unlock Campus Hub")
+						if rollValid {
+							return th.PrimaryBtn(gtx, &c.verifyBtn, "Unlock Campus Hub")
+						}
+						return th.DisabledBtn(gtx, "Unlock Campus Hub")
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						if errMsg == "" {

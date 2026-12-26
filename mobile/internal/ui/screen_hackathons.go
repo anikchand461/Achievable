@@ -119,7 +119,7 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := h.app.th
-	return material.List(th.Mat, &h.list).Layout(gtx, len(filtered)+1, func(gtx layout.Context, idx int) layout.Dimensions {
+	return th.List(gtx, &h.list, len(filtered)+1, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				sub := fmt.Sprintf("%d events", len(filtered))
