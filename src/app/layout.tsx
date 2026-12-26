@@ -8,6 +8,7 @@ import { AuthGate } from "@/components/AuthGate";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ScrollProgressHud } from "@/components/ScrollProgressHud";
+import { StudyTimer } from "@/components/StudyTimer";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -65,6 +66,7 @@ export default function RootLayout({
                 <AuthGate>{children}</AuthGate>
               </main>
               <SiteFooter />
+              <StudyTimer />
               <ScrollProgressHud />
             </SavedProvider>
           </ThemeProvider>
