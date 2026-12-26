@@ -37,12 +37,6 @@ const MORE_LINKS = [
   { href: "/news", label: "Tech feed", desc: "Live HN, Dev.to & Lobsters news" },
   { href: "/this-week", label: "This week", desc: "Fresh picks added recently" },
   { href: "/about", label: "How it works", desc: "Our curation & review standards" },
-  {
-    href: "https://github.com/sujitkr268/Achievable/releases/latest/download/CampusHive.apk",
-    label: "Android App (APK)",
-    desc: "Download latest APK from GitHub Releases",
-    download: true,
-  },
 ];
 
 const ALL_NAV_LINKS = [
@@ -177,41 +171,21 @@ export function SiteHeader() {
 
                 {moreOpen && (
                   <div className="animate-pop-in absolute left-0 top-11 w-64 rounded-2xl border border-line bg-surface/95 p-1.5 backdrop-blur-xl shadow-[var(--shadow-lift)]">
-                    {MORE_LINKS.map((item) =>
-                      item.download ? (
-                        <a
-                          key={item.href}
-                          href={item.href}
-                          download="CampusHive.apk"
-                          onClick={() => setMoreOpen(false)}
-                          className="flex items-start gap-2.5 rounded-xl px-3 py-2.5 hover:bg-surface-2 transition-colors"
-                        >
-                          <Download className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                          <div>
-                            <div className="text-[13px] font-medium text-foreground">
-                              {item.label}
-                            </div>
-                            <div className="text-[11px] text-muted-foreground">
-                              {item.desc}
-                            </div>
-                          </div>
-                        </a>
-                      ) : (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          onClick={() => setMoreOpen(false)}
-                          className="block rounded-xl px-3 py-2.5 hover:bg-surface-2 transition-colors"
-                        >
-                          <div className="text-[13px] font-medium text-foreground">
-                            {item.label}
-                          </div>
-                          <div className="text-[11px] text-muted-foreground">
-                            {item.desc}
-                          </div>
-                        </Link>
-                      )
-                    )}
+                    {MORE_LINKS.map((item) => (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMoreOpen(false)}
+                        className="block rounded-xl px-3 py-2.5 hover:bg-surface-2 transition-colors"
+                      >
+                        <div className="text-[13px] font-medium text-foreground">
+                          {item.label}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {item.desc}
+                        </div>
+                      </Link>
+                    ))}
                   </div>
                 )}
               </div>
