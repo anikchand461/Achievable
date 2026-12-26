@@ -118,6 +118,10 @@ func NewApp(w *app.Window) *App {
 	a.more = NewMoreScreen(a)
 	a.admin = NewAdminScreen(a)
 
+	a.win.Option(
+		app.StatusColor(a.th.P.Surface),
+		app.NavigationColor(a.th.P.Surface),
+	)
 	a.checkSession()
 	return a
 }
@@ -126,6 +130,10 @@ func (a *App) SetTheme(m ThemeMode) {
 	a.store.SetThemePreset(m.Preset)
 	a.store.SetDarkMode(m.Dark)
 	a.th = NewThemeFromPreset(m.Preset, m.Dark)
+	a.win.Option(
+		app.StatusColor(a.th.P.Surface),
+		app.NavigationColor(a.th.P.Surface),
+	)
 	a.Toast("Theme: " + m.Label)
 }
 
