@@ -401,8 +401,14 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 	switch st.Status {
 	case updater.StatusChecking:
 		statusText = "Checking GitHub Releases..."
-	case updater.StatusAvailable:
-		statusText = fmt.Sprintf("New version %s available!", st.LatestVersion)
+	case updater.StatusDownloading:
+		if st.TotalBytes > 0 {
+			statusText = fmt.Sprintf("Downloading %s (%d%%)...", st.LatestVersion, int(st.Progress*100))
+		} else {
+			statusText = fmt.Sprintf("Downloading %s (%.1f MB)...", st.LatestVersion, float64(st.DownloadedBytes)/(1024*1024))
+		}
+	case updater.StatusReady:
+		statusText = fmt.Sprintf("Update %s ready to install", st.LatestVersion)
 	case updater.StatusUpToDate:
 		statusText = fmt.Sprintf("Up to date (%s)", updater.AppVersion)
 	case updater.StatusError:
@@ -418,7 +424,7 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "App Updates") }),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									if st.Status != updater.StatusAvailable {
+									if st.Status != updater.StatusReady {
 										return layout.Dimensions{}
 									}
 									return layout.Inset{Left: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -435,11 +441,11 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 				}),
 				layout.Rigid(layout.Spacer{Width: 8}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					if st.Status == updater.StatusAvailable {
-						return th.PrimaryBtn(gtx, &m.updInstBtn, "Download")
+					if st.Status == updater.StatusReady {
+						return th.PrimaryBtn(gtx, &m.updInstBtn, "Install")
 					}
-					if st.Status == updater.StatusChecking {
-						return th.Badge(gtx, "Checking...", th.P.BrandSoft, th.P.BrandText)
+					if st.Status == updater.StatusChecking || st.Status == updater.StatusDownloading {
+						return th.Badge(gtx, "Working...", th.P.BrandSoft, th.P.BrandText)
 					}
 					return th.SecondaryBtn(gtx, &m.updChkBtn, "Check")
 				}),
@@ -447,9 +453,12 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 		}),
 	}
 
-	if st.Status == updater.StatusChecking {
+	if st.Status == updater.StatusChecking || st.Status == updater.StatusDownloading {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(40 * time.Millisecond)})
-		frac := float32(0.2 + 0.6*(0.5+0.5*math.Sin(float64(gtx.Now.UnixMilli())/240.0)))
+		frac := st.Progress
+		if st.Status == updater.StatusChecking || st.TotalBytes <= 0 {
+			frac = float32(0.2 + 0.6*(0.5+0.5*math.Sin(float64(gtx.Now.UnixMilli())/240.0)))
+		}
 		kids = append(kids,
 			layout.Rigid(layout.Spacer{Height: 10}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {

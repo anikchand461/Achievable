@@ -51,3 +51,6 @@ next-env.d.ts
 # android build artifacts (distributed via GitHub Releases)
 *.apk
 *.apk.idsig
+*.aar
+mobile/android/.gradle/
+mobile/android/app/build/

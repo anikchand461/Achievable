@@ -681,7 +681,7 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 									func(gtx layout.Context) layout.Dimensions {
 										return layout.Inset{Top: 8, Bottom: 8, Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 											return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-												hasUpdateDot := idx == int(TabMore) && a.updater.State().Status == updater.StatusAvailable
+												hasUpdateDot := idx == int(TabMore) && a.updater.State().Status == updater.StatusReady
 												drawIconWithDot := func(gtx layout.Context, sz unit.Dp) layout.Dimensions {
 													if !hasUpdateDot {
 														return a.th.NavIcon(gtx, idx, fg, sz)
