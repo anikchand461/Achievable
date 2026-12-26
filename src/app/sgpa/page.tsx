@@ -58,8 +58,20 @@ interface SubjectRow {
 }
 
 export default function UniversalSgpaPage() {
+  const [activeTab, setActiveTab] = useState<"sgpa" | "attendance" | "cgpa">("sgpa");
   const [formulaId, setFormulaId] = useState<FormulaId>("ugc-makaut-vtu");
   const [copied, setCopied] = useState(false);
+
+  // Attendance calculator state
+  const [totalClasses, setTotalClasses] = useState(40);
+  const [attendedClasses, setAttendedClasses] = useState(32);
+  const [targetPct, setTargetPct] = useState(75);
+
+  // Target CGPA predictor state
+  const [currCgpa, setCurrCgpa] = useState(7.8);
+  const [doneCredits, setDoneCredits] = useState(80);
+  const [semCredits, setSemCredits] = useState(22);
+  const [goalCgpa, setGoalCgpa] = useState(8.2);
   const [rows, setRows] = useState<SubjectRow[]>([
     { id: 1, name: "Subject 1 (Core)", credits: 4, points: 9 },
     { id: 2, name: "Subject 2 (Core)", credits: 3, points: 8 },
@@ -102,6 +114,28 @@ export default function UniversalSgpaPage() {
     window.setTimeout(() => setCopied(false), 1800);
   };
 
+  const attendanceStats = useMemo(() => {
+    const held = Math.max(0, Number(totalClasses) || 0);
+    const att = Math.min(held, Math.max(0, Number(attendedClasses) || 0));
+    const req = Math.min(99, Math.max(1, Number(targetPct) || 75)) / 100;
+    const currentPct = held > 0 ? (att / held) * 100 : 0;
+    if (held === 0) return { currentPct: 0, canBunk: 0, needAttend: 0 };
+    if (att / held >= req) {
+      const canBunk = Math.max(0, Math.floor(att / req - held));
+      return { currentPct, canBunk, needAttend: 0 };
+    }
+    const needAttend = Math.max(0, Math.ceil((req * held - att) / (1 - req)));
+    return { currentPct, canBunk: 0, needAttend };
+  }, [totalClasses, attendedClasses, targetPct]);
+
+  const neededSgpa = useMemo(() => {
+    const c1 = Math.max(0, Number(doneCredits) || 0);
+    const c2 = Math.max(1, Number(semCredits) || 1);
+    const cur = Math.max(0, Number(currCgpa) || 0);
+    const goal = Math.max(0, Number(goalCgpa) || 0);
+    return (goal * (c1 + c2) - cur * c1) / c2;
+  }, [currCgpa, doneCredits, semCredits, goalCgpa]);
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-8">
       <div className="space-y-3">
@@ -116,11 +150,11 @@ export default function UniversalSgpaPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1.5">
             <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              Universal SGPA &amp; % Calculator
+              Student Academic Calculators
             </h1>
             <p className="text-sm text-muted-foreground sm:text-base">
-              Open for every engineering college in India — choose your university
-              conversion rule below.
+              Open for every engineering college in India — SGPA, 75% attendance,
+              and target CGPA predictor.
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-brand-text">
@@ -128,8 +162,30 @@ export default function UniversalSgpaPage() {
             All Universities
           </span>
         </div>
+
+        <div className="flex flex-wrap gap-2 pt-2">
+          {[
+            { id: "sgpa" as const, label: "SGPA & %" },
+            { id: "attendance" as const, label: "75% Attendance" },
+            { id: "cgpa" as const, label: "Target CGPA" },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setActiveTab(t.id)}
+              className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                activeTab === t.id
+                  ? "bg-foreground text-background"
+                  : "border border-line bg-surface text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
+      {activeTab === "sgpa" && (
       <div className="rounded-3xl border border-line bg-surface p-6 space-y-6 shadow-[var(--shadow-card)]">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-line pb-5">
           <div className="space-y-1.5">
@@ -259,6 +315,138 @@ export default function UniversalSgpaPage() {
           </span>
         </div>
       </div>
+      )}
+
+      {activeTab === "attendance" && (
+        <div className="rounded-3xl border border-line bg-surface p-6 space-y-6 shadow-[var(--shadow-card)]">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Classes Held</label>
+              <input
+                type="number"
+                min={0}
+                value={totalClasses}
+                onChange={(e) => setTotalClasses(Number(e.target.value))}
+                className="w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-foreground focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Classes Attended</label>
+              <input
+                type="number"
+                min={0}
+                value={attendedClasses}
+                onChange={(e) => setAttendedClasses(Number(e.target.value))}
+                className="w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-foreground focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Target %</label>
+              <input
+                type="number"
+                min={1}
+                max={99}
+                value={targetPct}
+                onChange={(e) => setTargetPct(Number(e.target.value))}
+                className="w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-foreground focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-surface-2 p-5">
+            <div>
+              <div className="text-xs text-muted-foreground">Current Attendance</div>
+              <div className="font-mono text-3xl font-bold text-foreground">
+                {attendanceStats.currentPct.toFixed(1)}%
+              </div>
+            </div>
+            <div className="text-sm font-medium">
+              {attendanceStats.needAttend > 0 ? (
+                <span className="text-amber-500">
+                  Attend the next <strong>{attendanceStats.needAttend}</strong> classes
+                  continuously to reach {targetPct}%.
+                </span>
+              ) : (
+                <span className="text-emerald-500">
+                  Safe! You can skip <strong>{attendanceStats.canBunk}</strong>{" "}
+                  classes and still stay at {targetPct}%.
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "cgpa" && (
+        <div className="rounded-3xl border border-line bg-surface p-6 space-y-6 shadow-[var(--shadow-card)]">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Current CGPA</label>
+              <input
+                type="number"
+                min={0}
+                max={10}
+                step={0.01}
+                value={currCgpa}
+                onChange={(e) => setCurrCgpa(Number(e.target.value))}
+                className="w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-foreground focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Completed Credits</label>
+              <input
+                type="number"
+                min={0}
+                value={doneCredits}
+                onChange={(e) => setDoneCredits(Number(e.target.value))}
+                className="w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-foreground focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">This Sem Credits</label>
+              <input
+                type="number"
+                min={1}
+                value={semCredits}
+                onChange={(e) => setSemCredits(Number(e.target.value))}
+                className="w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-foreground focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">Target CGPA</label>
+              <input
+                type="number"
+                min={0}
+                max={10}
+                step={0.01}
+                value={goalCgpa}
+                onChange={(e) => setGoalCgpa(Number(e.target.value))}
+                className="w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-foreground focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-surface-2 p-5">
+            <div>
+              <div className="text-xs text-muted-foreground">Required SGPA This Semester</div>
+              <div
+                className={`font-mono text-3xl font-bold ${
+                  neededSgpa > 10 ? "text-rose-500" : "text-emerald-500"
+                }`}
+              >
+                {neededSgpa.toFixed(2)}
+              </div>
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {neededSgpa > 10
+                ? "Target exceeds 10.00 SGPA for this semester — try a slightly lower target."
+                : neededSgpa <= 0
+                  ? "You have already secured this target CGPA!"
+                  : `Score ${neededSgpa.toFixed(2)} SGPA across ${semCredits} credits to hit ${goalCgpa} CGPA.`}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
