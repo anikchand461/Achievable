@@ -353,17 +353,25 @@ func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
 		fillBox(gtx, image.Pt(gtx.Constraints.Max.X, gtx.Dp(insets.Top)), 0, a.th.P.Surface)
 	}
 
+	// When the soft keyboard is open with adjustResize, Android already shrinks
+	// the window height; ignore large IME bottom insets to avoid double-padding.
+	keyboardOpen := insets.Bottom > unit.Dp(80) || gtx.Constraints.Max.Y < gtx.Dp(520)
+	bottomInset := insets.Bottom
+	if insets.Bottom > unit.Dp(80) {
+		bottomInset = 0
+	}
+
 	return layout.Inset{
 		Top:    insets.Top,
-		Bottom: insets.Bottom,
+		Bottom: bottomInset,
 		Left:   insets.Left,
 		Right:  insets.Right,
 	}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return a.layoutRoot(gtx)
+		return a.layoutRoot(gtx, keyboardOpen)
 	})
 }
 
-func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
+func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimensions {
 
 	// Intercept Android hardware back button and Escape key
 	event.Op(gtx.Ops, a)
@@ -478,7 +486,7 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 		}),
 		// Floating Pill Bottom Navigation Dock (hidden when soft keyboard is open)
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-			if gtx.Constraints.Max.Y < gtx.Dp(520) {
+			if keyboardOpen {
 				return layout.Dimensions{}
 			}
 			gtx.Constraints.Min = gtx.Constraints.Max
