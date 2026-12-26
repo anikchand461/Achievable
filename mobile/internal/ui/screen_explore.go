@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"image"
 	"sort"
 	"strings"
 	"sync"
@@ -33,6 +34,7 @@ type ExploreScreen struct {
 	fabBtn      widget.Clickable
 	savedStat   widget.Clickable
 	marStat     widget.Clickable
+	weekStat    widget.Clickable
 	shelfBtns   []widget.Clickable
 	typeBtns    []widget.Clickable
 	pricingBtns []widget.Clickable
@@ -172,6 +174,9 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 	if e.savedStat.Clicked(gtx) {
 		e.app.OpenSub(SubSaved)
 	}
+	if e.weekStat.Clicked(gtx) {
+		e.app.OpenSub(SubThisWeek)
+	}
 	if e.marStat.Clicked(gtx) {
 		e.app.pushHistory()
 		e.app.tab = TabCampus
@@ -221,58 +226,105 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
+	thisWeekCount := 0
+	for _, r := range data.Resources {
+		if r.IsThisWeek {
+			thisWeekCount++
+		}
+	}
+
 	base := th.List(gtx, &e.list, len(items)+1, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 12, Bottom: 6, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					// Single compact 48dp stat strip (Saved + MAR Progress)
+					// 2x2 Asymmetric Bento Grid Dashboard
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						h := gtx.Dp(48)
-						gtx.Constraints.Min.X = gtx.Constraints.Max.X
-						gtx.Constraints.Min.Y = h
-						gtx.Constraints.Max.Y = h
-						return layout.Background{}.Layout(gtx,
-							func(gtx layout.Context) layout.Dimensions {
-								fillBox(gtx, gtx.Constraints.Min, 14, th.P.Surface)
-								strokeBox(gtx, gtx.Constraints.Min, 14, hairlineBorder(th.P.Line), 1)
-								return layout.Dimensions{Size: gtx.Constraints.Min}
-							},
-							func(gtx layout.Context) layout.Dimensions {
-								return layout.Inset{Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-											return e.savedStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-												return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-													layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Saved: ") }),
-													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-														l := material.Label(th.Mat, unit.Sp(13), fmt.Sprintf("%d", len(st.SavedSlugs)))
-														l.Color = th.P.Text
-														l.Font.Weight = font.Bold
-														return l.Layout(gtx)
-													}),
-												)
-											})
-										}),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.Caption(gtx, "·")
-										}),
-										layout.Rigid(layout.Spacer{Width: 10}.Layout),
-										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-											return e.marStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-												return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-													layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "MAR: ") }),
-													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-														l := material.Label(th.Mat, unit.Sp(13), fmt.Sprintf("%d/100", marPts))
-														l.Color = th.P.BrandText
-														l.Font.Weight = font.Bold
-														return l.Layout(gtx)
-													}),
-												)
-											})
-										}),
-									)
+						bentoH := gtx.Dp(126)
+						tileH := gtx.Dp(59)
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							// Left tall Bento tile: MAR Ring Gauge
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return e.marStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									gtx.Constraints.Min.Y = bentoH
+									gtx.Constraints.Max.Y = bentoH
+									return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.CircularGauge(gtx, float32(marPts)/100.0, 58, th.P.Brand, fmt.Sprintf("%d", marPts))
+											}),
+											layout.Rigid(layout.Spacer{Height: 8}.Layout),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												l := material.Label(th.Mat, unit.Sp(12.5), "MAR Progress")
+												l.Color = th.P.Text
+												l.Font.Weight = font.SemiBold
+												return l.Layout(gtx)
+											}),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.Caption(gtx, "of 100 pts")
+											}),
+										)
+									})
 								})
-							},
+							}),
+							layout.Rigid(layout.Spacer{Width: 10}.Layout),
+							// Right stacked 2 Bento tiles: Saved + This Week
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return e.savedStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+											gtx.Constraints.Min.Y = tileH
+											gtx.Constraints.Max.Y = tileH
+											return th.Card(gtx, 10, func(gtx layout.Context) layout.Dimensions {
+												return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+														return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+															return th.RowIcon(gtx, "saved", th.P.BrandText, 18)
+														})
+													}),
+													layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+														return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+															layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Saved") }),
+															layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+																l := material.Label(th.Mat, unit.Sp(14), fmt.Sprintf("%d items", len(st.SavedSlugs)))
+																l.Color = th.P.Text
+																l.Font.Weight = font.Bold
+																return l.Layout(gtx)
+															}),
+														)
+													}),
+												)
+											})
+										})
+									}),
+									layout.Rigid(layout.Spacer{Height: 8}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return e.weekStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+											gtx.Constraints.Min.Y = tileH
+											gtx.Constraints.Max.Y = tileH
+											return th.Card(gtx, 10, func(gtx layout.Context) layout.Dimensions {
+												return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+														return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+															return th.RowIcon(gtx, "week", th.P.Success, 18)
+														})
+													}),
+													layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+														return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+															layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "This Week") }),
+															layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+																l := material.Label(th.Mat, unit.Sp(14), fmt.Sprintf("%d new", thisWeekCount))
+																l.Color = th.P.Text
+																l.Font.Weight = font.Bold
+																return l.Layout(gtx)
+															}),
+														)
+													}),
+												)
+											})
+										})
+									}),
+								)
+							}),
 						)
 					}),
 					layout.Rigid(layout.Spacer{Height: 12}.Layout),
@@ -292,7 +344,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 10}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return material.List(th.Mat, &e.shelfRow).Layout(gtx, len(data.Shelves)+1, func(gtx layout.Context, si int) layout.Dimensions {
+						return th.HList(gtx, &e.shelfRow, len(data.Shelves)+1, func(gtx layout.Context, si int) layout.Dimensions {
 							lbl := "All Shelves"
 							active := e.selectedShelf == "all"
 							if si > 0 {
@@ -334,7 +386,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 									return th.Badge(gtx, fmt.Sprintf("%s · %s", r.Type, r.Pricing), th.P.BrandSoft, th.P.BrandText)
 								}),
 								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-									return layout.Dimensions{}
+									return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
 								}),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									return th.Badge(gtx, fmt.Sprintf("%d/9", r.Score), th.P.SuccessSoft, th.P.Success)
@@ -378,7 +430,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 			}
 			gtx.Constraints.Min = gtx.Constraints.Max
 			return layout.SE.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Bottom: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Bottom: 82, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return th.PrimaryBtn(gtx, &e.fabBtn, "+ Submit")
 				})
 			})
