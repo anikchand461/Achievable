@@ -51,6 +51,75 @@ const OFFICIAL_PORTALS: LibraryBook[] = [
   },
 ];
 
+const FREE_SIMULATORS: LibraryBook[] = [
+  {
+    id: "falstad-circuit",
+    title: "Falstad Circuit Simulator",
+    authors: "Analog & Digital Logic Lab",
+    year: "Free",
+    source: "Simulator",
+    coverUrl: "",
+    readUrl: "https://www.falstad.com/circuit/circuitjs.html",
+    embedUrl: "https://www.falstad.com/circuit/circuitjs.html",
+    subjects: ["ECE", "EE", "Circuits"],
+  },
+  {
+    id: "desmos-calc",
+    title: "Desmos Graphing Calculator",
+    authors: "2D/3D Engineering Math & Calculus",
+    year: "Free",
+    source: "Math Lab",
+    coverUrl: "",
+    readUrl: "https://www.desmos.com/calculator",
+    embedUrl: "https://www.desmos.com/calculator",
+    subjects: ["Calculus", "Graphs"],
+  },
+  {
+    id: "excalidraw-board",
+    title: "Excalidraw Architecture Board",
+    authors: "Open-Source System Design & Diagrams",
+    year: "Free",
+    source: "Whiteboard",
+    coverUrl: "",
+    readUrl: "https://excalidraw.com/",
+    embedUrl: "https://excalidraw.com/",
+    subjects: ["Diagrams", "System Design"],
+  },
+  {
+    id: "wokwi-iot",
+    title: "Wokwi Arduino & ESP32 Lab",
+    authors: "Embedded Systems & IoT Simulator",
+    year: "Free",
+    source: "IoT Lab",
+    coverUrl: "",
+    readUrl: "https://wokwi.com/",
+    embedUrl: "https://wokwi.com/",
+    subjects: ["Embedded", "IoT", "C++"],
+  },
+  {
+    id: "python-tutor",
+    title: "Python Tutor Code Visualizer",
+    authors: "Step-by-step C, C++, Java & Python Memory",
+    year: "Free",
+    source: "Visualizer",
+    coverUrl: "",
+    readUrl: "https://pythontutor.com/visualize.html#mode=edit",
+    embedUrl: "https://pythontutor.com/visualize.html#mode=edit",
+    subjects: ["DSA", "Pointers", "Debug"],
+  },
+  {
+    id: "visualgo-dsa",
+    title: "VisuAlgo — DSA Animations",
+    authors: "Sorting, Trees, Graphs & Shortest Paths",
+    year: "Free",
+    source: "DSA Lab",
+    coverUrl: "",
+    readUrl: "https://visualgo.net/en",
+    embedUrl: "https://visualgo.net/en",
+    subjects: ["Algorithms", "Graphs"],
+  },
+];
+
 function fuzzyMatchScore(text: string, query: string): number {
   const t = text.toLowerCase();
   const q = query.trim().toLowerCase();
@@ -169,6 +238,37 @@ export default function LibraryPage() {
             </span>
           </button>
         ))}
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-foreground">
+            Free Engineering Simulators &amp; Interactive Labs
+          </h2>
+          <span className="text-xs text-muted-foreground">Opens inside CampusHive</span>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {FREE_SIMULATORS.map((sim) => (
+            <button
+              key={sim.id}
+              type="button"
+              onClick={() => setActiveBook(sim)}
+              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left hover:border-emerald-500/40 hover:bg-surface-2 transition-colors cursor-pointer"
+            >
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-foreground">
+                  {sim.title}
+                </div>
+                <div className="truncate text-[11px] text-muted-foreground">
+                  {sim.authors}
+                </div>
+              </div>
+              <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                {sim.source}
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="space-y-4">
