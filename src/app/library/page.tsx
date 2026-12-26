@@ -26,6 +26,31 @@ const TOPICS = [
   "Engineering Mathematics",
 ];
 
+const OFFICIAL_PORTALS: LibraryBook[] = [
+  {
+    id: "aicte-ekumbh",
+    title: "AICTE e-Kumbh — Approved Engineering Books & Lab Manuals",
+    authors: "All India Council for Technical Education (GoI)",
+    year: "Official",
+    source: "AICTE e-Kumbh",
+    coverUrl: "",
+    readUrl: "https://ekumbh.aicte-india.org/",
+    embedUrl: "https://ekumbh.aicte-india.org/",
+    subjects: ["AICTE Textbooks", "Lab Manuals"],
+  },
+  {
+    id: "iit-virtual-labs",
+    title: "Virtual Labs — Interactive Engineering Lab Manuals & Simulators",
+    authors: "Ministry of Education & IITs (GoI)",
+    year: "Official",
+    source: "Virtual Labs",
+    coverUrl: "",
+    readUrl: "https://www.vlab.co.in/",
+    embedUrl: "https://www.vlab.co.in/",
+    subjects: ["CSE", "ECE", "EE", "Mechanical", "Civil"],
+  },
+];
+
 function fuzzyMatchScore(text: string, query: string): number {
   const t = text.toLowerCase();
   const q = query.trim().toLowerCase();
@@ -118,6 +143,32 @@ export default function LibraryPage() {
             DOAB + Open Library
           </span>
         </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {OFFICIAL_PORTALS.map((portal) => (
+          <button
+            key={portal.id}
+            type="button"
+            onClick={() => setActiveBook(portal)}
+            className="group flex items-center justify-between gap-4 rounded-2xl border border-indigo-500/25 bg-indigo-500/5 p-4 text-left hover:border-indigo-500/50 hover:bg-indigo-500/10 transition-colors cursor-pointer"
+          >
+            <div className="min-w-0 space-y-1">
+              <div className="text-[11px] font-semibold text-brand-text">
+                {portal.source} · {portal.year}
+              </div>
+              <div className="truncate text-sm font-semibold text-foreground">
+                {portal.title}
+              </div>
+              <div className="truncate text-xs text-muted-foreground">
+                {portal.authors}
+              </div>
+            </div>
+            <span className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-primary-foreground">
+              Open Inside App
+            </span>
+          </button>
+        ))}
       </div>
 
       <div className="space-y-4">
