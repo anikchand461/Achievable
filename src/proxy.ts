@@ -8,6 +8,7 @@ const backendUrl = getBackendUrl();
 const OWNER_ONLY_PATHS = ["/student-deals", "/programs"];
 
 const PUBLIC_PATHS = new Set([
+  "/",
   "/login",
   "/favicon.ico",
   "/icon.png",
