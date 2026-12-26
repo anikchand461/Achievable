@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Compass, GraduationCap } from "lucide-react";
+import { ArrowRight, Compass, Download, GraduationCap } from "lucide-react";
 import { SHELVES } from "@/data/shelves";
 import { RESOURCES, getThisWeekResources } from "@/data/resources";
 import { HACKATHONS } from "@/data/events";
@@ -69,6 +69,14 @@ export default function HomePage() {
               <GraduationCap className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
               <span>Open Campus Hub</span>
             </Link>
+            <a
+              href="/CampusHive.apk"
+              download="CampusHive.apk"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-6 py-3 text-sm font-medium text-foreground hover:border-emerald-500/40 hover:bg-surface-2 transition-all"
+            >
+              <Download className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
+              <span>Android APK</span>
+            </a>
           </div>
         </div>
 

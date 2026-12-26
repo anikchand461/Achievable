@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 import secrets
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode, urlparse
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -51,8 +51,33 @@ def _is_safe_relative_path(path: str | None) -> bool:
     return "\r" not in path and "\n" not in path
 
 
+def _is_safe_mobile_redirect(url: str | None) -> bool:
+    if not url or not isinstance(url, str):
+        return False
+    if "\r" in url or "\n" in url:
+        return False
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return False
+    return (
+        parsed.scheme == "http"
+        and parsed.hostname in ("127.0.0.1", "localhost")
+        and parsed.port is not None
+    )
+
+
+def _extract_token(request: Request) -> str | None:
+    auth_header = request.headers.get("authorization") or ""
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+        if token:
+            return token
+    return request.cookies.get(SESSION_COOKIE_NAME)
+
+
 def get_current_user(request: Request) -> dict | None:
-    token = request.cookies.get(SESSION_COOKIE_NAME)
+    token = _extract_token(request)
     if not token:
         return None
     user = decode_session_token(token)
@@ -130,7 +155,7 @@ def _record_user_login(email: str, name: str | None, image: str | None) -> None:
 
 
 @router.get("/google")
-def google_login(callbackUrl: str = "/campus"):
+def google_login(callbackUrl: str = "/campus", mobile_redirect: str | None = None):
     if not is_google_auth_configured():
         raise HTTPException(
             status_code=500,
@@ -138,7 +163,14 @@ def google_login(callbackUrl: str = "/campus"):
         )
 
     safe_callback = callbackUrl if _is_safe_relative_path(callbackUrl) else "/campus"
-    state = serializer.dumps({"callbackUrl": safe_callback, "nonce": secrets.token_hex(8)})
+    safe_mobile = mobile_redirect if _is_safe_mobile_redirect(mobile_redirect) else None
+    state = serializer.dumps(
+        {
+            "callbackUrl": safe_callback,
+            "mobileRedirect": safe_mobile,
+            "nonce": secrets.token_hex(8),
+        }
+    )
     redirect_uri = f"{FRONTEND_URL}/api/auth/callback/google"
 
     params = urlencode(
@@ -165,8 +197,17 @@ async def google_callback(code: str | None = None, state: str | None = None, err
         callback_url = state_data.get("callbackUrl", "/campus")
         if not _is_safe_relative_path(callback_url):
             callback_url = "/campus"
+        mobile_redirect = state_data.get("mobileRedirect")
+        if not _is_safe_mobile_redirect(mobile_redirect):
+            mobile_redirect = None
     except (BadSignature, SignatureExpired):
         return RedirectResponse(f"{FRONTEND_URL}/login?error=invalid_state")
+
+    def _error_redirect(err_code: str) -> RedirectResponse:
+        if mobile_redirect:
+            sep = "&" if "?" in mobile_redirect else "?"
+            return RedirectResponse(f"{mobile_redirect}{sep}error={quote(err_code)}")
+        return RedirectResponse(f"{FRONTEND_URL}/login?error={quote(err_code)}")
 
     redirect_uri = f"{FRONTEND_URL}/api/auth/callback/google"
 
@@ -182,24 +223,24 @@ async def google_callback(code: str | None = None, state: str | None = None, err
             },
         )
         if token_res.status_code != 200:
-            return RedirectResponse(f"{FRONTEND_URL}/login?error=token_exchange_failed")
+            return _error_redirect("token_exchange_failed")
 
         access_token = token_res.json().get("access_token")
         if not access_token:
-            return RedirectResponse(f"{FRONTEND_URL}/login?error=missing_token")
+            return _error_redirect("missing_token")
 
         userinfo_res = await client.get(
             "https://www.googleapis.com/oauth2/v2/userinfo",
             headers={"Authorization": f"Bearer {access_token}"},
         )
         if userinfo_res.status_code != 200:
-            return RedirectResponse(f"{FRONTEND_URL}/login?error=userinfo_failed")
+            return _error_redirect("userinfo_failed")
 
         profile = userinfo_res.json()
 
     email = profile.get("email")
     if not email:
-        return RedirectResponse(f"{FRONTEND_URL}/login?error=missing_email")
+        return _error_redirect("missing_email")
 
     name = profile.get("name")
     image = profile.get("picture")
@@ -209,13 +250,17 @@ async def google_callback(code: str | None = None, state: str | None = None, err
             (email,),
         ).fetchone()
     if existing and existing["verification_status"] == "blocked" and not is_owner_email(email):
-        response = RedirectResponse(f"{FRONTEND_URL}/login?error=blocked")
+        response = _error_redirect("blocked")
         response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
         return response
 
     _record_user_login(email=email, name=name, image=image)
 
     session_token = create_session_token({"email": email, "name": name, "image": image})
+    if mobile_redirect:
+        sep = "&" if "?" in mobile_redirect else "?"
+        return RedirectResponse(f"{mobile_redirect}{sep}token={quote(session_token)}")
+
     response = RedirectResponse(f"{FRONTEND_URL}{callback_url}")
     response.set_cookie(
         key=SESSION_COOKIE_NAME,

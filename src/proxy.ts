@@ -9,6 +9,7 @@ const OWNER_ONLY_PATHS = ["/student-deals", "/programs"];
 
 const PUBLIC_PATHS = new Set([
   "/login",
+  "/CampusHive.apk",
   "/favicon.ico",
   "/robots.txt",
   "/opengraph-image",

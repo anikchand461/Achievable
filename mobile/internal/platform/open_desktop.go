@@ -1,0 +1,34 @@
+//go:build !android
+
+package platform
+
+import (
+	"os/exec"
+	"runtime"
+)
+
+// OpenURL opens the given URL in the host OS's default browser.
+func OpenURL(rawURL string) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", rawURL)
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", rawURL)
+	default:
+		cmd = exec.Command("xdg-open", rawURL)
+	}
+	return cmd.Start()
+}
+
+// ProductionBackendURL can be set at build time via:
+// -ldflags "-X campushive/mobile/internal/platform.ProductionBackendURL=https://your-backend.com"
+var ProductionBackendURL = ""
+
+// DefaultBackendURL returns the production backend URL if configured, else local dev.
+func DefaultBackendURL() string {
+	if ProductionBackendURL != "" {
+		return ProductionBackendURL
+	}
+	return "http://127.0.0.1:8000"
+}
