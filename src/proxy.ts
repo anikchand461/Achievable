@@ -12,6 +12,7 @@ const PUBLIC_PATHS = new Set([
   "/login",
   "/cheatsheets",
   "/research",
+  "/sgpa",
   "/favicon.ico",
   "/icon.png",
   "/apple-icon.png",

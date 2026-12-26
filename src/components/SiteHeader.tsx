@@ -34,6 +34,7 @@ const PRIMARY_LINKS = [
 ];
 
 const MORE_LINKS = [
+  { href: "/sgpa", label: "SGPA calculator", desc: "UGC, MAKAUT, VTU, Anna, AKTU & MU" },
   { href: "/research", label: "Research desk", desc: "Faculty, DRDO labs & roadmap" },
   { href: "/cheatsheets", label: "Cheat sheets", desc: "Free open-source quick references" },
   { href: "/news", label: "Tech feed", desc: "Live HN, Dev.to & Lobsters news" },
