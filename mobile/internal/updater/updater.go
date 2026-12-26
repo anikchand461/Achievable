@@ -3,7 +3,10 @@ package updater
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -11,6 +14,7 @@ import (
 
 	"campushive/mobile/internal/platform"
 	"campushive/mobile/internal/store"
+	"gioui.org/app"
 )
 
 // AppVersion is injected at build time via -ldflags.
@@ -27,18 +31,23 @@ var releaseRepos = []string{
 type Status string
 
 const (
-	StatusIdle      Status = "idle"
-	StatusChecking  Status = "checking"
-	StatusAvailable Status = "available"
-	StatusUpToDate  Status = "uptodate"
-	StatusError     Status = "error"
+	StatusIdle        Status = "idle"
+	StatusChecking    Status = "checking"
+	StatusDownloading Status = "downloading"
+	StatusReady       Status = "ready"
+	StatusUpToDate    Status = "uptodate"
+	StatusError       Status = "error"
 )
 
 type State struct {
-	Status        Status
-	LatestVersion string
-	DownloadURL   string
-	Error         string
+	Status          Status
+	LatestVersion   string
+	DownloadURL     string
+	LocalPath       string
+	Progress        float32
+	DownloadedBytes int64
+	TotalBytes      int64
+	Error           string
 }
 
 type Updater struct {
@@ -93,10 +102,10 @@ func (u *Updater) MaybeAutoCheck() {
 	u.Check(false)
 }
 
-// Check queries GitHub Releases for a newer APK version without double-downloading.
+// Check queries GitHub Releases for a newer APK and silently downloads it in the background.
 func (u *Updater) Check(manual bool) {
 	u.mu.Lock()
-	if u.state.Status == StatusChecking {
+	if u.state.Status == StatusChecking || u.state.Status == StatusDownloading {
 		u.mu.Unlock()
 		return
 	}
@@ -134,22 +143,39 @@ func (u *Updater) Check(manual bool) {
 
 		u.mu.Lock()
 		u.state = State{
-			Status:        StatusAvailable,
+			Status:        StatusDownloading,
 			LatestVersion: ver,
 			DownloadURL:   dlURL,
+		}
+		u.mu.Unlock()
+		u.notify()
+
+		localPath, err := u.downloadAPK(dlURL)
+		u.mu.Lock()
+		if err != nil {
+			if manual {
+				u.state = State{Status: StatusError, LatestVersion: ver, DownloadURL: dlURL, Error: err.Error()}
+			} else {
+				u.state = State{Status: StatusIdle}
+			}
+		} else {
+			u.state = State{
+				Status:        StatusReady,
+				LatestVersion: ver,
+				DownloadURL:   dlURL,
+				LocalPath:     localPath,
+				Progress:      1,
+			}
 		}
 		u.mu.Unlock()
 		u.notify()
 	}()
 }
 
-// Install opens the GitHub Release APK download URL once in Android's downloader/installer.
+// Install launches the Android package installer directly for the downloaded APK.
 func (u *Updater) Install() error {
 	st := u.State()
-	if st.DownloadURL == "" {
-		return fmt.Errorf("no update URL available")
-	}
-	return platform.OpenURL(st.DownloadURL)
+	return platform.InstallAPK(st.LocalPath, st.DownloadURL)
 }
 
 func (u *Updater) fetchLatestRelease() (string, string, error) {
@@ -192,6 +218,71 @@ func (u *Updater) fetchLatestRelease() (string, string, error) {
 		lastErr = fmt.Errorf("no APK release found")
 	}
 	return "", "", lastErr
+}
+
+func (u *Updater) downloadAPK(dlURL string) (string, error) {
+	dlClient := &http.Client{Timeout: 5 * time.Minute}
+	req, err := http.NewRequest(http.MethodGet, dlURL, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "CampusHive-Android")
+
+	resp, err := dlClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("download failed (HTTP %d)", resp.StatusCode)
+	}
+
+	dir, err := app.DataDir()
+	if err != nil || dir == "" {
+		dir = os.TempDir()
+	}
+	updDir := filepath.Join(dir, "campushive", "updates")
+	_ = os.MkdirAll(updDir, 0o755)
+	dstPath := filepath.Join(updDir, "CampusHive.apk")
+
+	f, err := os.Create(dstPath)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+
+	total := resp.ContentLength
+	buf := make([]byte, 32*1024)
+	var downloaded int64
+	lastNotify := time.Now()
+
+	for {
+		n, rerr := resp.Body.Read(buf)
+		if n > 0 {
+			if _, werr := f.Write(buf[:n]); werr != nil {
+				return "", werr
+			}
+			downloaded += int64(n)
+			if time.Since(lastNotify) > 100*time.Millisecond {
+				lastNotify = time.Now()
+				u.mu.Lock()
+				u.state.DownloadedBytes = downloaded
+				u.state.TotalBytes = total
+				if total > 0 {
+					u.state.Progress = float32(downloaded) / float32(total)
+				}
+				u.mu.Unlock()
+				u.notify()
+			}
+		}
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			return "", rerr
+		}
+	}
+	return dstPath, nil
 }
 
 func parseSemver(v string) [3]int {

@@ -52,6 +52,52 @@ static int open_android_url(JavaVM *vm, jobject ctx, const char *url_str) {
 	}
 	return err;
 }
+
+static int install_android_apk(JavaVM *vm, jobject ctx, const char *path_str) {
+	JNIEnv *env = NULL;
+	int attached = 0;
+	if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+		if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) {
+			return -1;
+		}
+		attached = 1;
+	}
+
+	jclass ctx_cls = (*env)->GetObjectClass(env, ctx);
+	jmethodID get_cl = (*env)->GetMethodID(env, ctx_cls, "getClassLoader", "()Ljava/lang/ClassLoader;");
+	jobject cl = (*env)->CallObjectMethod(env, ctx, get_cl);
+
+	jclass cl_cls = (*env)->FindClass(env, "java/lang/ClassLoader");
+	jmethodID load_cls = (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+	jstring jcls_name = (*env)->NewStringUTF(env, "com.campushive.app.ApkInstaller");
+	jclass installer_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, jcls_name);
+
+	int err = 0;
+	if ((*env)->ExceptionCheck(env) || installer_cls == NULL) {
+		(*env)->ExceptionClear(env);
+		err = -2;
+	} else {
+		jmethodID install_mid = (*env)->GetStaticMethodID(env, installer_cls, "install", "(Landroid/content/Context;Ljava/lang/String;)V");
+		jstring jpath = (*env)->NewStringUTF(env, path_str);
+		(*env)->CallStaticVoidMethod(env, installer_cls, install_mid, ctx, jpath);
+		if ((*env)->ExceptionCheck(env)) {
+			(*env)->ExceptionClear(env);
+			err = -3;
+		}
+		(*env)->DeleteLocalRef(env, jpath);
+		(*env)->DeleteLocalRef(env, installer_cls);
+	}
+
+	(*env)->DeleteLocalRef(env, jcls_name);
+	(*env)->DeleteLocalRef(env, cl_cls);
+	(*env)->DeleteLocalRef(env, cl);
+	(*env)->DeleteLocalRef(env, ctx_cls);
+
+	if (attached) {
+		(*vm)->DetachCurrentThread(vm);
+	}
+	return err;
+}
 */
 import "C"
 
@@ -89,11 +135,17 @@ func DefaultBackendURL() string {
 	return "http://10.0.2.2:8000"
 }
 
-// InstallAPK launches the Android package installer for the downloaded APK,
-// falling back to opening the release download URL in the system browser if
-// scoped storage / FileProvider restrictions apply.
+// InstallAPK launches the Android package installer directly via FileProvider
+// without leaving the app.
 func InstallAPK(apkPath, fallbackURL string) error {
-	if err := OpenURL("file://" + apkPath); err == nil {
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return fmt.Errorf("android context unavailable")
+	}
+	cpath := C.CString(apkPath)
+	defer C.free(unsafe.Pointer(cpath))
+	if rc := C.install_android_apk(vm, ctx, cpath); rc == 0 {
 		return nil
 	}
 	if fallbackURL != "" {

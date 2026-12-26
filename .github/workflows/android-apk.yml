@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version tag (e.g. v1.0.1)"
+        description: "Release version tag (e.g. v1.0.8)"
         required: true
-        default: "v1.0.1"
+        default: "v1.0.8"
 
 permissions:
   contents: write
@@ -50,6 +50,11 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
       - name: Install gogio
         run: go install gioui.org/cmd/gogio@latest
 
@@ -57,30 +62,37 @@ jobs:
         working-directory: mobile
         run: go test -count=1 ./...
 
-      - name: Build CampusHive Android APK
+      - name: Build CampusHive Android AAR
         working-directory: mobile
         env:
           PATH: ${{ env.PATH }}:${{ runner.home }}/go/bin
+        run: |
+          mkdir -p android/app/libs
+          "$(go env GOPATH)/bin/gogio" -target android -buildmode archive -arch arm64 \
+            -ldflags "-X campushive/mobile/internal/updater.AppVersion=${{ steps.ver.outputs.tag }}" \
+            -o android/app/libs/CampusHive.aar ./cmd/CampusHive
+
+      - name: Assemble signed Android APK
+        working-directory: mobile/android
+        env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          VERSION_NAME: ${{ steps.ver.outputs.tag }}
         run: |
-          SIGN_FLAGS=""
           if [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASS" ]]; then
             echo "$KEYSTORE_B64" | base64 -d > /tmp/campushive-release.jks
-            SIGN_FLAGS="-signkey /tmp/campushive-release.jks -signpass $KEYSTORE_PASS"
+            export KEYSTORE_PATH=/tmp/campushive-release.jks
           fi
-          "$(go env GOPATH)/bin/gogio" -target android -arch arm64 \
-            $SIGN_FLAGS \
-            -ldflags "-X campushive/mobile/internal/updater.AppVersion=${{ steps.ver.outputs.tag }}" \
-            -o CampusHive.apk ./cmd/CampusHive
+          gradle assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk /tmp/CampusHive.apk
 
       - name: Release APK on ${{ github.repository }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: "CampusHive Android ${{ steps.ver.outputs.tag }}"
-          body: "Native Go + Gio Android APK (`arm64`) connected to `https://campushive-8xrs.onrender.com`."
-          files: mobile/CampusHive.apk
+          body: "Native Go + Gio Android APK (`arm64`) with in-app silent updater, FileProvider installer, and Render backend."
+          files: /tmp/CampusHive.apk
           generate_release_notes: true
 
       - name: Release APK on sujitkr268/Achievable
@@ -92,6 +104,6 @@ jobs:
           repository: sujitkr268/Achievable
           tag_name: ${{ steps.ver.outputs.tag }}
           name: "CampusHive Android ${{ steps.ver.outputs.tag }}"
-          body: "Native Go + Gio Android APK (`arm64`) connected to `https://campushive-8xrs.onrender.com`."
-          files: mobile/CampusHive.apk
+          body: "Native Go + Gio Android APK (`arm64`) with in-app silent updater, FileProvider installer, and Render backend."
+          files: /tmp/CampusHive.apk
           generate_release_notes: true
