@@ -346,6 +346,9 @@ func (a *App) OpenSub(sub SubScreen) {
 
 func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
 	paint.Fill(gtx.Ops, a.th.P.Bg)
+	if insets.Top > 0 {
+		fillBox(gtx, image.Pt(gtx.Constraints.Max.X, gtx.Dp(insets.Top)), 0, a.th.P.Surface)
+	}
 
 	return layout.Inset{
 		Top:    insets.Top,
