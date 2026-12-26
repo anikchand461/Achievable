@@ -36,6 +36,11 @@ jobs:
           go-version-file: mobile/go.mod
           cache-dependency-path: mobile/go.sum
 
+      - name: Install Gio Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libwayland-dev libx11-dev libx11-xcb-dev libxkbcommon-x11-dev libxkbcommon-dev libgles2-mesa-dev libegl1-mesa-dev libvulkan-dev libxcursor-dev libxfixes-dev
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -84,6 +89,7 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > /tmp/campushive-release.jks
             export KEYSTORE_PATH=/tmp/campushive-release.jks
           fi
+          export VERSION_CODE=$(echo "${VERSION_NAME#v}" | awk -F. '{print $NF}')
           gradle assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk /tmp/CampusHive.apk
 
