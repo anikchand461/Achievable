@@ -15,10 +15,10 @@ export function WelcomeLoginBanner() {
       .then((data) => {
         if (!active || !data?.user?.email) return;
         const key = `campushive-welcomed:${String(data.user.email).toLowerCase()}`;
-        if (!window.localStorage.getItem(key)) {
+        if (!window.sessionStorage.getItem(key)) {
           setUser(data.user);
           setVisible(true);
-          window.localStorage.setItem(key, "1");
+          window.sessionStorage.setItem(key, "1");
         }
       })
       .catch(() => {});
