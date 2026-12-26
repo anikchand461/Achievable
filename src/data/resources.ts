@@ -879,6 +879,109 @@ export const RESOURCES: Resource[] = [
     tags: ["Distributed Systems", "Raft", "Go", "MIT"],
     addedAt: "2026-12-26",
   },
+  {
+    slug: "apna-college-java-dsa",
+    title: "Apna College — Java, DSA & Web Dev",
+    url: "https://www.youtube.com/@ApnaCollegeOfficial",
+    domain: "youtube.com",
+    shelf: "dsa",
+    type: "Course",
+    pricing: "Free",
+    level: "Beginner",
+    summary:
+      "Clear, beginner-friendly Hindi/English playlists covering Java, Python, C++, foundational DSA, and Web Development.",
+    review:
+      "One of the most popular starting points for Indian first- and second-year engineering students.",
+    score: 8,
+    tags: ["Beginner Friendly", "Indian Course", "Java", "DSA"],
+    addedAt: "2026-12-26",
+  },
+  {
+    slug: "campusx-100-days-ml",
+    title: "CampusX — 100 Days of ML & Deep Learning",
+    url: "https://www.youtube.com/@campusx-official",
+    domain: "youtube.com",
+    shelf: "ai-ml",
+    type: "Course",
+    pricing: "Free",
+    level: "Intermediate",
+    summary:
+      "In-depth Indian ML, Deep Learning, NLP, and GenAI playlists with math intuition and end-to-end Python projects.",
+    review:
+      "Best free Indian resource for moving beyond basic Python into real Machine Learning and LangChain engineering.",
+    score: 9,
+    tags: ["Machine Learning", "Deep Learning", "Indian Course", "Python"],
+    addedAt: "2026-12-26",
+    isThisWeek: true,
+  },
+  {
+    slug: "chai-aur-code-fullstack",
+    title: "Chai aur Code — JS, React & Backend",
+    url: "https://www.youtube.com/@chaiaurcode",
+    domain: "youtube.com",
+    shelf: "backend",
+    type: "Course",
+    pricing: "Free",
+    level: "Intermediate",
+    summary:
+      "Production-style JavaScript, React, Next.js, Node.js, and backend architecture playlists taught in Hinglish.",
+    review:
+      "Great bridge from basic web tutorials to writing clean, production-grade full-stack applications.",
+    score: 8,
+    tags: ["JavaScript", "React", "Backend", "Indian Course"],
+    addedAt: "2026-12-26",
+  },
+  {
+    slug: "swayam-plus-india",
+    title: "SWAYAM Plus (GoI & IIT Madras)",
+    url: "https://swayam-plus.swayam2.ac.in/",
+    domain: "swayam-plus.swayam2.ac.in",
+    shelf: "cs-core",
+    type: "Course",
+    pricing: "Free",
+    level: "Beginner",
+    summary:
+      "Ministry of Education & IIT Madras employability portal with industry-curated courses and NCrF credit alignment.",
+    review:
+      "Official Government of India platform connecting college students with free industry-backed skill tracks.",
+    score: 8,
+    tags: ["Government of India", "IIT Madras", "Free", "Credits"],
+    addedAt: "2026-12-26",
+  },
+  {
+    slug: "infosys-springboard",
+    title: "Infosys Springboard",
+    url: "https://infyspringboard.onwingspan.com/",
+    domain: "infyspringboard.onwingspan.com",
+    shelf: "cloud-devops",
+    type: "Course",
+    pricing: "Free",
+    level: "Beginner",
+    summary:
+      "Free upskilling platform with AI, Cloud, Cybersecurity, coding playgrounds, and virtual proctored certificates.",
+    review:
+      "Completely free for Indian students with recognized industry certificates and hands-on labs.",
+    score: 8,
+    tags: ["Indian Course", "Certificates", "Cloud", "AI"],
+    addedAt: "2026-12-26",
+  },
+  {
+    slug: "futureskills-prime",
+    title: "FutureSkills Prime (MeitY & NASSCOM)",
+    url: "https://www.futureskillsprime.in/",
+    domain: "futureskillsprime.in",
+    shelf: "ai-engineering",
+    type: "Course",
+    pricing: "Freemium",
+    level: "Intermediate",
+    summary:
+      "MeitY & NASSCOM digital skilling hub for AI, IoT, Big Data, and Blockchain with government-backed badges.",
+    review:
+      "Strong intermediate career track with recognized badges and GoI incentive pathways on approved certifications.",
+    score: 8,
+    tags: ["NASSCOM", "MeitY", "AI", "Certifications"],
+    addedAt: "2026-12-26",
+  },
 ];
 
 export function getResourceLevel(r: Resource): ResourceLevel {
