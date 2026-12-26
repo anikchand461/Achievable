@@ -281,7 +281,7 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 			})
 		}
 
-		return layout.Inset{Top: 4, Bottom: 20, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Top: 4, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			switch c.sub {
 			case CampusPyqs:
 				return c.layoutPyqs(gtx)
@@ -326,7 +326,7 @@ func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 
 	th := c.app.th
 	return th.List(gtx, &c.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
-		return layout.UniformInset(16).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Top: 16, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return th.Card(gtx, 18, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {

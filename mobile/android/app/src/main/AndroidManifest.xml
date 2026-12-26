@@ -8,7 +8,12 @@
         android:label="CampusHive"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
+        android:resizeableActivity="true"
         android:usesCleartextTraffic="true">
+
+        <meta-data
+            android:name="android.max_aspect"
+            android:value="2.4" />
 
         <activity
             android:name="org.gioui.GioActivity"

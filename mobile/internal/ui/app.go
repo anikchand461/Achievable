@@ -132,7 +132,7 @@ func NewApp(w *app.Window) *App {
 
 	a.win.Option(
 		app.StatusColor(a.th.P.Surface),
-		app.NavigationColor(a.th.P.Surface),
+		app.NavigationColor(a.th.P.Bg),
 	)
 	a.checkSession()
 	a.updater.StartChecks()
@@ -145,7 +145,7 @@ func (a *App) SetTheme(m ThemeMode) {
 	a.th = NewThemeFromPreset(m.Preset, m.Dark)
 	a.win.Option(
 		app.StatusColor(a.th.P.Surface),
-		app.NavigationColor(a.th.P.Surface),
+		app.NavigationColor(a.th.P.Bg),
 	)
 	a.Toast("Theme: " + m.Label)
 }
@@ -468,8 +468,11 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 				}),
 			)
 		}),
-		// Floating Pill Bottom Navigation Dock
+		// Floating Pill Bottom Navigation Dock (hidden when soft keyboard is open)
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			if gtx.Constraints.Max.Y < gtx.Dp(520) {
+				return layout.Dimensions{}
+			}
 			gtx.Constraints.Min = gtx.Constraints.Max
 			return layout.S.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return a.layoutFloatingDock(gtx)
@@ -654,7 +657,9 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
 				fillBox(gtx, gtx.Constraints.Min, 28, a.th.P.Surface)
-				strokeBox(gtx, gtx.Constraints.Min, 28, hairlineBorder(a.th.P.Line), 1)
+				dockBorder := a.th.P.Line
+				dockBorder.A = 150
+				strokeBox(gtx, gtx.Constraints.Min, 28, dockBorder, 1)
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			},
 			func(gtx layout.Context) layout.Dimensions {
@@ -663,7 +668,11 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 					for i := range 5 {
 						idx := i
 						active := a.sub == SubNone && a.tab == Tab(idx)
-						children[idx] = layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						weight := float32(0.85)
+						if active {
+							weight = 1.6
+						}
+						children[idx] = layout.Flexed(weight, func(gtx layout.Context) layout.Dimensions {
 							return a.navBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 								bg := color.NRGBA{}
 								fg := a.th.P.Muted
@@ -743,7 +752,7 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 	}
 
 	return a.th.List(gtx, &a.detailList, 1, func(gtx layout.Context, _ int) layout.Dimensions {
-		return layout.UniformInset(16).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Top: 16, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return a.th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
