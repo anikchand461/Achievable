@@ -37,6 +37,7 @@ const MORE_LINKS = [
   { href: "/cheatsheets", label: "Cheat sheets", desc: "Free open-source quick references" },
   { href: "/news", label: "Tech feed", desc: "Live HN, Dev.to & Lobsters news" },
   { href: "/this-week", label: "This week", desc: "Fresh picks added recently" },
+  { href: "/download", label: "Android app", desc: "Download the latest APK" },
   { href: "/about", label: "How it works", desc: "Our curation & review standards" },
 ];
 
@@ -227,6 +228,15 @@ export function SiteHeader() {
                   )}
                 </Link>
 
+                <a
+                  href="/download/android"
+                  title="Download latest Android APK"
+                  aria-label="Download latest Android APK"
+                  className="hidden h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-muted-foreground transition-all hover:border-indigo-500/40 hover:text-foreground md:inline-flex"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                </a>
+
                 <Link
                   href="/submit"
                   data-tour="nav-submit"
@@ -371,6 +381,14 @@ export function SiteHeader() {
               </div>
             ) : (
               <div className="flex items-center gap-2">
+                <a
+                  href="/download/android"
+                  title="Download latest Android APK"
+                  aria-label="Download latest Android APK"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-muted-foreground transition-all hover:border-indigo-500/40 hover:text-foreground"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                </a>
                 <button
                   type="button"
                   onClick={toggleTheme}
