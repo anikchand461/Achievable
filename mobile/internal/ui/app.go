@@ -415,18 +415,18 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					ust := a.updater.State()
-					if ust.Status != updater.StatusReady || a.hideUpdBanner {
+					if ust.Status != updater.StatusAvailable || a.hideUpdBanner {
 						return layout.Dimensions{}
 					}
 					return layout.Inset{Top: 6, Bottom: 2, Left: 12, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						return a.th.CardBg(gtx, 10, a.th.P.SuccessSoft, a.th.P.Success, func(gtx layout.Context) layout.Dimensions {
 							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-									return a.th.Body(gtx, fmt.Sprintf("Update %s downloaded & ready", ust.LatestVersion))
+									return a.th.Body(gtx, fmt.Sprintf("New update %s available", ust.LatestVersion))
 								}),
 								layout.Rigid(layout.Spacer{Width: 8}.Layout),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return a.th.PrimaryBtn(gtx, &a.installUpdBtn, "Install")
+									return a.th.PrimaryBtn(gtx, &a.installUpdBtn, "Download")
 								}),
 								layout.Rigid(layout.Spacer{Width: 6}.Layout),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {

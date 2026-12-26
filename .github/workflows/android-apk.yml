@@ -61,8 +61,16 @@ jobs:
         working-directory: mobile
         env:
           PATH: ${{ env.PATH }}:${{ runner.home }}/go/bin
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: |
+          SIGN_FLAGS=""
+          if [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASS" ]]; then
+            echo "$KEYSTORE_B64" | base64 -d > /tmp/campushive-release.jks
+            SIGN_FLAGS="-signkey /tmp/campushive-release.jks -signpass $KEYSTORE_PASS"
+          fi
           "$(go env GOPATH)/bin/gogio" -target android -arch arm64 \
+            $SIGN_FLAGS \
             -ldflags "-X campushive/mobile/internal/updater.AppVersion=${{ steps.ver.outputs.tag }}" \
             -o CampusHive.apk ./cmd/CampusHive
 
