@@ -96,7 +96,8 @@ jobs:
           generate_release_notes: true
 
       - name: Release APK on sujitkr268/Achievable
-        if: ${{ github.repository != 'sujitkr268/Achievable' && secrets.UPSTREAM_RELEASE_TOKEN != '' }}
+        if: github.repository != 'sujitkr268/Achievable'
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.UPSTREAM_RELEASE_TOKEN }}

@@ -310,7 +310,7 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 			email = u.Email
 		}
 
-		return layout.Inset{Top: 14, Bottom: 24, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Top: 14, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.GroupedSection(gtx, "APP", []layout.Widget{
@@ -963,7 +963,7 @@ func (m *MoreScreen) LayoutDeals(gtx layout.Context) layout.Dimensions {
 func (m *MoreScreen) LayoutAbout(gtx layout.Context) layout.Dimensions {
 	th := m.app.th
 	return th.List(gtx, &m.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
-		return layout.UniformInset(16).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Top: 16, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H1(gtx, "About CampusHive") }),

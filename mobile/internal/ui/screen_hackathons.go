@@ -168,7 +168,7 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 			accent = th.P.Faint
 		}
 
-		return layout.Inset{Top: 6, Bottom: 6, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Inset{Top: 6, Bottom: bottomPad(idx, len(filtered)), Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return h.itemBtns[idx-1].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return th.AccentCard(gtx, 14, accent, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
