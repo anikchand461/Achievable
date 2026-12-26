@@ -41,23 +41,23 @@ type Palette struct {
 }
 
 var DarkPalette = Palette{
-	Bg:          color.NRGBA{R: 9, G: 9, B: 11, A: 255},
-	Surface:     color.NRGBA{R: 18, G: 18, B: 22, A: 255},
-	Surface2:    color.NRGBA{R: 26, G: 26, B: 32, A: 255},
-	Line:        color.NRGBA{R: 42, G: 42, B: 50, A: 255},
-	Text:        color.NRGBA{R: 250, G: 250, B: 250, A: 255},
-	Muted:       color.NRGBA{R: 161, G: 161, B: 170, A: 255},
-	Faint:       color.NRGBA{R: 113, G: 113, B: 122, A: 255},
-	Brand:       color.NRGBA{R: 99, G: 102, B: 241, A: 255},
-	BrandSoft:   color.NRGBA{R: 99, G: 102, B: 241, A: 42},
-	BrandText:   color.NRGBA{R: 139, G: 148, B: 255, A: 255},
-	Success:     color.NRGBA{R: 16, G: 185, B: 129, A: 255},
-	SuccessSoft: color.NRGBA{R: 16, G: 185, B: 129, A: 36},
-	Warn:        color.NRGBA{R: 245, G: 158, B: 11, A: 255},
-	WarnSoft:    color.NRGBA{R: 245, G: 158, B: 11, A: 36},
-	Danger:      color.NRGBA{R: 239, G: 68, B: 68, A: 255},
-	DangerSoft:  color.NRGBA{R: 239, G: 68, B: 68, A: 36},
-	Cyan:        color.NRGBA{R: 34, G: 211, B: 238, A: 255},
+	Bg:          color.NRGBA{R: 8, G: 9, B: 10, A: 255},      // Linear canvas #08090a
+	Surface:     color.NRGBA{R: 17, G: 18, B: 21, A: 255},    // M3 Surface Container #111215
+	Surface2:    color.NRGBA{R: 25, G: 27, B: 32, A: 255},    // M3 Surface Container High #191b20
+	Line:        color.NRGBA{R: 46, G: 49, B: 58, A: 255},    // Hairline #2e313a
+	Text:        color.NRGBA{R: 247, G: 248, B: 248, A: 255}, // #f7f8f8
+	Muted:       color.NRGBA{R: 138, G: 143, B: 152, A: 255}, // #8a8f98
+	Faint:       color.NRGBA{R: 92, G: 97, B: 108, A: 255},   // #5c616c
+	Brand:       color.NRGBA{R: 94, G: 106, B: 210, A: 255},  // Linear Indigo #5e6ad2
+	BrandSoft:   color.NRGBA{R: 94, G: 106, B: 210, A: 36},
+	BrandText:   color.NRGBA{R: 135, G: 146, B: 245, A: 255}, // #8792f5
+	Success:     color.NRGBA{R: 38, G: 181, B: 125, A: 255},
+	SuccessSoft: color.NRGBA{R: 38, G: 181, B: 125, A: 32},
+	Warn:        color.NRGBA{R: 229, G: 160, B: 46, A: 255},
+	WarnSoft:    color.NRGBA{R: 229, G: 160, B: 46, A: 32},
+	Danger:      color.NRGBA{R: 229, G: 72, B: 77, A: 255},
+	DangerSoft:  color.NRGBA{R: 229, G: 72, B: 77, A: 32},
+	Cyan:        color.NRGBA{R: 56, G: 189, B: 248, A: 255},
 	White:       color.NRGBA{R: 255, G: 255, B: 255, A: 255},
 }
 
@@ -274,9 +274,14 @@ func blendPress(c color.NRGBA, pressed bool) color.NRGBA {
 	return c
 }
 
-// Card draws a full-width rounded surface card with a crisp 1dp border.
+func hairlineBorder(c color.NRGBA) color.NRGBA {
+	c.A = 46 // ~18% alpha hairline
+	return c
+}
+
+// Card draws a full-width rounded surface card with a crisp 1dp hairline border.
 func (t *Theme) Card(gtx layout.Context, pad unit.Dp, w layout.Widget) layout.Dimensions {
-	return t.CardBg(gtx, pad, t.P.Surface, t.P.Line, w)
+	return t.CardBg(gtx, pad, t.P.Surface, hairlineBorder(t.P.Line), w)
 }
 
 func (t *Theme) CardBg(gtx layout.Context, pad unit.Dp, bg, border color.NRGBA, w layout.Widget) layout.Dimensions {
@@ -293,26 +298,53 @@ func (t *Theme) CardBg(gtx layout.Context, pad unit.Dp, bg, border color.NRGBA, 
 	)
 }
 
-// AccentCard draws a card with a 3.5dp colored left accent bar.
+// AccentCard draws a Material 3 tonal surface card with a crisp 1dp hairline border.
 func (t *Theme) AccentCard(gtx layout.Context, pad unit.Dp, accent color.NRGBA, w layout.Widget) layout.Dimensions {
-	gtx.Constraints.Min.X = gtx.Constraints.Max.X
-	return layout.Background{}.Layout(gtx,
-		func(gtx layout.Context) layout.Dimensions {
-			sz := gtx.Constraints.Min
-			fillBox(gtx, sz, 16, t.P.Surface)
-			strokeBox(gtx, sz, 16, t.P.Line, 1)
-			barW := gtx.Dp(4)
-			barH := sz.Y - gtx.Dp(20)
-			if barH > 0 {
-				off := op.Offset(image.Pt(0, gtx.Dp(10))).Push(gtx.Ops)
-				fillBox(gtx, image.Pt(barW, barH), 2, accent)
-				off.Pop()
+	_ = accent
+	return t.Card(gtx, pad, w)
+}
+
+// GroupedSection renders an iOS-style grouped inset card container with 1dp inset hairline dividers between rows.
+func (t *Theme) GroupedSection(gtx layout.Context, title string, rows []layout.Widget) layout.Dimensions {
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if title == "" {
+				return layout.Dimensions{}
 			}
-			return layout.Dimensions{Size: sz}
-		},
-		func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: pad, Bottom: pad, Left: pad + 4, Right: pad}.Layout(gtx, w)
-		},
+			return layout.Inset{Left: 6, Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				l := material.Label(t.Mat, unit.Sp(11), title)
+				l.Color = t.P.Faint
+				l.Font.Weight = font.SemiBold
+				return l.Layout(gtx)
+			})
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return layout.Background{}.Layout(gtx,
+				func(gtx layout.Context) layout.Dimensions {
+					fillBox(gtx, gtx.Constraints.Min, 16, t.P.Surface)
+					strokeBox(gtx, gtx.Constraints.Min, 16, hairlineBorder(t.P.Line), 1)
+					return layout.Dimensions{Size: gtx.Constraints.Min}
+				},
+				func(gtx layout.Context) layout.Dimensions {
+					kids := make([]layout.FlexChild, 0, len(rows)*2)
+					for i, rw := range rows {
+						row := rw
+						kids = append(kids, layout.Rigid(row))
+						if i < len(rows)-1 {
+							kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Inset{Left: 46}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									sz := image.Pt(gtx.Constraints.Max.X, gtx.Dp(1))
+									paint.FillShape(gtx.Ops, hairlineBorder(t.P.Line), clip.Rect{Max: sz}.Op())
+									return layout.Dimensions{Size: sz}
+								})
+							}))
+						}
+					}
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+				},
+			)
+		}),
 	)
 }
 
@@ -359,6 +391,27 @@ func (t *Theme) SecondaryBtn(gtx layout.Context, clk *widget.Clickable, label st
 
 func (t *Theme) DangerBtn(gtx layout.Context, clk *widget.Clickable, label string) layout.Dimensions {
 	return t.SolidBtn(gtx, clk, label, t.P.DangerSoft, t.P.Danger)
+}
+
+func (t *Theme) DisabledBtn(gtx layout.Context, label string) layout.Dimensions {
+	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	return layout.Background{}.Layout(gtx,
+		func(gtx layout.Context) layout.Dimensions {
+			fillBox(gtx, gtx.Constraints.Min, 12, t.P.Surface2)
+			strokeBox(gtx, gtx.Constraints.Min, 12, hairlineBorder(t.P.Line), 1)
+			return layout.Dimensions{Size: gtx.Constraints.Min}
+		},
+		func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 13, Bottom: 13, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				lbl := material.Body2(t.Mat, label)
+				lbl.Color = t.P.Faint
+				lbl.TextSize = unit.Sp(13)
+				lbl.Font.Weight = font.SemiBold
+				lbl.Alignment = text.Middle
+				return lbl.Layout(gtx)
+			})
+		},
+	)
 }
 
 func (t *Theme) SolidBtn(gtx layout.Context, clk *widget.Clickable, label string, bg, fg color.NRGBA) layout.Dimensions {
@@ -456,13 +509,19 @@ func (t *Theme) Badge(gtx layout.Context, label string, bg, fg color.NRGBA) layo
 	)
 }
 
-// InputBox renders a full-width styled text input with a hint.
+// InputBox renders a full-width styled text input with a focus-aware border.
 func (t *Theme) InputBox(gtx layout.Context, ed *widget.Editor, hint string) layout.Dimensions {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
+	border := hairlineBorder(t.P.Line)
+	borderW := unit.Dp(1)
+	if gtx.Focused(ed) {
+		border = t.P.Brand
+		borderW = unit.Dp(1.5)
+	}
 	return layout.Background{}.Layout(gtx,
 		func(gtx layout.Context) layout.Dimensions {
 			fillBox(gtx, gtx.Constraints.Min, 12, t.P.Surface2)
-			strokeBox(gtx, gtx.Constraints.Min, 12, t.P.Line, 1)
+			strokeBox(gtx, gtx.Constraints.Min, 12, border, borderW)
 			return layout.Dimensions{Size: gtx.Constraints.Min}
 		},
 		func(gtx layout.Context) layout.Dimensions {
@@ -475,6 +534,137 @@ func (t *Theme) InputBox(gtx layout.Context, ed *widget.Editor, hint string) lay
 			})
 		},
 	)
+}
+
+// List renders a vertical list with a thin, subtle 3.5dp overlay scrollbar.
+func (t *Theme) List(gtx layout.Context, l *widget.List, count int, elem layout.ListElement) layout.Dimensions {
+	ls := material.List(t.Mat, l)
+	ls.AnchorStrategy = material.Overlay
+	ls.ScrollbarStyle.Track.Color = color.NRGBA{}
+	indCol := t.P.Faint
+	indCol.A = 75
+	ls.ScrollbarStyle.Indicator.Color = indCol
+	ls.ScrollbarStyle.Indicator.MinorWidth = unit.Dp(3.5)
+	ls.ScrollbarStyle.Indicator.CornerRadius = unit.Dp(2)
+	ls.ScrollbarStyle.Indicator.HoverColor = t.P.Muted
+	return ls.Layout(gtx, count, elem)
+}
+
+// ChevronRight draws a crisp vector right-facing chevron.
+func (t *Theme) ChevronRight(gtx layout.Context, c color.NRGBA, dp unit.Dp) layout.Dimensions {
+	sz := gtx.Dp(dp)
+	s := float32(sz) / 24.0
+	var p clip.Path
+	p.Begin(gtx.Ops)
+	p.MoveTo(f32.Pt(9*s, 6*s))
+	p.LineTo(f32.Pt(15*s, 12*s))
+	p.LineTo(f32.Pt(9*s, 18*s))
+	paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: 2.0 * s}.Op())
+	return layout.Dimensions{Size: image.Pt(sz, sz)}
+}
+
+// BackArrow draws a crisp vector left-facing back chevron.
+func (t *Theme) BackArrow(gtx layout.Context, c color.NRGBA, dp unit.Dp) layout.Dimensions {
+	sz := gtx.Dp(dp)
+	s := float32(sz) / 24.0
+	var p clip.Path
+	p.Begin(gtx.Ops)
+	p.MoveTo(f32.Pt(15*s, 6*s))
+	p.LineTo(f32.Pt(9*s, 12*s))
+	p.LineTo(f32.Pt(15*s, 18*s))
+	paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: 2.2 * s}.Op())
+	return layout.Dimensions{Size: image.Pt(sz, sz)}
+}
+
+// RowIcon draws a minimal vector icon for list rows.
+func (t *Theme) RowIcon(gtx layout.Context, kind string, c color.NRGBA, dp unit.Dp) layout.Dimensions {
+	sz := gtx.Dp(dp)
+	s := float32(sz) / 24.0
+	sw := 1.8 * s
+	switch kind {
+	case "news":
+		strokeBox(gtx, image.Pt(sz-gtx.Dp(4), sz-gtx.Dp(4)), 4, c, 1.5)
+	case "week":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(12*s, 4*s))
+		p.LineTo(f32.Pt(14.5*s, 9.5*s))
+		p.LineTo(f32.Pt(20*s, 12*s))
+		p.LineTo(f32.Pt(14.5*s, 14.5*s))
+		p.LineTo(f32.Pt(12*s, 20*s))
+		p.LineTo(f32.Pt(9.5*s, 14.5*s))
+		p.LineTo(f32.Pt(4*s, 12*s))
+		p.LineTo(f32.Pt(9.5*s, 9.5*s))
+		p.Close()
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "saved":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(6*s, 4*s))
+		p.LineTo(f32.Pt(18*s, 4*s))
+		p.LineTo(f32.Pt(18*s, 20*s))
+		p.LineTo(f32.Pt(12*s, 15.5*s))
+		p.LineTo(f32.Pt(6*s, 20*s))
+		p.Close()
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "submit":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(12*s, 5*s))
+		p.LineTo(f32.Pt(12*s, 19*s))
+		p.MoveTo(f32.Pt(5*s, 12*s))
+		p.LineTo(f32.Pt(19*s, 12*s))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "oss":
+		r := int(math.Round(float64(7 * s)))
+		cx, cy := sz/2, sz/2
+		paint.FillShape(gtx.Ops, c, clip.Stroke{
+			Path:  clip.Ellipse{Min: image.Pt(cx-r, cy-r), Max: image.Pt(cx+r, cy+r)}.Path(gtx.Ops),
+			Width: sw,
+		}.Op())
+	case "deals":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(4*s, 12*s))
+		p.LineTo(f32.Pt(12*s, 4*s))
+		p.LineTo(f32.Pt(20*s, 4*s))
+		p.LineTo(f32.Pt(20*s, 12*s))
+		p.LineTo(f32.Pt(12*s, 20*s))
+		p.Close()
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "admin":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(12*s, 3*s))
+		p.LineTo(f32.Pt(19*s, 6*s))
+		p.LineTo(f32.Pt(19*s, 12*s))
+		p.LineTo(f32.Pt(12*s, 20*s))
+		p.LineTo(f32.Pt(5*s, 12*s))
+		p.LineTo(f32.Pt(5*s, 6*s))
+		p.Close()
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "logout":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(10*s, 5*s))
+		p.LineTo(f32.Pt(5*s, 5*s))
+		p.LineTo(f32.Pt(5*s, 19*s))
+		p.LineTo(f32.Pt(10*s, 19*s))
+		p.MoveTo(f32.Pt(11*s, 12*s))
+		p.LineTo(f32.Pt(19*s, 12*s))
+		p.MoveTo(f32.Pt(16*s, 8.5*s))
+		p.LineTo(f32.Pt(19.5*s, 12*s))
+		p.LineTo(f32.Pt(16*s, 15.5*s))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	default: // about / info
+		r := int(math.Round(float64(8 * s)))
+		cx, cy := sz/2, sz/2
+		paint.FillShape(gtx.Ops, c, clip.Stroke{
+			Path:  clip.Ellipse{Min: image.Pt(cx-r, cy-r), Max: image.Pt(cx+r, cy+r)}.Path(gtx.Ops),
+			Width: sw,
+		}.Op())
+	}
+	return layout.Dimensions{Size: image.Pt(sz, sz)}
 }
 
 // ProgressBar draws a horizontal progress bar [0..1].

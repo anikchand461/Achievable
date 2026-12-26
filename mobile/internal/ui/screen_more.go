@@ -2,6 +2,8 @@ package ui
 
 import (
 	"fmt"
+	"image"
+	"image/color"
 	"math"
 	"strings"
 	"sync"
@@ -13,6 +15,9 @@ import (
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
+	"gioui.org/op/clip"
+	"gioui.org/op/paint"
+	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
@@ -24,6 +29,11 @@ type MoreScreen struct {
 	hubBtns    [8]widget.Clickable
 	updChkBtn  widget.Clickable
 	updInstBtn widget.Clickable
+	themeRow   widget.Clickable
+	themeSheet bool
+	themeClose widget.Clickable
+	themeOpts  []widget.Clickable
+	logoutRow  widget.Clickable
 
 	// News
 	mu          sync.Mutex
@@ -86,6 +96,7 @@ func NewMoreScreen(a *App) *MoreScreen {
 		dealCat:     "All",
 		dealCatBtns: make([]widget.Clickable, len(data.DealCategories)),
 		progBtns:    make([]widget.Clickable, len(data.Programs)),
+		themeOpts:   make([]widget.Clickable, len(ThemeModes)),
 		subTitleEd:  widget.Editor{SingleLine: true},
 		subURLEd:    widget.Editor{SingleLine: true},
 		subNoteEd:   widget.Editor{SingleLine: false},
@@ -134,92 +145,258 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 	isOwner := u != nil && u.IsOwner
 
 	type hubItem struct {
+		icon  string
 		title string
 		sub   string
 		dest  SubScreen
 	}
-	items := []hubItem{
-		{"Tech Feed", "Live Hacker News, Dev.to & Lobste.rs", SubNews},
-		{"This Week", "Recently added curated picks", SubThisWeek},
-		{"Saved Bookmarks", fmt.Sprintf("%d saved resources", len(m.app.store.Get().SavedSlugs)), SubSaved},
-		{"Submit & Feedback", "Propose a resource or send feedback", SubSubmit},
-		{"Open Source & Issues", "GSoC, LFX, Outreachy + Good First Issues", SubPrograms},
-		{"Student Deals", "Free & discounted tools for students", SubDeals},
-		{"About CampusHive", "Curation standards & 9-point rubric", SubAbout},
+	community := []hubItem{
+		{"news", "Tech Feed", "Live Hacker News, Dev.to & Lobste.rs", SubNews},
+		{"week", "This Week", "Recently added curated picks", SubThisWeek},
+		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved resources", len(m.app.store.Get().SavedSlugs)), SubSaved},
+		{"submit", "Submit & Feedback", "Propose a resource or send feedback", SubSubmit},
+	}
+	perks := []hubItem{
+		{"oss", "Open Source & Issues", "GSoC, LFX, Outreachy + Good First Issues", SubPrograms},
+		{"deals", "Student Deals", "Free & discounted tools for students", SubDeals},
+		{"about", "About CampusHive", "Curation standards & 9-point rubric", SubAbout},
 	}
 	if isOwner {
-		items = append(items, hubItem{"Admin Console", "Moderate submissions & manage users", SubAdmin})
+		perks = append(perks, hubItem{"admin", "Admin Console", "Moderate submissions & manage users", SubAdmin})
 	}
 
-	for i, it := range items {
+	allItems := append(append([]hubItem(nil), community...), perks...)
+	for i, it := range allItems {
 		if m.hubBtns[i].Clicked(gtx) {
 			m.app.OpenSub(it.dest)
 		}
 	}
 
 	if m.updChkBtn.Clicked(gtx) {
-		m.app.updater.CheckAndDownload(true)
+		m.app.updater.Check(true)
 	}
 	if m.updInstBtn.Clicked(gtx) {
 		if err := m.app.updater.Install(); err != nil {
 			m.app.Toast("Install error: " + err.Error())
 		}
 	}
+	if m.themeRow.Clicked(gtx) {
+		m.themeSheet = true
+	}
+	if m.themeClose.Clicked(gtx) {
+		m.themeSheet = false
+	}
+	if m.logoutRow.Clicked(gtx) {
+		m.app.SignOut()
+	}
 
 	th := m.app.th
-	return material.List(th.Mat, &m.list).Layout(gtx, len(items)+2, func(gtx layout.Context, idx int) layout.Dimensions {
-		if idx == 0 {
-			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H1(gtx, "More") }),
-					layout.Rigid(layout.Spacer{Height: 4}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.Muted(gtx, "Feeds, bookmarks, submissions, perks, and app updates.")
-					}),
+	renderGroupedRow := func(clk *widget.Clickable, icon, title, sub string, iconCol, textCol color.NRGBA) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			return clk.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				bg := color.NRGBA{}
+				if clk.Pressed() {
+					bg = th.P.Surface2
+				}
+				return layout.Background{}.Layout(gtx,
+					func(gtx layout.Context) layout.Dimensions {
+						if bg.A > 0 {
+							fillBox(gtx, gtx.Constraints.Min, 0, bg)
+						}
+						return layout.Dimensions{Size: gtx.Constraints.Min}
+					},
+					func(gtx layout.Context) layout.Dimensions {
+						return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										return th.RowIcon(gtx, icon, iconCol, 20)
+									})
+								}),
+								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(14.5), title)
+											l.Color = textCol
+											l.Font.Weight = font.Medium
+											return l.Layout(gtx)
+										}),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											if sub == "" {
+												return layout.Dimensions{}
+											}
+											return layout.Inset{Top: 1}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+												return th.Caption(gtx, sub)
+											})
+										}),
+									)
+								}),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return th.ChevronRight(gtx, th.P.Faint, 17)
+								}),
+							)
+						})
+					},
 				)
 			})
 		}
-		if idx == 1 {
-			return layout.Inset{Top: 4, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return m.layoutUpdateCard(gtx, th)
+	}
+
+	base := th.List(gtx, &m.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+		themeRowWidget := func(gtx layout.Context) layout.Dimensions {
+			return m.themeRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				bg := color.NRGBA{}
+				if m.themeRow.Pressed() {
+					bg = th.P.Surface2
+				}
+				return layout.Background{}.Layout(gtx,
+					func(gtx layout.Context) layout.Dimensions {
+						if bg.A > 0 {
+							fillBox(gtx, gtx.Constraints.Min, 0, bg)
+						}
+						return layout.Dimensions{Size: gtx.Constraints.Min}
+					},
+					func(gtx layout.Context) layout.Dimensions {
+						return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									sz := gtx.Dp(20)
+									return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										paint.FillShape(gtx.Ops, th.P.Brand, clip.Ellipse{Max: image.Pt(sz, sz)}.Op(gtx.Ops))
+										return layout.Dimensions{Size: image.Pt(sz, sz)}
+									})
+								}),
+								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(14.5), "Appearance")
+											l.Color = th.P.Text
+											l.Font.Weight = font.Medium
+											return l.Layout(gtx)
+										}),
+										layout.Rigid(layout.Spacer{Height: 1}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, th.Label()) }),
+									)
+								}),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return th.ChevronRight(gtx, th.P.Faint, 17)
+								}),
+							)
+						})
+					},
+				)
 			})
 		}
-		it := items[idx-2]
-		return layout.Inset{Top: 5, Bottom: 5, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return m.hubBtns[idx-2].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return th.Card(gtx, 15, func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, it.title) }),
-								layout.Rigid(layout.Spacer{Height: 2}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, it.sub) }),
-							)
-						}),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Muted(gtx, ">")
-						}),
-					)
-				})
-			})
+
+		commRows := make([]layout.Widget, 0, len(community))
+		for i, it := range community {
+			commRows = append(commRows, renderGroupedRow(&m.hubBtns[i], it.icon, it.title, it.sub, th.P.BrandText, th.P.Text))
+		}
+
+		perkRows := make([]layout.Widget, 0, len(perks))
+		offset := len(community)
+		for i, it := range perks {
+			perkRows = append(perkRows, renderGroupedRow(&m.hubBtns[offset+i], it.icon, it.title, it.sub, th.P.BrandText, th.P.Text))
+		}
+
+		email := ""
+		if u != nil {
+			email = u.Email
+		}
+
+		return layout.Inset{Top: 14, Bottom: 24, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.GroupedSection(gtx, "APP", []layout.Widget{
+						themeRowWidget,
+						func(gtx layout.Context) layout.Dimensions {
+							return m.layoutUpdateCard(gtx, th)
+						},
+					})
+				}),
+				layout.Rigid(layout.Spacer{Height: 18}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.GroupedSection(gtx, "COMMUNITY", commRows)
+				}),
+				layout.Rigid(layout.Spacer{Height: 18}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.GroupedSection(gtx, "PERKS", perkRows)
+				}),
+				layout.Rigid(layout.Spacer{Height: 18}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.GroupedSection(gtx, "ACCOUNT", []layout.Widget{
+						renderGroupedRow(&m.logoutRow, "logout", "Sign out", email, th.P.Danger, th.P.Danger),
+					})
+				}),
+			)
 		})
 	})
+
+	if !m.themeSheet {
+		return base
+	}
+
+	return layout.Stack{}.Layout(gtx,
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions { return base }),
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			return th.BottomSheet(gtx, "Choose Theme", &m.themeClose, func(gtx layout.Context) layout.Dimensions {
+				for i, mode := range ThemeModes {
+					if m.themeOpts[i].Clicked(gtx) {
+						m.app.SetTheme(mode)
+						m.themeSheet = false
+					}
+				}
+				kids := make([]layout.FlexChild, len(ThemeModes))
+				for i, mode := range ThemeModes {
+					idx := i
+					md := mode
+					active := th.Preset == md.Preset && th.Dark == md.Dark
+					swatch := NewThemeFromPreset(md.Preset, md.Dark).P.Brand
+					kids[idx] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return m.themeOpts[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								bg, border := th.P.Surface2, hairlineBorder(th.P.Line)
+								if active {
+									bg, border = th.P.BrandSoft, th.P.Brand
+								}
+								return th.CardBg(gtx, 12, bg, border, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											sz := gtx.Dp(18)
+											return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+												paint.FillShape(gtx.Ops, swatch, clip.Ellipse{Max: image.Pt(sz, sz)}.Op(gtx.Ops))
+												return layout.Dimensions{Size: image.Pt(sz, sz)}
+											})
+										}),
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return th.Body(gtx, md.Label)
+										}),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											if active {
+												return th.Badge(gtx, "Active", th.P.BrandSoft, th.P.BrandText)
+											}
+											return layout.Dimensions{}
+										}),
+									)
+								})
+							})
+						})
+					})
+				}
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+			})
+		}),
+	)
 }
 
 func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dimensions {
 	st := m.app.updater.State()
-	statusText := fmt.Sprintf("Current version: %s · Checks every 2 days", updater.AppVersion)
+	statusText := fmt.Sprintf("Version: %s · Auto-checks every 2 days", updater.AppVersion)
 	switch st.Status {
 	case updater.StatusChecking:
-		statusText = "Checking GitHub Releases for updates..."
-	case updater.StatusDownloading:
-		if st.TotalBytes > 0 {
-			statusText = fmt.Sprintf("Downloading %s (%d%%)...", st.LatestVersion, int(st.Progress*100))
-		} else {
-			statusText = fmt.Sprintf("Downloading %s (%.1f MB)...", st.LatestVersion, float64(st.DownloadedBytes)/(1024*1024))
-		}
-	case updater.StatusReady:
-		statusText = fmt.Sprintf("Update %s ready to install!", st.LatestVersion)
+		statusText = "Checking GitHub Releases..."
+	case updater.StatusAvailable:
+		statusText = fmt.Sprintf("New version %s available!", st.LatestVersion)
 	case updater.StatusUpToDate:
 		statusText = fmt.Sprintf("Up to date (%s)", updater.AppVersion)
 	case updater.StatusError:
@@ -238,11 +415,11 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 				}),
 				layout.Rigid(layout.Spacer{Width: 8}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					if st.Status == updater.StatusReady {
-						return th.PrimaryBtn(gtx, &m.updInstBtn, "Install")
+					if st.Status == updater.StatusAvailable {
+						return th.PrimaryBtn(gtx, &m.updInstBtn, "Download")
 					}
-					if st.Status == updater.StatusDownloading || st.Status == updater.StatusChecking {
-						return th.Badge(gtx, "Working...", th.P.BrandSoft, th.P.BrandText)
+					if st.Status == updater.StatusChecking {
+						return th.Badge(gtx, "Checking...", th.P.BrandSoft, th.P.BrandText)
 					}
 					return th.SecondaryBtn(gtx, &m.updChkBtn, "Check")
 				}),
@@ -250,12 +427,9 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 		}),
 	}
 
-	if st.Status == updater.StatusDownloading || st.Status == updater.StatusChecking {
+	if st.Status == updater.StatusChecking {
 		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(40 * time.Millisecond)})
-		frac := st.Progress
-		if st.Status == updater.StatusChecking || st.TotalBytes <= 0 {
-			frac = float32(0.2 + 0.6*(0.5+0.5*math.Sin(float64(gtx.Now.UnixMilli())/240.0)))
-		}
+		frac := float32(0.2 + 0.6*(0.5+0.5*math.Sin(float64(gtx.Now.UnixMilli())/240.0)))
 		kids = append(kids,
 			layout.Rigid(layout.Spacer{Height: 10}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -264,7 +438,7 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 		)
 	}
 
-	return th.AccentCard(gtx, 14, th.P.Brand, func(gtx layout.Context) layout.Dimensions {
+	return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 	})
 }
@@ -311,7 +485,7 @@ func (m *MoreScreen) LayoutNews(gtx layout.Context) layout.Dimensions {
 	if showShimmer {
 		count = 4
 	}
-	return material.List(th.Mat, &m.list).Layout(gtx, count, func(gtx layout.Context, idx int) layout.Dimensions {
+	return th.List(gtx, &m.list, count, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -398,7 +572,7 @@ func (m *MoreScreen) layoutResourceList(gtx layout.Context, title, sub string, i
 		}
 	}
 	th := m.app.th
-	return material.List(th.Mat, &m.list).Layout(gtx, len(items)+1, func(gtx layout.Context, idx int) layout.Dimensions {
+	return th.List(gtx, &m.list, len(items)+1, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -485,7 +659,7 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := m.app.th
-	return material.List(th.Mat, &m.list).Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+	return th.List(gtx, &m.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 		return layout.UniformInset(16).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -561,7 +735,7 @@ func (m *MoreScreen) LayoutPrograms(gtx layout.Context) layout.Dimensions {
 
 	th := m.app.th
 	total := len(data.Programs) + len(issues) + 1
-	return material.List(th.Mat, &m.list).Layout(gtx, total, func(gtx layout.Context, idx int) layout.Dimensions {
+	return th.List(gtx, &m.list, total, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return th.H1(gtx, "Open Source & Good First Issues")
@@ -634,7 +808,7 @@ func (m *MoreScreen) LayoutDeals(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := m.app.th
-	return material.List(th.Mat, &m.list).Layout(gtx, len(filtered)+1, func(gtx layout.Context, idx int) layout.Dimensions {
+	return th.List(gtx, &m.list, len(filtered)+1, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -673,7 +847,7 @@ func (m *MoreScreen) LayoutDeals(gtx layout.Context) layout.Dimensions {
 
 func (m *MoreScreen) LayoutAbout(gtx layout.Context) layout.Dimensions {
 	th := m.app.th
-	return material.List(th.Mat, &m.list).Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+	return th.List(gtx, &m.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 		return layout.UniformInset(16).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

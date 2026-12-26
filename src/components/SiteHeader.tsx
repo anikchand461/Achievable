@@ -37,7 +37,12 @@ const MORE_LINKS = [
   { href: "/news", label: "Tech feed", desc: "Live HN, Dev.to & Lobsters news" },
   { href: "/this-week", label: "This week", desc: "Fresh picks added recently" },
   { href: "/about", label: "How it works", desc: "Our curation & review standards" },
-  { href: "/CampusHive.apk", label: "Android App (APK)", desc: "Download native Go+Gio Android APK", download: true },
+  {
+    href: "https://github.com/sujitkr268/Achievable/releases/latest/download/CampusHive.apk",
+    label: "Android App (APK)",
+    desc: "Download latest APK from GitHub Releases",
+    download: true,
+  },
 ];
 
 const ALL_NAV_LINKS = [

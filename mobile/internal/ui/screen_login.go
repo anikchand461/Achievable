@@ -107,7 +107,7 @@ func (s *LoginScreen) Layout(gtx layout.Context) layout.Dimensions {
 
 	th := s.app.th
 
-	base := material.List(th.Mat, &s.list).Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+	base := th.List(gtx, &s.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 		return layout.Inset{Top: 18, Bottom: 36, Left: 22, Right: 22}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 				// Top-right aligned theme dropdown trigger

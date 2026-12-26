@@ -47,3 +47,7 @@ __pycache__/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# android build artifacts (distributed via GitHub Releases)
+*.apk
+*.apk.idsig

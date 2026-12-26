@@ -8,7 +8,6 @@ import (
 	"campushive/mobile/internal/api"
 	"gioui.org/layout"
 	"gioui.org/widget"
-	"gioui.org/widget/material"
 )
 
 type AdminScreen struct {
@@ -157,7 +156,7 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 
 	th := ad.app.th
 	total := 1 + len(subs) + 1 + len(fUsers)
-	return material.List(th.Mat, &ad.list).Layout(gtx, total, func(gtx layout.Context, idx int) layout.Dimensions {
+	return th.List(gtx, &ad.list, total, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
