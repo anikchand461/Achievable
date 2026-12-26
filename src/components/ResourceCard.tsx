@@ -143,15 +143,25 @@ export function ResourceCard({ resource }: { resource: Resource }) {
               <Eye className="h-3 w-3 text-indigo-500 dark:text-indigo-400" />
               <span>Preview</span>
             </button>
-            <a
-              href={resource.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
-            >
-              <span>Open</span>
-              <ArrowUpRight className="h-3 w-3" />
-            </a>
+            {resource.embedPlaylistId ? (
+              <Link
+                href={`/r/${resource.slug}`}
+                className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
+              >
+                <span>Open</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            ) : (
+              <a
+                href={resource.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
+              >
+                <span>Open</span>
+                <ArrowUpRight className="h-3 w-3" />
+              </a>
+            )}
           </div>
         </div>
       </article>
