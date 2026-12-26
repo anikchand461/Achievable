@@ -22,9 +22,10 @@ type CgpaRow struct {
 type AppState struct {
 	BackendURL   string    `json:"backendUrl"`
 	SessionToken string    `json:"sessionToken"`
-	DarkMode     bool      `json:"darkMode"`
-	ThemePreset  string    `json:"themePreset"`
-	SavedSlugs   []string  `json:"savedSlugs"`
+	DarkMode        bool      `json:"darkMode"`
+	ThemePreset     string    `json:"themePreset"`
+	LastUpdateCheck int64     `json:"lastUpdateCheck,omitempty"`
+	SavedSlugs      []string  `json:"savedSlugs"`
 	MarChecked   []string  `json:"marChecked"`
 	CgpaRows     []CgpaRow `json:"cgpaRows"`
 
@@ -85,6 +86,7 @@ func Load() *Store {
 			if loaded.ThemePreset != "" {
 				s.state.ThemePreset = loaded.ThemePreset
 			}
+			s.state.LastUpdateCheck = loaded.LastUpdateCheck
 			s.state.SavedSlugs = loaded.SavedSlugs
 			s.state.MarChecked = loaded.MarChecked
 			if len(loaded.CgpaRows) > 0 {
@@ -144,6 +146,13 @@ func (s *Store) SetThemePreset(preset string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.state.ThemePreset = preset
+	s.saveLocked()
+}
+
+func (s *Store) SetLastUpdateCheck(ts int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.state.LastUpdateCheck = ts
 	s.saveLocked()
 }
 

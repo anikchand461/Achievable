@@ -32,3 +32,11 @@ func DefaultBackendURL() string {
 	}
 	return "http://127.0.0.1:8000"
 }
+
+// InstallAPK opens the downloaded APK path or fallback release URL on desktop.
+func InstallAPK(apkPath, fallbackURL string) error {
+	if fallbackURL != "" {
+		return OpenURL(fallbackURL)
+	}
+	return OpenURL("file://" + apkPath)
+}

@@ -10,6 +10,7 @@ import (
 	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
 	"campushive/mobile/internal/store"
+	"campushive/mobile/internal/updater"
 	"gioui.org/app"
 	"gioui.org/font"
 	"gioui.org/io/event"
@@ -55,9 +56,10 @@ type navEntry struct {
 
 type App struct {
 	win    *app.Window
-	store  *store.Store
-	client *api.Client
-	th     *Theme
+	store   *store.Store
+	client  *api.Client
+	updater *updater.Updater
+	th      *Theme
 
 	mu          sync.Mutex
 	user        *api.AuthUser
@@ -88,10 +90,13 @@ type App struct {
 	more       *MoreScreen
 	admin      *AdminScreen
 
-	detailOpenBtn widget.Clickable
-	detailSaveBtn widget.Clickable
-	detailList    widget.List
-	miniGame      *MiniGame
+	detailOpenBtn  widget.Clickable
+	detailSaveBtn  widget.Clickable
+	detailList     widget.List
+	installUpdBtn  widget.Clickable
+	dismissUpdBtn  widget.Clickable
+	hideUpdBanner  bool
+	miniGame       *MiniGame
 
 	hbCancel context.CancelFunc
 }
@@ -117,12 +122,14 @@ func NewApp(w *app.Window) *App {
 	a.hackathons = NewHackathonsScreen(a)
 	a.more = NewMoreScreen(a)
 	a.admin = NewAdminScreen(a)
+	a.updater = updater.New(st, a.Invalidate)
 
 	a.win.Option(
 		app.StatusColor(a.th.P.Surface),
 		app.NavigationColor(a.th.P.Surface),
 	)
 	a.checkSession()
+	a.updater.MaybeAutoCheck()
 	return a
 }
 
@@ -391,11 +398,43 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 		return a.login.Layout(gtx)
 	}
 
+	if a.installUpdBtn.Clicked(gtx) {
+		if err := a.updater.Install(); err != nil {
+			a.Toast("Install error: " + err.Error())
+		}
+	}
+	if a.dismissUpdBtn.Clicked(gtx) {
+		a.hideUpdBanner = true
+	}
+
 	return layout.Stack{}.Layout(gtx,
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return a.layoutTopBar(gtx, u)
+				}),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					ust := a.updater.State()
+					if ust.Status != updater.StatusReady || a.hideUpdBanner {
+						return layout.Dimensions{}
+					}
+					return layout.Inset{Top: 6, Bottom: 2, Left: 12, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						return a.th.CardBg(gtx, 10, a.th.P.SuccessSoft, a.th.P.Success, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+									return a.th.Body(gtx, fmt.Sprintf("Update %s downloaded & ready", ust.LatestVersion))
+								}),
+								layout.Rigid(layout.Spacer{Width: 8}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return a.th.PrimaryBtn(gtx, &a.installUpdBtn, "Install")
+								}),
+								layout.Rigid(layout.Spacer{Width: 6}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return a.th.SecondaryBtn(gtx, &a.dismissUpdBtn, "Later")
+								}),
+							)
+						})
+					})
 				}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					const animDur = 220 * time.Millisecond
