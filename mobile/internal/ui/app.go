@@ -104,6 +104,7 @@ type App struct {
 	installUpdBtn  widget.Clickable
 	dismissUpdBtn  widget.Clickable
 	hideUpdBanner  bool
+	barsSynced     bool
 	miniGame       *MiniGame
 
 	hbCancel context.CancelFunc
@@ -348,6 +349,13 @@ func (a *App) OpenSub(sub SubScreen) {
 }
 
 func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
+	if !a.barsSynced {
+		a.barsSynced = true
+		a.win.Option(
+			app.StatusColor(a.th.P.Surface),
+			app.NavigationColor(a.th.P.Bg),
+		)
+	}
 	paint.Fill(gtx.Ops, a.th.P.Bg)
 	if insets.Top > 0 {
 		fillBox(gtx, image.Pt(gtx.Constraints.Max.X, gtx.Dp(insets.Top)), 0, a.th.P.Surface)
