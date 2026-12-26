@@ -11,6 +11,7 @@ export interface Resource {
   type: ResourceType;
   pricing: PricingTier;
   level?: ResourceLevel;
+  embedPlaylistId?: string;
   summary: string;
   review: string;
   score: number; // out of 9
@@ -836,6 +837,7 @@ export const RESOURCES: Resource[] = [
     type: "Course",
     pricing: "Free",
     level: "Beginner",
+    embedPlaylistId: "PLu0W_9lII9agwh1XjRt242xIpHhPT2llg",
     summary:
       "Beginner-friendly Hindi/English programming courses covering C, Python, Java, HTML/CSS, and JavaScript from scratch.",
     review:
@@ -854,6 +856,7 @@ export const RESOURCES: Resource[] = [
     type: "Course",
     pricing: "Free",
     level: "Intermediate",
+    embedPlaylistId: "PLDzeHZWIZsTryvtXdMr6rPh4IDexB5NIA",
     summary:
       "Structured 140+ lecture C++ & DSA placement playlist covering arrays, recursion, trees, graphs, and dynamic programming.",
     review:
@@ -888,6 +891,7 @@ export const RESOURCES: Resource[] = [
     type: "Course",
     pricing: "Free",
     level: "Beginner",
+    embedPlaylistId: "PLfqMhTWNBTe3LtFWcvwpqTkUSlB32kJop",
     summary:
       "Clear, beginner-friendly Hindi/English playlists covering Java, Python, C++, foundational DSA, and Web Development.",
     review:
@@ -905,6 +909,7 @@ export const RESOURCES: Resource[] = [
     type: "Course",
     pricing: "Free",
     level: "Intermediate",
+    embedPlaylistId: "PLKnIA16_Rmvbr7zKYQuBfsVkjoLcJgxHH",
     summary:
       "In-depth Indian ML, Deep Learning, NLP, and GenAI playlists with math intuition and end-to-end Python projects.",
     review:
@@ -923,6 +928,7 @@ export const RESOURCES: Resource[] = [
     type: "Course",
     pricing: "Free",
     level: "Intermediate",
+    embedPlaylistId: "PLu71SKxNbfoBuX3f4EOACle2y-tRC5Q37",
     summary:
       "Production-style JavaScript, React, Next.js, Node.js, and backend architecture playlists taught in Hinglish.",
     review:

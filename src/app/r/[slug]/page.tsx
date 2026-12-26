@@ -92,15 +92,27 @@ export default async function ResourceDetailPage({
             </p>
           </div>
 
-          <ResourcePreviewSvg
-            shelf={resource.shelf}
-            type={resource.type}
-            slug={resource.slug}
-            domain={resource.domain}
-            title={resource.title}
-            url={resource.url}
-            className="h-56 w-full sm:h-64"
-          />
+          {resource.embedPlaylistId ? (
+            <div className="overflow-hidden rounded-2xl border border-line bg-black">
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/videoseries?list=${resource.embedPlaylistId}`}
+                title={resource.title}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                className="aspect-video w-full"
+              />
+            </div>
+          ) : (
+            <ResourcePreviewSvg
+              shelf={resource.shelf}
+              type={resource.type}
+              slug={resource.slug}
+              domain={resource.domain}
+              title={resource.title}
+              url={resource.url}
+              className="h-56 w-full sm:h-64"
+            />
+          )}
 
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <a
