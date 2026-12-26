@@ -414,7 +414,21 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "App Updates") }),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "App Updates") }),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									if st.Status != updater.StatusAvailable {
+										return layout.Dimensions{}
+									}
+									return layout.Inset{Left: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										d := gtx.Dp(8)
+										paint.FillShape(gtx.Ops, th.P.Success, clip.Ellipse{Max: image.Pt(d, d)}.Op(gtx.Ops))
+										return layout.Dimensions{Size: image.Pt(d, d)}
+									})
+								}),
+							)
+						}),
 						layout.Rigid(layout.Spacer{Height: 2}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, statusText) }),
 					)

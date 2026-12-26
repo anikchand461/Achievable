@@ -135,7 +135,7 @@ func NewApp(w *app.Window) *App {
 		app.NavigationColor(a.th.P.Surface),
 	)
 	a.checkSession()
-	a.updater.MaybeAutoCheck()
+	a.updater.StartChecks()
 	return a
 }
 
@@ -448,29 +448,6 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return a.layoutTopBar(gtx, u)
 				}),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					ust := a.updater.State()
-					if ust.Status != updater.StatusAvailable || a.hideUpdBanner || a.tab != TabExplore || a.sub != SubNone {
-						return layout.Dimensions{}
-					}
-					return layout.Inset{Top: 6, Bottom: 2, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return a.th.CardBg(gtx, 10, a.th.P.SuccessSoft, a.th.P.Success, func(gtx layout.Context) layout.Dimensions {
-							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-									return a.th.Body(gtx, fmt.Sprintf("Update %s available", ust.LatestVersion))
-								}),
-								layout.Rigid(layout.Spacer{Width: 8}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return a.th.PrimaryBtn(gtx, &a.installUpdBtn, "Download")
-								}),
-								layout.Rigid(layout.Spacer{Width: 6}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return a.th.SecondaryBtn(gtx, &a.dismissUpdBtn, "Later")
-								}),
-							)
-						})
-					})
-				}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					const animDur = 220 * time.Millisecond
 					elapsed := gtx.Now.Sub(a.animStart)
@@ -704,10 +681,26 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 									func(gtx layout.Context) layout.Dimensions {
 										return layout.Inset{Top: 8, Bottom: 8, Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 											return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+												hasUpdateDot := idx == int(TabMore) && a.updater.State().Status == updater.StatusAvailable
+												drawIconWithDot := func(gtx layout.Context, sz unit.Dp) layout.Dimensions {
+													if !hasUpdateDot {
+														return a.th.NavIcon(gtx, idx, fg, sz)
+													}
+													return layout.Stack{Alignment: layout.NE}.Layout(gtx,
+														layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+															return a.th.NavIcon(gtx, idx, fg, sz)
+														}),
+														layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+															d := gtx.Dp(7)
+															paint.FillShape(gtx.Ops, a.th.P.Success, clip.Ellipse{Max: image.Pt(d, d)}.Op(gtx.Ops))
+															return layout.Dimensions{Size: image.Pt(d, d)}
+														}),
+													)
+												}
 												if active {
 													return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-															return a.th.NavIcon(gtx, idx, fg, 18)
+															return drawIconWithDot(gtx, 18)
 														}),
 														layout.Rigid(layout.Spacer{Width: 5}.Layout),
 														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -719,7 +712,7 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 														}),
 													)
 												}
-												return a.th.NavIcon(gtx, idx, fg, 20)
+												return drawIconWithDot(gtx, 20)
 											})
 										})
 									},
