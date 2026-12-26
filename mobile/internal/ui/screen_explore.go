@@ -356,19 +356,25 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Format") }),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, chipGroup(th, exploreTypes, e.typeBtns, e.selectedType)...)
+						return th.FlowWrap(gtx, 6, 6, len(exploreTypes), func(gtx layout.Context, i int) layout.Dimensions {
+							return th.Chip(gtx, &e.typeBtns[i], exploreTypes[i], e.selectedType == exploreTypes[i])
+						})
 					}),
 					layout.Rigid(layout.Spacer{Height: 12}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Pricing") }),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, chipGroup(th, explorePricing, e.pricingBtns, e.selectedPricing)...)
+						return th.FlowWrap(gtx, 6, 6, len(explorePricing), func(gtx layout.Context, i int) layout.Dimensions {
+							return th.Chip(gtx, &e.pricingBtns[i], explorePricing[i], e.selectedPricing == explorePricing[i])
+						})
 					}),
 					layout.Rigid(layout.Spacer{Height: 12}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Sort By") }),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, chipGroup(th, exploreSorts, e.sortBtns, e.sortBy)...)
+						return th.FlowWrap(gtx, 6, 6, len(exploreSorts), func(gtx layout.Context, i int) layout.Dimensions {
+							return th.Chip(gtx, &e.sortBtns[i], exploreSorts[i], e.sortBy == exploreSorts[i])
+						})
 					}),
 				)
 			})

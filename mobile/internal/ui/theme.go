@@ -373,6 +373,7 @@ func (t *Theme) SolidBtn(gtx layout.Context, clk *widget.Clickable, label string
 				return layout.Inset{Top: 11, Bottom: 11, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					lbl := material.Body2(t.Mat, label)
 					lbl.Color = fg
+					lbl.TextSize = unit.Sp(13)
 					lbl.Font.Weight = font.SemiBold
 					lbl.Alignment = text.Middle
 					return lbl.Layout(gtx)
@@ -395,6 +396,7 @@ func (t *Theme) OutlinedBtn(gtx layout.Context, clk *widget.Clickable, label str
 				return layout.Inset{Top: 10, Bottom: 10, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					lbl := material.Body2(t.Mat, label)
 					lbl.Color = fg
+					lbl.TextSize = unit.Sp(13)
 					lbl.Font.Weight = font.Medium
 					lbl.Alignment = text.Middle
 					return lbl.Layout(gtx)
@@ -740,35 +742,86 @@ func (t *Theme) ThemeDropdownMenu(gtx layout.Context, backdrop *widget.Clickable
 	)
 }
 
+// FlowWrap lays out items left-to-right and wraps cleanly to the next line
+// whenever an item would exceed the available width.
+func (t *Theme) FlowWrap(gtx layout.Context, hGap, vGap unit.Dp, count int, elem func(gtx layout.Context, i int) layout.Dimensions) layout.Dimensions {
+	if count == 0 {
+		return layout.Dimensions{}
+	}
+	maxW := gtx.Constraints.Max.X
+	hg := gtx.Dp(hGap)
+	vg := gtx.Dp(vGap)
+
+	type placed struct {
+		call op.CallOp
+		x, y int
+	}
+	items := make([]placed, 0, count)
+	x, y, rowH := 0, 0, 0
+
+	for i := 0; i < count; i++ {
+		cgtx := gtx
+		cgtx.Constraints.Min = image.Point{}
+		cgtx.Constraints.Max.X = maxW
+
+		m := op.Record(gtx.Ops)
+		dims := elem(cgtx, i)
+		call := m.Stop()
+
+		if x > 0 && x+dims.Size.X > maxW {
+			x = 0
+			y += rowH + vg
+			rowH = 0
+		}
+		items = append(items, placed{call: call, x: x, y: y})
+		x += dims.Size.X + hg
+		if dims.Size.Y > rowH {
+			rowH = dims.Size.Y
+		}
+	}
+
+	for _, it := range items {
+		tr := op.Offset(image.Pt(it.x, it.y)).Push(gtx.Ops)
+		it.call.Add(gtx.Ops)
+		tr.Pop()
+	}
+	return layout.Dimensions{Size: image.Pt(maxW, y+rowH)}
+}
+
 func (t *Theme) H1(gtx layout.Context, s string) layout.Dimensions {
-	l := material.H5(t.Mat, s)
+	l := material.Label(t.Mat, unit.Sp(20), s)
 	l.Color = t.P.Text
 	l.Font.Weight = font.Bold
+	l.LineHeight = unit.Sp(26)
 	return l.Layout(gtx)
 }
 
 func (t *Theme) H2(gtx layout.Context, s string) layout.Dimensions {
-	l := material.H6(t.Mat, s)
+	l := material.Label(t.Mat, unit.Sp(16), s)
 	l.Color = t.P.Text
 	l.Font.Weight = font.SemiBold
+	l.LineHeight = unit.Sp(22)
 	return l.Layout(gtx)
 }
 
 func (t *Theme) Body(gtx layout.Context, s string) layout.Dimensions {
-	l := material.Body2(t.Mat, s)
+	l := material.Label(t.Mat, unit.Sp(13.5), s)
 	l.Color = t.P.Text
+	l.LineHeight = unit.Sp(19)
 	return l.Layout(gtx)
 }
 
 func (t *Theme) Muted(gtx layout.Context, s string) layout.Dimensions {
-	l := material.Body2(t.Mat, s)
+	l := material.Label(t.Mat, unit.Sp(13), s)
 	l.Color = t.P.Muted
+	l.LineHeight = unit.Sp(18)
 	return l.Layout(gtx)
 }
 
 func (t *Theme) Caption(gtx layout.Context, s string) layout.Dimensions {
-	l := material.Caption(t.Mat, s)
+	l := material.Label(t.Mat, unit.Sp(11.5), s)
 	l.Color = t.P.Muted
+	l.LineHeight = unit.Sp(16)
 	return l.Layout(gtx)
 }
 

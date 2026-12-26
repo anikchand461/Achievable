@@ -34,7 +34,7 @@ func run(w *app.Window) error {
 			return e.Err
 		case app.FrameEvent:
 			gtx := app.NewContext(&ops, e)
-			application.Layout(gtx)
+			application.Layout(gtx, e.Insets)
 			e.Frame(gtx.Ops)
 		}
 	}

@@ -296,8 +296,20 @@ func (a *App) OpenSub(sub SubScreen) {
 	a.Invalidate()
 }
 
-func (a *App) Layout(gtx layout.Context) layout.Dimensions {
+func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
 	paint.Fill(gtx.Ops, a.th.P.Bg)
+
+	return layout.Inset{
+		Top:    insets.Top,
+		Bottom: insets.Bottom,
+		Left:   insets.Left,
+		Right:  insets.Right,
+	}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return a.layoutRoot(gtx)
+	})
+}
+
+func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 
 	// Intercept Android hardware back button and Escape key
 	event.Op(gtx.Ops, a)
@@ -478,12 +490,12 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 						)
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return a.th.SecondaryBtn(gtx, &a.themeBtn, a.th.Label())
+						return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return a.th.Chip(gtx, &a.themeBtn, a.th.Label(), a.showTheme)
 						})
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return a.th.DangerBtn(gtx, &a.logoutBtn, "Sign out")
+						return a.th.DangerBtn(gtx, &a.logoutBtn, "Exit")
 					}),
 				)
 			})
