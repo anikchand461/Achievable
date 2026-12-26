@@ -730,6 +730,7 @@ func (t *Theme) CircularGauge(gtx layout.Context, frac float32, dp unit.Dp, fg c
 	drawArc(-90, 360, t.P.Surface2)
 	drawArc(-90, float64(360*frac), fg)
 
+	gtx.Constraints = layout.Exact(image.Pt(sz, sz))
 	return layout.Stack{Alignment: layout.Center}.Layout(gtx,
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
 			return layout.Dimensions{Size: image.Pt(sz, sz)}
