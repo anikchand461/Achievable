@@ -34,6 +34,7 @@ const PRIMARY_LINKS = [
 ];
 
 const MORE_LINKS = [
+  { href: "/research", label: "Research desk", desc: "Faculty, DRDO labs & roadmap" },
   { href: "/cheatsheets", label: "Cheat sheets", desc: "Free open-source quick references" },
   { href: "/news", label: "Tech feed", desc: "Live HN, Dev.to & Lobsters news" },
   { href: "/this-week", label: "This week", desc: "Fresh picks added recently" },
