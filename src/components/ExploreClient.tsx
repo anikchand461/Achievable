@@ -3,7 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronDown, Search, SlidersHorizontal, X } from "lucide-react";
-import { RESOURCES, PricingTier, Resource, ResourceType } from "@/data/resources";
+import {
+  RESOURCES,
+  PricingTier,
+  Resource,
+  ResourceLevel,
+  ResourceType,
+  getResourceLevel,
+} from "@/data/resources";
 import { SHELVES } from "@/data/shelves";
 import { ResourceCard } from "./ResourceCard";
 import type { StoredSubmission } from "@/lib/submissions-store";
@@ -24,6 +31,13 @@ const PRICINGS: Array<PricingTier | "All"> = [
   "Paid",
 ];
 
+const LEVELS: Array<ResourceLevel | "All"> = [
+  "All",
+  "Beginner",
+  "Intermediate",
+  "Advanced",
+];
+
 export function ExploreClient() {
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") ?? "";
@@ -34,6 +48,7 @@ export function ExploreClient() {
   const [type, setType] = useState<ResourceType | "All">("All");
   const [typeMenuOpen, setTypeMenuOpen] = useState(false);
   const [pricing, setPricing] = useState<PricingTier | "All">("All");
+  const [level, setLevel] = useState<ResourceLevel | "All">("All");
   const typeMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -100,6 +115,7 @@ export function ExploreClient() {
       if (shelf !== "all" && r.shelf !== shelf) return false;
       if (type !== "All" && r.type !== type) return false;
       if (pricing !== "All" && r.pricing !== pricing) return false;
+      if (level !== "All" && getResourceLevel(r) !== level) return false;
       if (!q) return true;
       return (
         r.title.toLowerCase().includes(q) ||
@@ -114,16 +130,21 @@ export function ExploreClient() {
       if (sort === "newest") return b.addedAt.localeCompare(a.addedAt);
       return a.title.localeCompare(b.title);
     });
-  }, [allResources, query, shelf, type, pricing, sort]);
+  }, [allResources, query, shelf, type, pricing, level, sort]);
 
   const hasFilters =
-    query.trim() !== "" || shelf !== "all" || type !== "All" || pricing !== "All";
+    query.trim() !== "" ||
+    shelf !== "all" ||
+    type !== "All" ||
+    pricing !== "All" ||
+    level !== "All";
 
   const resetFilters = () => {
     setQuery("");
     setShelf("all");
     setType("All");
     setPricing("All");
+    setLevel("All");
   };
 
   return (
@@ -215,6 +236,24 @@ export function ExploreClient() {
                 })}
               </div>
             )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-xs font-medium text-faint">Level:</span>
+            {LEVELS.map((lv) => (
+              <button
+                key={lv}
+                type="button"
+                onClick={() => setLevel(lv)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                  level === lv
+                    ? "bg-emerald-500 text-white"
+                    : "bg-surface-2 text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {lv}
+              </button>
+            ))}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">

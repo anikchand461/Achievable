@@ -1,5 +1,6 @@
 export type ResourceType = "Course" | "Tool" | "Article" | "Book" | "Sheet";
 export type PricingTier = "Free" | "Freemium" | "Paid";
+export type ResourceLevel = "Beginner" | "Intermediate" | "Advanced";
 
 export interface Resource {
   slug: string;
@@ -9,6 +10,7 @@ export interface Resource {
   shelf: string;
   type: ResourceType;
   pricing: PricingTier;
+  level?: ResourceLevel;
   summary: string;
   review: string;
   score: number; // out of 9
@@ -821,10 +823,95 @@ export const RESOURCES: Resource[] = [
     review:
       "Go-to revision resource for MAKAUT semester exams and placement technical rounds when you need concepts explained clearly in short videos.",
     score: 8,
+    level: "Intermediate",
     tags: ["OS", "DBMS", "CN", "FLAT", "MAKAUT"],
     addedAt: "2026-12-16",
   },
+  {
+    slug: "codewithharry-foundations",
+    title: "CodeWithHarry — Python, C & Web Dev",
+    url: "https://www.codewithharry.com/",
+    domain: "codewithharry.com",
+    shelf: "frontend",
+    type: "Course",
+    pricing: "Free",
+    level: "Beginner",
+    summary:
+      "Beginner-friendly Hindi/English programming courses covering C, Python, Java, HTML/CSS, and JavaScript from scratch.",
+    review:
+      "One of India's most popular free starting points for first-year engineering students learning to code.",
+    score: 8,
+    tags: ["Beginner Friendly", "Indian Course", "Python", "Web"],
+    addedAt: "2026-12-26",
+    isThisWeek: true,
+  },
+  {
+    slug: "love-babbar-dsa-playlist",
+    title: "CodeHelp — Complete C++ & DSA Track",
+    url: "https://www.youtube.com/@CodeHelp",
+    domain: "youtube.com",
+    shelf: "dsa",
+    type: "Course",
+    pricing: "Free",
+    level: "Intermediate",
+    summary:
+      "Structured 140+ lecture C++ & DSA placement playlist covering arrays, recursion, trees, graphs, and dynamic programming.",
+    review:
+      "Widely trusted by Indian engineering students for moving from basic syntax to intermediate interview problem solving.",
+    score: 8,
+    tags: ["DSA", "C++", "Placements", "Indian Course"],
+    addedAt: "2026-12-26",
+  },
+  {
+    slug: "mit-6824-distributed-systems",
+    title: "MIT 6.824 Distributed Systems",
+    url: "https://pdos.csail.mit.edu/6.824/",
+    domain: "pdos.csail.mit.edu",
+    shelf: "system-design",
+    type: "Course",
+    pricing: "Free",
+    level: "Advanced",
+    summary:
+      "MIT's graduate-level course on fault tolerance, Raft consensus, MapReduce, Spanner, and distributed transactions.",
+    review:
+      "Gold-standard advanced systems engineering course with real Go labs and research papers.",
+    score: 9,
+    tags: ["Distributed Systems", "Raft", "Go", "MIT"],
+    addedAt: "2026-12-26",
+  },
 ];
+
+export function getResourceLevel(r: Resource): ResourceLevel {
+  if (r.level) return r.level;
+  const text = `${r.title} ${r.summary} ${r.tags.join(" ")}`.toLowerCase();
+  if (
+    text.includes("paper") ||
+    text.includes("osdi") ||
+    text.includes("distributed") ||
+    text.includes("ddia") ||
+    text.includes("kernel") ||
+    text.includes("compiler") ||
+    text.includes("llm serving") ||
+    text.includes("flashattention") ||
+    r.shelf === "ai-engineering"
+  ) {
+    return "Advanced";
+  }
+  if (
+    text.includes("beginner") ||
+    text.includes("cs50") ||
+    text.includes("odin") ||
+    text.includes("nptel") ||
+    text.includes("swayam") ||
+    text.includes("git") ||
+    text.includes("sql") ||
+    text.includes("intro") ||
+    text.includes("foundations")
+  ) {
+    return "Beginner";
+  }
+  return "Intermediate";
+}
 
 export function getResourcesByShelf(shelfSlug: string): Resource[] {
   return RESOURCES.filter((r) => r.shelf === shelfSlug);
