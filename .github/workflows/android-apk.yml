@@ -1,0 +1,89 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v1.0.1)"
+        required: true
+        default: "v1.0.1"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: ver
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "tag=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: mobile/go.sum
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android platform, build-tools & NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018"
+
+      - name: Install gogio
+        run: go install gioui.org/cmd/gogio@latest
+
+      - name: Run Go unit tests
+        working-directory: mobile
+        run: go test -count=1 ./...
+
+      - name: Build CampusHive Android APK
+        working-directory: mobile
+        env:
+          PATH: ${{ env.PATH }}:${{ runner.home }}/go/bin
+        run: |
+          "$(go env GOPATH)/bin/gogio" -target android -arch arm64 \
+            -ldflags "-X campushive/mobile/internal/updater.AppVersion=${{ steps.ver.outputs.tag }}" \
+            -o CampusHive.apk ./cmd/CampusHive
+
+      - name: Release APK on ${{ github.repository }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "CampusHive Android ${{ steps.ver.outputs.tag }}"
+          body: "Native Go + Gio Android APK (`arm64`) connected to `https://campushive-8xrs.onrender.com`."
+          files: mobile/CampusHive.apk
+          generate_release_notes: true
+
+      - name: Release APK on sujitkr268/Achievable
+        if: ${{ github.repository != 'sujitkr268/Achievable' && secrets.UPSTREAM_RELEASE_TOKEN != '' }}
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.UPSTREAM_RELEASE_TOKEN }}
+        with:
+          repository: sujitkr268/Achievable
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: "CampusHive Android ${{ steps.ver.outputs.tag }}"
+          body: "Native Go + Gio Android APK (`arm64`) connected to `https://campushive-8xrs.onrender.com`."
+          files: mobile/CampusHive.apk
+          generate_release_notes: true

@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"os"
+	"runtime"
 
 	"campushive/mobile/internal/ui"
 	"gioui.org/app"
@@ -13,10 +14,14 @@ import (
 func main() {
 	go func() {
 		w := new(app.Window)
-		w.Option(
+		opts := []app.Option{
 			app.Title("CampusHive"),
 			app.Size(unit.Dp(412), unit.Dp(860)),
-		)
+		}
+		if runtime.GOOS == "android" {
+			opts = append(opts, app.Fullscreen.Option())
+		}
+		w.Option(opts...)
 		if err := run(w); err != nil {
 			log.Fatal(err)
 		}

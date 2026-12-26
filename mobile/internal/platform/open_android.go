@@ -88,3 +88,16 @@ func DefaultBackendURL() string {
 	}
 	return "http://10.0.2.2:8000"
 }
+
+// InstallAPK launches the Android package installer for the downloaded APK,
+// falling back to opening the release download URL in the system browser if
+// scoped storage / FileProvider restrictions apply.
+func InstallAPK(apkPath, fallbackURL string) error {
+	if err := OpenURL("file://" + apkPath); err == nil {
+		return nil
+	}
+	if fallbackURL != "" {
+		return OpenURL(fallbackURL)
+	}
+	return fmt.Errorf("could not launch APK installer")
+}

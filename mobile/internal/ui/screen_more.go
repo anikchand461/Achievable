@@ -2,13 +2,17 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"sync"
+	"time"
 
 	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
+	"campushive/mobile/internal/updater"
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
@@ -17,7 +21,9 @@ type MoreScreen struct {
 	app  *App
 	list widget.List
 
-	hubBtns [8]widget.Clickable
+	hubBtns    [8]widget.Clickable
+	updChkBtn  widget.Clickable
+	updInstBtn widget.Clickable
 
 	// News
 	mu          sync.Mutex
@@ -151,22 +157,36 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
+	if m.updChkBtn.Clicked(gtx) {
+		m.app.updater.CheckAndDownload(true)
+	}
+	if m.updInstBtn.Clicked(gtx) {
+		if err := m.app.updater.Install(); err != nil {
+			m.app.Toast("Install error: " + err.Error())
+		}
+	}
+
 	th := m.app.th
-	return material.List(th.Mat, &m.list).Layout(gtx, len(items)+1, func(gtx layout.Context, idx int) layout.Dimensions {
+	return material.List(th.Mat, &m.list).Layout(gtx, len(items)+2, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H1(gtx, "More") }),
 					layout.Rigid(layout.Spacer{Height: 4}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.Muted(gtx, "Feeds, bookmarks, submissions, perks, and tools.")
+						return th.Muted(gtx, "Feeds, bookmarks, submissions, perks, and app updates.")
 					}),
 				)
 			})
 		}
-		it := items[idx-1]
+		if idx == 1 {
+			return layout.Inset{Top: 4, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return m.layoutUpdateCard(gtx, th)
+			})
+		}
+		it := items[idx-2]
 		return layout.Inset{Top: 5, Bottom: 5, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return m.hubBtns[idx-1].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return m.hubBtns[idx-2].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return th.Card(gtx, 15, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -183,6 +203,69 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 				})
 			})
 		})
+	})
+}
+
+func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dimensions {
+	st := m.app.updater.State()
+	statusText := fmt.Sprintf("Current version: %s · Checks every 2 days", updater.AppVersion)
+	switch st.Status {
+	case updater.StatusChecking:
+		statusText = "Checking GitHub Releases for updates..."
+	case updater.StatusDownloading:
+		if st.TotalBytes > 0 {
+			statusText = fmt.Sprintf("Downloading %s (%d%%)...", st.LatestVersion, int(st.Progress*100))
+		} else {
+			statusText = fmt.Sprintf("Downloading %s (%.1f MB)...", st.LatestVersion, float64(st.DownloadedBytes)/(1024*1024))
+		}
+	case updater.StatusReady:
+		statusText = fmt.Sprintf("Update %s ready to install!", st.LatestVersion)
+	case updater.StatusUpToDate:
+		statusText = fmt.Sprintf("Up to date (%s)", updater.AppVersion)
+	case updater.StatusError:
+		statusText = "Update check: " + st.Error
+	}
+
+	kids := []layout.FlexChild{
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "App Updates") }),
+						layout.Rigid(layout.Spacer{Height: 2}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, statusText) }),
+					)
+				}),
+				layout.Rigid(layout.Spacer{Width: 8}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					if st.Status == updater.StatusReady {
+						return th.PrimaryBtn(gtx, &m.updInstBtn, "Install")
+					}
+					if st.Status == updater.StatusDownloading || st.Status == updater.StatusChecking {
+						return th.Badge(gtx, "Working...", th.P.BrandSoft, th.P.BrandText)
+					}
+					return th.SecondaryBtn(gtx, &m.updChkBtn, "Check")
+				}),
+			)
+		}),
+	}
+
+	if st.Status == updater.StatusDownloading || st.Status == updater.StatusChecking {
+		gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(40 * time.Millisecond)})
+		frac := st.Progress
+		if st.Status == updater.StatusChecking || st.TotalBytes <= 0 {
+			frac = float32(0.2 + 0.6*(0.5+0.5*math.Sin(float64(gtx.Now.UnixMilli())/240.0)))
+		}
+		kids = append(kids,
+			layout.Rigid(layout.Spacer{Height: 10}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.ProgressBar(gtx, frac)
+			}),
+		)
+	}
+
+	return th.AccentCard(gtx, 14, th.P.Brand, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 	})
 }
 
