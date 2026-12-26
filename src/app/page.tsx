@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Compass, Download, GraduationCap } from "lucide-react";
+import { ArrowRight, Compass, GraduationCap } from "lucide-react";
 import { SHELVES } from "@/data/shelves";
 import { RESOURCES, getThisWeekResources } from "@/data/resources";
 import { HACKATHONS } from "@/data/events";
@@ -19,6 +19,7 @@ import {
 import { StackConstellationSection } from "@/components/StackConstellationSection";
 import { FaqSection } from "@/components/FaqSection";
 import { WelcomeLoginBanner } from "@/components/WelcomeLoginBanner";
+import { AppDownload } from "@/components/AppDownload";
 
 export default function HomePage() {
   const thisWeek = getThisWeekResources().slice(0, 4);
@@ -99,6 +100,11 @@ export default function HomePage() {
             </div>
           ))}
         </section>
+      </ScrollReveal>
+
+      {/* Android app download + app-style preview diagram */}
+      <ScrollReveal>
+        <AppDownload />
       </ScrollReveal>
 
       {/* Open-Source Cheat Sheets & System Design Prep */}

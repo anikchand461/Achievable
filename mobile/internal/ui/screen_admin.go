@@ -7,6 +7,7 @@ import (
 
 	"campushive/mobile/internal/api"
 	"gioui.org/layout"
+	"gioui.org/unit"
 	"gioui.org/widget"
 )
 
@@ -174,10 +175,15 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 			})
 		}
 
+		isLast := idx == total-1
 		if idx <= len(subs) {
 			si := idx - 1
 			s := subs[si]
-			return layout.Inset{Top: 5, Bottom: 5, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			bottom := unit.Dp(5)
+			if isLast {
+				bottom = dockClearance
+			}
+			return layout.Inset{Top: 5, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -206,11 +212,17 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 		}
 
 		if idx == len(subs)+1 {
-			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			bottom := unit.Dp(8)
+			if isLast {
+				bottom = dockClearance
+			}
+			return layout.Inset{Top: 14, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Users") }),
 					layout.Rigid(layout.Spacer{Height: 8}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &ad.searchEd, "Search users by name, email, roll...") }),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.InputBox(gtx, &ad.searchEd, "Search users by name, email, roll...")
+					}),
 				)
 			})
 		}
@@ -221,7 +233,11 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 		if u.RollNumber != nil && *u.RollNumber != "" {
 			roll = *u.RollNumber
 		}
-		return layout.Inset{Top: 5, Bottom: 5, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		bottom := unit.Dp(5)
+		if isLast {
+			bottom = dockClearance
+		}
+		return layout.Inset{Top: 5, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {

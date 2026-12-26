@@ -9,6 +9,10 @@ import (
 	"gioui.org/unit"
 )
 
+// dockClearance is the bottom padding needed so the last item in a scrollable
+// list can be scrolled above the floating bottom navigation dock.
+const dockClearance unit.Dp = 96
+
 func bottomPad(idx, total int) unit.Dp {
 	if idx == total {
 		return 148

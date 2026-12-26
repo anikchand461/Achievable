@@ -24,6 +24,14 @@ function isPublicApi(pathname: string) {
   );
 }
 
+function isPublicPath(pathname: string) {
+  return (
+    PUBLIC_PATHS.has(pathname) ||
+    pathname === "/download" ||
+    pathname.startsWith("/download/")
+  );
+}
+
 function redirectToLogin(request: NextRequest, clearCookie = false) {
   const loginUrl = new URL("/login", request.url);
   const nextPath = `${request.nextUrl.pathname}${request.nextUrl.search}`;
@@ -52,7 +60,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const isApi = pathname.startsWith("/api/");
 
-  if (PUBLIC_PATHS.has(pathname) || (isApi && isPublicApi(pathname))) {
+  if (isPublicPath(pathname) || (isApi && isPublicApi(pathname))) {
     return NextResponse.next();
   }
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LoginClient } from "@/components/LoginClient";
+import { AppDownload } from "@/components/AppDownload";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -12,8 +13,9 @@ export default function LoginPage() {
   );
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16 sm:px-6">
+    <div className="mx-auto max-w-md space-y-6 px-4 py-16 sm:px-6">
       <LoginClient configured={configured} />
+      <AppDownload variant="compact" />
     </div>
   );
 }

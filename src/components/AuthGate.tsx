@@ -11,19 +11,19 @@ import { useSession } from "@/components/AuthProvider";
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { status } = useSession();
-  const isLoginPage = pathname === "/login";
+  const isPublicPage = pathname === "/login" || pathname === "/download";
 
   useEffect(() => {
-    if (isLoginPage || status !== "unauthenticated") return;
+    if (isPublicPage || status !== "unauthenticated") return;
     const nextPath = `${window.location.pathname}${window.location.search}`;
     const loginUrl = new URL("/login", window.location.origin);
     if (nextPath && nextPath !== "/login") {
       loginUrl.searchParams.set("next", nextPath);
     }
     window.location.replace(loginUrl.toString());
-  }, [isLoginPage, status]);
+  }, [isPublicPage, status]);
 
-  if (isLoginPage) {
+  if (isPublicPage) {
     return <>{children}</>;
   }
 
