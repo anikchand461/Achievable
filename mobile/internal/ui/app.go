@@ -14,6 +14,7 @@ import (
 
 	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
+	"campushive/mobile/internal/platform"
 	"campushive/mobile/internal/store"
 	"campushive/mobile/internal/updater"
 	"gioui.org/app"
@@ -71,6 +72,7 @@ type App struct {
 	user        *api.AuthUser
 	checking    bool
 	statusToast string
+	toastStart  time.Time
 	toastUntil  time.Time
 
 	tab       Tab
@@ -100,10 +102,13 @@ type App struct {
 	detailOpenBtn  widget.Clickable
 	detailSaveBtn  widget.Clickable
 	detailList     widget.List
-	installUpdBtn  widget.Clickable
-	dismissUpdBtn  widget.Clickable
-	hideUpdBanner  bool
-	miniGame       *MiniGame
+	installUpdBtn   widget.Clickable
+	dismissUpdBtn   widget.Clickable
+	hideUpdBanner   bool
+	barsSynced      bool
+	lastStatusColor color.NRGBA
+	lastNavColor    color.NRGBA
+	miniGame        *MiniGame
 
 	hbCancel context.CancelFunc
 }
@@ -130,10 +135,6 @@ func NewApp(w *app.Window) *App {
 	a.admin = NewAdminScreen(a)
 	a.updater = updater.New(st, a.Invalidate)
 
-	a.win.Option(
-		app.StatusColor(a.th.P.Surface),
-		app.NavigationColor(a.th.P.Bg),
-	)
 	a.checkSession()
 	a.updater.StartChecks()
 	return a
@@ -143,10 +144,7 @@ func (a *App) SetTheme(m ThemeMode) {
 	a.store.SetThemePreset(m.Preset)
 	a.store.SetDarkMode(m.Dark)
 	a.th = NewThemeFromPreset(m.Preset, m.Dark)
-	a.win.Option(
-		app.StatusColor(a.th.P.Surface),
-		app.NavigationColor(a.th.P.Bg),
-	)
+	a.barsSynced = false
 	a.Toast("Theme: " + m.Label)
 }
 
@@ -159,9 +157,11 @@ func (a *App) Invalidate() {
 }
 
 func (a *App) Toast(msg string) {
+	now := time.Now()
 	a.mu.Lock()
 	a.statusToast = msg
-	a.toastUntil = time.Now().Add(4 * time.Second)
+	a.toastStart = now
+	a.toastUntil = now.Add(2 * time.Second)
 	a.mu.Unlock()
 	a.Invalidate()
 }
@@ -345,19 +345,31 @@ func (a *App) OpenSub(sub SubScreen) {
 }
 
 func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
+	statusCol := a.th.P.Surface
+	if a.User() == nil {
+		statusCol = a.th.P.Bg
+	}
+	navCol := a.th.P.Bg
+	if !a.barsSynced || a.lastStatusColor != statusCol || a.lastNavColor != navCol {
+		a.win.Option(
+			app.StatusColor(statusCol),
+			app.NavigationColor(navCol),
+		)
+		if platform.SetSystemBars(statusCol, navCol) {
+			a.barsSynced = true
+			a.lastStatusColor = statusCol
+			a.lastNavColor = navCol
+		}
+	}
+	// app.NewContext already offsets the ops and shrinks the layout constraints
+	// by the system bar insets (e.Insets). Applying them again here created a
+	// double status-bar gap above the top bar.
 	paint.Fill(gtx.Ops, a.th.P.Bg)
-
-	return layout.Inset{
-		Top:    insets.Top,
-		Bottom: insets.Bottom,
-		Left:   insets.Left,
-		Right:  insets.Right,
-	}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return a.layoutRoot(gtx)
-	})
+	keyboardOpen := insets.Bottom > unit.Dp(80) || gtx.Constraints.Max.Y < gtx.Dp(520)
+	return a.layoutRoot(gtx, keyboardOpen)
 }
 
-func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
+func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimensions {
 
 	// Intercept Android hardware back button and Escape key
 	event.Op(gtx.Ops, a)
@@ -405,7 +417,9 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 	a.mu.Lock()
 	checking := a.checking
 	toast := a.statusToast
-	toastValid := time.Now().Before(a.toastUntil)
+	toastStart := a.toastStart
+	toastUntil := a.toastUntil
+	toastValid := !toastUntil.IsZero() && time.Now().Before(toastUntil)
 	a.mu.Unlock()
 
 	if u == nil {
@@ -470,7 +484,7 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 		}),
 		// Floating Pill Bottom Navigation Dock (hidden when soft keyboard is open)
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-			if gtx.Constraints.Max.Y < gtx.Dp(520) {
+			if keyboardOpen {
 				return layout.Dimensions{}
 			}
 			gtx.Constraints.Min = gtx.Constraints.Max
@@ -482,11 +496,38 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 			if !toastValid || toast == "" {
 				return layout.Dimensions{}
 			}
-			return layout.Inset{Top: 64, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return a.th.CardBg(gtx, 12, a.th.P.Surface2, a.th.P.Brand, func(gtx layout.Context) layout.Dimensions {
-					return a.th.Body(gtx, toast)
+			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(16 * time.Millisecond)})
+			const anim = 220 * time.Millisecond
+			sinceStart := gtx.Now.Sub(toastStart)
+			untilEnd := toastUntil.Sub(gtx.Now)
+			var alpha float32 = 1
+			var slideY int
+			if sinceStart < anim {
+				p := easeOutCubic(float32(sinceStart) / float32(anim))
+				alpha = p
+				slideY = -int(float32(gtx.Dp(14)) * (1 - p))
+			} else if untilEnd < anim {
+				p := easeOutCubic(float32(untilEnd) / float32(anim))
+				alpha = p
+				slideY = -int(float32(gtx.Dp(14)) * (1 - p))
+			}
+			bg := a.th.P.Surface2
+			bg.A = uint8(float32(bg.A) * alpha)
+			border := a.th.P.Brand
+			border.A = uint8(float32(border.A) * alpha)
+			fg := a.th.P.Text
+			fg.A = uint8(float32(fg.A) * alpha)
+
+			tr := op.Offset(image.Pt(0, slideY)).Push(gtx.Ops)
+			dims := layout.Inset{Top: 62, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return a.th.CardBg(gtx, 11, bg, border, func(gtx layout.Context) layout.Dimensions {
+					l := material.Label(a.th.Mat, unit.Sp(13), toast)
+					l.Color = fg
+					return l.Layout(gtx)
 				})
 			})
+			tr.Pop()
+			return dims
 		}),
 	)
 }

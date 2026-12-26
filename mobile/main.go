@@ -5,6 +5,7 @@ import (
 	"os"
 	"runtime"
 
+	"campushive/mobile/internal/platform"
 	"campushive/mobile/internal/ui"
 	"gioui.org/app"
 	"gioui.org/op"
@@ -33,7 +34,9 @@ func run(w *app.Window) error {
 	application := ui.NewApp(w)
 	var ops op.Ops
 	for {
-		switch e := w.Event().(type) {
+		ev := w.Event()
+		platform.HandleWindowEvent(ev)
+		switch e := ev.(type) {
 		case app.DestroyEvent:
 			return e.Err
 		case app.FrameEvent:

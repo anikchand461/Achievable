@@ -98,15 +98,120 @@ static int install_android_apk(JavaVM *vm, jobject ctx, const char *path_str) {
 	}
 	return err;
 }
+
+static int apply_system_bars(
+	JavaVM *vm,
+	jobject ctx,
+	jobject view,
+	jint status_argb,
+	jint nav_argb,
+	jboolean light_status,
+	jboolean light_nav) {
+	if (view == NULL) {
+		return -1;
+	}
+	JNIEnv *env = NULL;
+	int attached = 0;
+	if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+		if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) {
+			return -1;
+		}
+		attached = 1;
+	}
+
+	jclass ctx_cls = (*env)->GetObjectClass(env, ctx);
+	jmethodID get_cl = (*env)->GetMethodID(env, ctx_cls, "getClassLoader", "()Ljava/lang/ClassLoader;");
+	jobject cl = (*env)->CallObjectMethod(env, ctx, get_cl);
+
+	jclass cl_cls = (*env)->FindClass(env, "java/lang/ClassLoader");
+	jmethodID load_cls = (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+	jstring jcls_name = (*env)->NewStringUTF(env, "com.campushive.app.SystemBars");
+	jclass bars_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, jcls_name);
+
+	int err = 0;
+	if ((*env)->ExceptionCheck(env) || bars_cls == NULL) {
+		(*env)->ExceptionClear(env);
+		err = -2;
+	} else {
+		jmethodID apply_mid = (*env)->GetStaticMethodID(env, bars_cls, "apply", "(Landroid/view/View;IIZZ)V");
+		if (apply_mid == NULL) {
+			(*env)->ExceptionClear(env);
+			err = -3;
+		} else {
+			(*env)->CallStaticVoidMethod(env, bars_cls, apply_mid, view, status_argb, nav_argb, light_status, light_nav);
+			if ((*env)->ExceptionCheck(env)) {
+				(*env)->ExceptionClear(env);
+				err = -4;
+			}
+		}
+		(*env)->DeleteLocalRef(env, bars_cls);
+	}
+
+	(*env)->DeleteLocalRef(env, jcls_name);
+	(*env)->DeleteLocalRef(env, cl_cls);
+	(*env)->DeleteLocalRef(env, cl);
+	(*env)->DeleteLocalRef(env, ctx_cls);
+
+	if (attached) {
+		(*vm)->DetachCurrentThread(vm);
+	}
+	return err;
+}
 */
 import "C"
 
 import (
 	"fmt"
+	"image/color"
+	"sync/atomic"
 	"unsafe"
 
 	"gioui.org/app"
 )
+
+var currentAndroidView atomic.Uintptr
+
+// HandleWindowEvent captures the active Android GioView from AndroidViewEvent.
+func HandleWindowEvent(ev any) {
+	if ave, ok := ev.(app.AndroidViewEvent); ok {
+		currentAndroidView.Store(ave.View)
+	}
+}
+
+func argbColor(c color.NRGBA) C.jint {
+	return C.jint(int32(uint32(c.A)<<24 | uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B)))
+}
+
+func isLightColor(c color.NRGBA) C.jboolean {
+	lum := 0.299*float64(c.R) + 0.587*float64(c.G) + 0.114*float64(c.B)
+	if lum > 128 {
+		return C.JNI_TRUE
+	}
+	return C.JNI_FALSE
+}
+
+// SetSystemBars applies Android status & navigation bar colors on the UI thread.
+func SetSystemBars(status, nav color.NRGBA) bool {
+	viewPtr := currentAndroidView.Load()
+	if viewPtr == 0 {
+		return false
+	}
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return false
+	}
+	rc := C.apply_system_bars(
+		vm,
+		ctx,
+		(C.jobject)(unsafe.Pointer(viewPtr)),
+		argbColor(status),
+		argbColor(nav),
+		isLightColor(status),
+		isLightColor(nav),
+	)
+	return rc == 0
+}
 
 // OpenURL opens the given URL using an Android ACTION_VIEW Intent.
 func OpenURL(rawURL string) error {

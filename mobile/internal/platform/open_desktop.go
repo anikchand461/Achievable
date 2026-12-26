@@ -3,9 +3,16 @@
 package platform
 
 import (
+	"image/color"
 	"os/exec"
 	"runtime"
 )
+
+// HandleWindowEvent is a no-op on desktop platforms.
+func HandleWindowEvent(any) {}
+
+// SetSystemBars is a no-op on desktop platforms.
+func SetSystemBars(_, _ color.NRGBA) bool { return true }
 
 // OpenURL opens the given URL in the host OS's default browser.
 func OpenURL(rawURL string) error {
