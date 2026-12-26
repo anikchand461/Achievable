@@ -18,6 +18,7 @@ import {
 } from "@/components/AchiMotionSections";
 import { StackConstellationSection } from "@/components/StackConstellationSection";
 import { FaqSection } from "@/components/FaqSection";
+import { WelcomeLoginBanner } from "@/components/WelcomeLoginBanner";
 
 export default function HomePage() {
   const thisWeek = getThisWeekResources().slice(0, 4);
@@ -69,19 +70,14 @@ export default function HomePage() {
               <GraduationCap className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
               <span>Open Campus Hub</span>
             </Link>
-            <a
-              href="https://github.com/sujitkr268/Achievable/releases/latest/download/CampusHive.apk"
-              download="CampusHive.apk"
-              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-6 py-3 text-sm font-medium text-foreground hover:border-emerald-500/40 hover:bg-surface-2 transition-all"
-            >
-              <Download className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />
-              <span>Android APK</span>
-            </a>
           </div>
         </div>
 
         <HeroWorkspacePreview />
       </section>
+
+      {/* Animated First-Login Welcome Banner */}
+      <WelcomeLoginBanner />
 
       {/* Stack Marquee */}
       <StackMarquee />
@@ -102,6 +98,65 @@ export default function HomePage() {
               <div className="text-xs text-muted-foreground">{stat.label}</div>
             </div>
           ))}
+        </section>
+      </ScrollReveal>
+
+      {/* Open-Source Cheat Sheets & System Design Prep */}
+      <ScrollReveal>
+        <section className="rounded-3xl border border-line bg-surface/60 p-6 sm:p-8 space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1">
+              <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                Free Cheat Sheets &amp; System Design Prep
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Open-source quick references for coding, architecture, and placement interviews.
+              </p>
+            </div>
+            <Link
+              href="/cheatsheets"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-text hover:underline"
+            >
+              <span>Browse all 15+ sheets</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                title: "System Design Primer",
+                tag: "Architecture",
+                href: "https://github.com/donnemartin/system-design-primer",
+              },
+              {
+                title: "Developer Roadmaps",
+                tag: "roadmap.sh",
+                href: "https://roadmap.sh",
+              },
+              {
+                title: "Tech Interview Handbook",
+                tag: "Placement Prep",
+                href: "https://github.com/yangshun/tech-interview-handbook",
+              },
+              {
+                title: "QuickRef Cheat Sheets",
+                tag: "Python · C++ · SQL · Git",
+                href: "/cheatsheets",
+              },
+            ].map((item) => (
+              <Link
+                key={item.title}
+                href={item.href}
+                target={item.href.startsWith("http") ? "_blank" : undefined}
+                rel={item.href.startsWith("http") ? "noopener noreferrer" : undefined}
+                className="rounded-2xl border border-line bg-surface p-4 hover:border-indigo-500/40 hover:bg-surface-2 transition-colors"
+              >
+                <div className="text-sm font-semibold text-foreground">{item.title}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{item.tag}</div>
+              </Link>
+            ))}
+          </div>
         </section>
       </ScrollReveal>
 

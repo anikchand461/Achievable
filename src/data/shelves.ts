@@ -102,12 +102,6 @@ export const SHELVES: Shelf[] = [
     description: "First PRs, GSoC, LFX, hackathons",
     group: "Career",
   },
-  {
-    slug: "hit-makaut",
-    name: "HIT & MAKAUT Core",
-    description: "PYQs, NPTEL MOOCs, MAR points, semester notes",
-    group: "Foundations",
-  },
 ];
 
 export function getShelfBySlug(slug: string): Shelf | undefined {
