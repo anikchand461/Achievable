@@ -1197,3 +1197,146 @@ async def list_dev_news(_: dict = Depends(require_user)):
         _news_cache["payload"] = result
         _news_cache["expires_at"] = now_ts + _NEWS_CACHE_TTL_SECONDS
     return result
+
+
+_library_cache: dict[str, tuple[float, dict]] = {}
+_LIBRARY_CACHE_TTL_SECONDS = 3600
+
+
+async def _fetch_openlibrary_books(client: httpx.AsyncClient, q: str) -> list[dict]:
+    try:
+        res = await client.get(
+            "https://openlibrary.org/search.json",
+            params={"q": q, "has_fulltext": "true", "limit": "15"},
+            headers={"User-Agent": "CampusHive-Library"},
+        )
+        if res.status_code != 200:
+            return []
+        items = []
+        for doc in res.json().get("docs") or []:
+            title = str(doc.get("title") or "").strip()
+            if not title:
+                continue
+            ia_list = doc.get("ia") or []
+            ia_id = str(ia_list[0]).strip() if ia_list else ""
+            key = str(doc.get("key") or "")
+            if not ia_id and not key:
+                continue
+            authors = ", ".join(str(a) for a in (doc.get("author_name") or [])[:2]) or "Open Library"
+            cover_i = doc.get("cover_i")
+            cover_url = f"https://covers.openlibrary.org/b/id/{cover_i}-M.jpg" if cover_i else ""
+            read_url = f"https://archive.org/details/{ia_id}" if ia_id else f"https://openlibrary.org{key}"
+            embed_url = f"https://archive.org/embed/{ia_id}" if ia_id else ""
+            items.append(
+                {
+                    "id": f"ol-{ia_id or key}",
+                    "title": title,
+                    "authors": authors,
+                    "year": str(doc.get("first_publish_year") or ""),
+                    "source": "Open Library",
+                    "coverUrl": cover_url,
+                    "readUrl": read_url,
+                    "embedUrl": embed_url,
+                    "subjects": [str(s) for s in (doc.get("subject") or [])[:3]],
+                }
+            )
+        return items
+    except Exception:
+        return []
+
+
+async def _fetch_doab_books(client: httpx.AsyncClient, q: str) -> list[dict]:
+    try:
+        res = await client.get(
+            "https://directory.doabooks.org/rest/search",
+            params={"query": q, "expand": "metadata,bitstreams"},
+            headers={"User-Agent": "CampusHive-Library", "Accept": "application/json"},
+        )
+        if res.status_code != 200:
+            return []
+        raw = res.json()
+        if not isinstance(raw, list):
+            return []
+        items = []
+        for entry in raw[:12]:
+            title = str(entry.get("name") or "").strip()
+            handle = str(entry.get("handle") or "").strip()
+            if not title:
+                continue
+            meta = entry.get("metadata") or []
+            authors = []
+            year = ""
+            for m in meta:
+                k = str(m.get("key") or "")
+                v = str(m.get("value") or "").strip()
+                if not v:
+                    continue
+                if "contributor" in k and len(authors) < 2:
+                    authors.append(v)
+                elif k == "dc.date.issued" and not year:
+                    year = v[:4]
+            pdf_url = ""
+            for bs in entry.get("bitstreams") or []:
+                b_name = str(bs.get("name") or "").lower()
+                retrieve = str(bs.get("retrieveLink") or "")
+                if retrieve and (b_name.endswith(".pdf") or "pdf" in str(bs.get("mimeType") or "").lower()):
+                    pdf_url = f"https://directory.doabooks.org{retrieve}"
+                    break
+            read_url = pdf_url or (f"https://directory.doabooks.org/handle/{handle}" if handle else "")
+            if not read_url:
+                continue
+            items.append(
+                {
+                    "id": f"doab-{entry.get('uuid') or handle}",
+                    "title": title,
+                    "authors": ", ".join(authors) or "DOAB Open Access",
+                    "year": year,
+                    "source": "DOAB Open Access",
+                    "coverUrl": "",
+                    "readUrl": read_url,
+                    "embedUrl": pdf_url,
+                    "subjects": ["Academic", "Open Access"],
+                }
+            )
+        return items
+    except Exception:
+        return []
+
+
+@app.get("/api/library")
+async def search_library(q: str = Query(default="algorithms", min_length=2, max_length=80)):
+    norm_q = " ".join(q.strip().split())
+    cache_key = norm_q.lower()
+    now_ts = datetime.now(timezone.utc).timestamp()
+    cached = _library_cache.get(cache_key)
+    if cached and now_ts < cached[0]:
+        return cached[1]
+
+    async with httpx.AsyncClient(timeout=8.0) as client:
+        ol_books, doab_books = await asyncio.gather(
+            _fetch_openlibrary_books(client, norm_q),
+            _fetch_doab_books(client, norm_q),
+        )
+
+    merged: list[dict] = []
+    seen_titles: set[str] = set()
+    for book in doab_books + ol_books:
+        t_key = book["title"].lower()[:60]
+        if t_key not in seen_titles:
+            seen_titles.add(t_key)
+            merged.append(book)
+
+    # Lightweight relevance ranking (title match > author match > embeddable reader)
+    q_tokens = [tok for tok in cache_key.split(" ") if len(tok) > 1]
+
+    def _score(b: dict) -> tuple[int, int]:
+        t = b["title"].lower()
+        a = b["authors"].lower()
+        pts = sum(3 for tok in q_tokens if tok in t) + sum(1 for tok in q_tokens if tok in a)
+        return (pts, 1 if b["embedUrl"] else 0)
+
+    merged.sort(key=_score, reverse=True)
+    result = {"query": norm_q, "books": merged[:24]}
+    if merged:
+        _library_cache[cache_key] = (now_ts + _LIBRARY_CACHE_TTL_SECONDS, result)
+    return result

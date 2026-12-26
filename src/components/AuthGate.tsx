@@ -17,7 +17,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     pathname === "/download" ||
     pathname === "/cheatsheets" ||
     pathname === "/research" ||
-    pathname === "/sgpa";
+    pathname === "/sgpa" ||
+    pathname === "/library";
 
   useEffect(() => {
     if (isPublicPage || status !== "unauthenticated") return;

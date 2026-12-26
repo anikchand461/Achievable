@@ -1,0 +1,299 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { ArrowUpRight, BookOpen, Library, Search, X } from "lucide-react";
+
+interface LibraryBook {
+  id: string;
+  title: string;
+  authors: string;
+  year: string;
+  source: string;
+  coverUrl: string;
+  readUrl: string;
+  embedUrl: string;
+  subjects: string[];
+}
+
+const TOPICS = [
+  "Algorithms",
+  "Operating Systems",
+  "Database Systems",
+  "Computer Networks",
+  "Machine Learning",
+  "Digital Electronics",
+  "Engineering Mathematics",
+];
+
+function fuzzyMatchScore(text: string, query: string): number {
+  const t = text.toLowerCase();
+  const q = query.trim().toLowerCase();
+  if (!q) return 1;
+  if (t.includes(q)) return 10;
+  // Subsequence fuzzy score for typo tolerance
+  let qi = 0;
+  for (let ti = 0; ti < t.length && qi < q.length; ti++) {
+    if (t[ti] === q[qi]) qi++;
+  }
+  return qi === q.length ? 5 : 0;
+}
+
+export default function LibraryPage() {
+  const [topic, setTopic] = useState("Algorithms");
+  const [searchInput, setSearchInput] = useState("Algorithms");
+  const [filterText, setFilterText] = useState("");
+  const [books, setBooks] = useState<LibraryBook[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errMsg, setErrMsg] = useState("");
+  const [activeBook, setActiveBook] = useState<LibraryBook | null>(null);
+
+  const loadBooks = async (q: string) => {
+    const clean = q.trim();
+    if (clean.length < 2) return;
+    setLoading(true);
+    setErrMsg("");
+    try {
+      const res = await fetch(`/api/library?q=${encodeURIComponent(clean)}`);
+      const data = await res.json();
+      setBooks(Array.isArray(data.books) ? data.books : []);
+      if (data.error) setErrMsg(data.error);
+    } catch {
+      setErrMsg("Could not load books right now. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadBooks("Algorithms");
+  }, []);
+
+  const displayedBooks = useMemo(() => {
+    const q = filterText.trim();
+    if (!q) return books;
+    return books
+      .map((b) => ({
+        book: b,
+        score:
+          fuzzyMatchScore(b.title, q) * 2 +
+          fuzzyMatchScore(b.authors, q) +
+          fuzzyMatchScore(b.subjects.join(" "), q),
+      }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((x) => x.book);
+  }, [books, filterText]);
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    setTopic("");
+    setFilterText("");
+    loadBooks(searchInput);
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-8">
+      <div className="space-y-3">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Link href="/" className="hover:text-foreground">
+            Home
+          </Link>
+          <span>/</span>
+          <span className="text-foreground">Engineering Library</span>
+        </div>
+
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              Open-Access Engineering Library
+            </h1>
+            <p className="max-w-2xl text-sm text-muted-foreground sm:text-base">
+              Search and read free, legal open-access engineering textbooks from
+              DOAB and Open Library right inside CampusHive.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+            <Library className="h-3.5 w-3.5" />
+            DOAB + Open Library
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <form onSubmit={handleSearch} className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search any engineering book or subject (e.g. Data Structures, Signals, Thermodynamics)..."
+              className="w-full rounded-full border border-line bg-surface py-2.5 pl-10 pr-4 text-sm text-foreground placeholder:text-muted-foreground focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-95 cursor-pointer"
+          >
+            Search Library
+          </button>
+          <input
+            type="text"
+            value={filterText}
+            onChange={(e) => setFilterText(e.target.value)}
+            placeholder="Fuzzy filter results..."
+            className="w-full sm:w-52 rounded-full border border-line bg-surface-2 px-4 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-indigo-500 focus:outline-none"
+          />
+        </form>
+
+        <div className="flex flex-wrap gap-2">
+          {TOPICS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => {
+                setTopic(t);
+                setSearchInput(t);
+                setFilterText("");
+                loadBooks(t);
+              }}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                topic === t
+                  ? "bg-foreground text-background"
+                  : "border border-line bg-surface text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {errMsg && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-500">
+          {errMsg}
+        </div>
+      )}
+
+      {loading ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-44 animate-pulse rounded-2xl border border-line bg-surface"
+            />
+          ))}
+        </div>
+      ) : displayedBooks.length === 0 ? (
+        <div className="rounded-2xl border border-line bg-surface p-8 text-center text-sm text-muted-foreground">
+          No open-access books matched that query. Try another engineering subject.
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {displayedBooks.map((book) => (
+            <button
+              key={book.id}
+              type="button"
+              onClick={() => setActiveBook(book)}
+              className="group flex gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition-all hover:border-indigo-500/40 hover:bg-surface-2 cursor-pointer"
+            >
+              {book.coverUrl ? (
+                <img
+                  src={book.coverUrl}
+                  alt={book.title}
+                  className="h-28 w-20 shrink-0 rounded-lg object-cover bg-surface-2"
+                />
+              ) : (
+                <div className="flex h-28 w-20 shrink-0 items-center justify-center rounded-lg border border-line bg-surface-2 text-brand-text">
+                  <BookOpen className="h-6 w-6" />
+                </div>
+              )}
+
+              <div className="flex min-w-0 flex-1 flex-col justify-between">
+                <div className="space-y-1">
+                  <h2 className="line-clamp-2 text-sm font-semibold text-foreground group-hover:text-brand-text">
+                    {book.title}
+                  </h2>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {book.authors}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 text-[11px]">
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 font-medium text-emerald-600 dark:text-emerald-400">
+                    {book.source}
+                  </span>
+                  {book.year && (
+                    <span className="font-mono text-muted-foreground">{book.year}</span>
+                  )}
+                </div>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {activeBook && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setActiveBook(null)}
+        >
+          <div
+            className="animate-pop-in flex h-[85vh] w-full max-w-4xl flex-col rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-lift)] space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-emerald-500">
+                  {activeBook.source} {activeBook.year ? `· ${activeBook.year}` : ""}
+                </div>
+                <h2 className="truncate text-lg font-semibold text-foreground">
+                  {activeBook.title}
+                </h2>
+                <p className="truncate text-xs text-muted-foreground">
+                  {activeBook.authors}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={activeBook.readUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground"
+                >
+                  <span>Open Full Book</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setActiveBook(null)}
+                  aria-label="Close reader"
+                  className="rounded-full border border-line bg-surface-2 p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {activeBook.embedUrl ? (
+              <iframe
+                src={activeBook.embedUrl}
+                title={activeBook.title}
+                className="w-full flex-1 rounded-2xl border border-line bg-black"
+              />
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border border-line bg-surface-2 p-6 text-center">
+                <BookOpen className="h-8 w-8 text-brand-text" />
+                <p className="max-w-md text-sm text-muted-foreground">
+                  This open-access book opens directly on {activeBook.source}. Click
+                  &ldquo;Open Full Book&rdquo; above to read or download.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
