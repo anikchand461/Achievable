@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUpRight, Columns2, PenTool } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowUpRight, Columns2, EyeOff, PenTool, Play } from "lucide-react";
 
 type SplitRatio = "65-35" | "75-25" | "50-50";
 
@@ -17,10 +17,39 @@ const RATIO_OPTIONS: { id: SplitRatio; label: string; videoCols: string; noteCol
 ];
 
 export function LectureWorkspace({ playlistId, title }: LectureWorkspaceProps) {
+  const [playerOpen, setPlayerOpen] = useState(true);
   const [splitOpen, setSplitOpen] = useState(false);
   const [ratio, setRatio] = useState<SplitRatio>("65-35");
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && splitOpen) {
+        setSplitOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [splitOpen]);
+
   const activeRatio = RATIO_OPTIONS.find((r) => r.id === ratio) ?? RATIO_OPTIONS[0];
+
+  if (!playerOpen) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface-2 p-4">
+        <span className="text-xs text-muted-foreground">
+          Lecture player closed. Reopen anytime to continue watching inside CampusHive.
+        </span>
+        <button
+          type="button"
+          onClick={() => setPlayerOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-95 cursor-pointer"
+        >
+          <Play className="h-3.5 w-3.5" />
+          <span>Reopen Lecture</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -66,6 +95,17 @@ export function LectureWorkspace({ playlistId, title }: LectureWorkspaceProps) {
           >
             {splitOpen ? <Columns2 className="h-3.5 w-3.5" /> : <PenTool className="h-3.5 w-3.5" />}
             <span>{splitOpen ? "Close Side Notes" : "Open Side-by-Side Notes"}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setSplitOpen(false);
+              setPlayerOpen(false);
+            }}
+            className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <EyeOff className="h-3.5 w-3.5" />
+            <span>Close Lecture</span>
           </button>
         </div>
       </div>
