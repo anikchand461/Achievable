@@ -361,27 +361,12 @@ func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
 			a.lastNavColor = navCol
 		}
 	}
+	// app.NewContext already offsets the ops and shrinks the layout constraints
+	// by the system bar insets (e.Insets). Applying them again here created a
+	// double status-bar gap above the top bar.
 	paint.Fill(gtx.Ops, a.th.P.Bg)
-	if insets.Top > 0 {
-		fillBox(gtx, image.Pt(gtx.Constraints.Max.X, gtx.Dp(insets.Top)), 0, statusCol)
-	}
-
-	// When the soft keyboard is open with adjustResize, Android already shrinks
-	// the window height; ignore large IME bottom insets to avoid double-padding.
 	keyboardOpen := insets.Bottom > unit.Dp(80) || gtx.Constraints.Max.Y < gtx.Dp(520)
-	bottomInset := insets.Bottom
-	if insets.Bottom > unit.Dp(80) {
-		bottomInset = 0
-	}
-
-	return layout.Inset{
-		Top:    insets.Top,
-		Bottom: bottomInset,
-		Left:   insets.Left,
-		Right:  insets.Right,
-	}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return a.layoutRoot(gtx, keyboardOpen)
-	})
+	return a.layoutRoot(gtx, keyboardOpen)
 }
 
 func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimensions {
