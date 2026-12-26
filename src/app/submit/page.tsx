@@ -101,7 +101,8 @@ export default function SubmitPage() {
           </h1>
           <p className="max-w-2xl text-base text-muted-foreground">
             Found something genuinely useful? Send it in. Free, freemium, and
-            worth-it paid resources are all welcome.
+            worth-it paid resources are all welcome — once approved, your name
+            will be displayed on the resource for contributor credit.
           </p>
         </div>
 
