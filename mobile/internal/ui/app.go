@@ -71,6 +71,7 @@ type App struct {
 	user        *api.AuthUser
 	checking    bool
 	statusToast string
+	toastStart  time.Time
 	toastUntil  time.Time
 
 	tab       Tab
@@ -159,9 +160,11 @@ func (a *App) Invalidate() {
 }
 
 func (a *App) Toast(msg string) {
+	now := time.Now()
 	a.mu.Lock()
 	a.statusToast = msg
-	a.toastUntil = time.Now().Add(4 * time.Second)
+	a.toastStart = now
+	a.toastUntil = now.Add(2 * time.Second)
 	a.mu.Unlock()
 	a.Invalidate()
 }
@@ -408,7 +411,9 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 	a.mu.Lock()
 	checking := a.checking
 	toast := a.statusToast
-	toastValid := time.Now().Before(a.toastUntil)
+	toastStart := a.toastStart
+	toastUntil := a.toastUntil
+	toastValid := !toastUntil.IsZero() && time.Now().Before(toastUntil)
 	a.mu.Unlock()
 
 	if u == nil {
@@ -485,11 +490,38 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 			if !toastValid || toast == "" {
 				return layout.Dimensions{}
 			}
-			return layout.Inset{Top: 64, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return a.th.CardBg(gtx, 12, a.th.P.Surface2, a.th.P.Brand, func(gtx layout.Context) layout.Dimensions {
-					return a.th.Body(gtx, toast)
+			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(16 * time.Millisecond)})
+			const anim = 220 * time.Millisecond
+			sinceStart := gtx.Now.Sub(toastStart)
+			untilEnd := toastUntil.Sub(gtx.Now)
+			var alpha float32 = 1
+			var slideY int
+			if sinceStart < anim {
+				p := easeOutCubic(float32(sinceStart) / float32(anim))
+				alpha = p
+				slideY = -int(float32(gtx.Dp(14)) * (1 - p))
+			} else if untilEnd < anim {
+				p := easeOutCubic(float32(untilEnd) / float32(anim))
+				alpha = p
+				slideY = -int(float32(gtx.Dp(14)) * (1 - p))
+			}
+			bg := a.th.P.Surface2
+			bg.A = uint8(float32(bg.A) * alpha)
+			border := a.th.P.Brand
+			border.A = uint8(float32(border.A) * alpha)
+			fg := a.th.P.Text
+			fg.A = uint8(float32(fg.A) * alpha)
+
+			tr := op.Offset(image.Pt(0, slideY)).Push(gtx.Ops)
+			dims := layout.Inset{Top: 62, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return a.th.CardBg(gtx, 11, bg, border, func(gtx layout.Context) layout.Dimensions {
+					l := material.Label(a.th.Mat, unit.Sp(13), toast)
+					l.Color = fg
+					return l.Layout(gtx)
 				})
 			})
+			tr.Pop()
+			return dims
 		}),
 	)
 }
