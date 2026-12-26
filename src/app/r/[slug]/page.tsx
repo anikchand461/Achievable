@@ -10,6 +10,7 @@ import { getShelfBySlug } from "@/data/shelves";
 import { SaveButton } from "@/components/SaveButton";
 import { ResourceCard } from "@/components/ResourceCard";
 import { ResourcePreviewSvg } from "@/components/ResourcePreviewSvg";
+import { CourseStudyTracker } from "@/components/CourseStudyTracker";
 
 export function generateStaticParams() {
   return RESOURCES.map((r) => ({ slug: r.slug }));
@@ -126,6 +127,12 @@ export default async function ResourceDetailPage({
             </a>
             <SaveButton slug={resource.slug} title={resource.title} />
           </div>
+
+          <CourseStudyTracker
+            slug={resource.slug}
+            title={resource.title}
+            totalLectures={resource.totalLectures}
+          />
 
           <div className="border-t border-line pt-6 space-y-5">
             <div className="space-y-2">
