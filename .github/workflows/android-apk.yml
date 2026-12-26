@@ -70,8 +70,6 @@ jobs:
 
       - name: Build CampusHive Android AAR
         working-directory: mobile
-        env:
-          PATH: ${{ env.PATH }}:${{ runner.home }}/go/bin
         run: |
           mkdir -p android/app/libs
           "$(go env GOPATH)/bin/gogio" -target android -buildmode archive -arch arm64 \
