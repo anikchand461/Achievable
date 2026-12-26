@@ -95,7 +95,7 @@ export default async function ResourceDetailPage({
           {resource.embedPlaylistId ? (
             <div className="overflow-hidden rounded-2xl border border-line bg-black">
               <iframe
-                src={`https://www.youtube-nocookie.com/embed/videoseries?list=${resource.embedPlaylistId}`}
+                src={`https://www.youtube.com/embed/videoseries?list=${resource.embedPlaylistId}`}
                 title={resource.title}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
