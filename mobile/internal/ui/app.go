@@ -14,6 +14,7 @@ import (
 
 	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
+	"campushive/mobile/internal/platform"
 	"campushive/mobile/internal/store"
 	"campushive/mobile/internal/updater"
 	"gioui.org/app"
@@ -101,11 +102,13 @@ type App struct {
 	detailOpenBtn  widget.Clickable
 	detailSaveBtn  widget.Clickable
 	detailList     widget.List
-	installUpdBtn  widget.Clickable
-	dismissUpdBtn  widget.Clickable
-	hideUpdBanner  bool
-	barsSynced     bool
-	miniGame       *MiniGame
+	installUpdBtn   widget.Clickable
+	dismissUpdBtn   widget.Clickable
+	hideUpdBanner   bool
+	barsSynced      bool
+	lastStatusColor color.NRGBA
+	lastNavColor    color.NRGBA
+	miniGame        *MiniGame
 
 	hbCancel context.CancelFunc
 }
@@ -132,10 +135,6 @@ func NewApp(w *app.Window) *App {
 	a.admin = NewAdminScreen(a)
 	a.updater = updater.New(st, a.Invalidate)
 
-	a.win.Option(
-		app.StatusColor(a.th.P.Surface),
-		app.NavigationColor(a.th.P.Bg),
-	)
 	a.checkSession()
 	a.updater.StartChecks()
 	return a
@@ -145,10 +144,7 @@ func (a *App) SetTheme(m ThemeMode) {
 	a.store.SetThemePreset(m.Preset)
 	a.store.SetDarkMode(m.Dark)
 	a.th = NewThemeFromPreset(m.Preset, m.Dark)
-	a.win.Option(
-		app.StatusColor(a.th.P.Surface),
-		app.NavigationColor(a.th.P.Bg),
-	)
+	a.barsSynced = false
 	a.Toast("Theme: " + m.Label)
 }
 
@@ -349,16 +345,25 @@ func (a *App) OpenSub(sub SubScreen) {
 }
 
 func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
-	if !a.barsSynced {
-		a.barsSynced = true
+	statusCol := a.th.P.Surface
+	if a.User() == nil {
+		statusCol = a.th.P.Bg
+	}
+	navCol := a.th.P.Bg
+	if !a.barsSynced || a.lastStatusColor != statusCol || a.lastNavColor != navCol {
 		a.win.Option(
-			app.StatusColor(a.th.P.Surface),
-			app.NavigationColor(a.th.P.Bg),
+			app.StatusColor(statusCol),
+			app.NavigationColor(navCol),
 		)
+		if platform.SetSystemBars(statusCol, navCol) {
+			a.barsSynced = true
+			a.lastStatusColor = statusCol
+			a.lastNavColor = navCol
+		}
 	}
 	paint.Fill(gtx.Ops, a.th.P.Bg)
 	if insets.Top > 0 {
-		fillBox(gtx, image.Pt(gtx.Constraints.Max.X, gtx.Dp(insets.Top)), 0, a.th.P.Surface)
+		fillBox(gtx, image.Pt(gtx.Constraints.Max.X, gtx.Dp(insets.Top)), 0, statusCol)
 	}
 
 	// When the soft keyboard is open with adjustResize, Android already shrinks
