@@ -536,6 +536,16 @@ func (t *Theme) InputBox(gtx layout.Context, ed *widget.Editor, hint string) lay
 	)
 }
 
+// HList renders a horizontal chip/tab strip without a visible scrollbar.
+func (t *Theme) HList(gtx layout.Context, l *widget.List, count int, elem layout.ListElement) layout.Dimensions {
+	ls := material.List(t.Mat, l)
+	ls.AnchorStrategy = material.Overlay
+	ls.ScrollbarStyle.Track.Color = color.NRGBA{}
+	ls.ScrollbarStyle.Indicator.Color = color.NRGBA{}
+	ls.ScrollbarStyle.Indicator.MinorWidth = 0
+	return ls.Layout(gtx, count, elem)
+}
+
 // List renders a vertical list with a thin, subtle 3.5dp overlay scrollbar.
 func (t *Theme) List(gtx layout.Context, l *widget.List, count int, elem layout.ListElement) layout.Dimensions {
 	ls := material.List(t.Mat, l)

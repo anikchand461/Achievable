@@ -4,6 +4,10 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"image/color"
+	_ "image/jpeg"
+	_ "image/png"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -20,7 +24,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
-	"gioui.org/text"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
@@ -81,6 +84,11 @@ type App struct {
 	backBtn   widget.Clickable
 	avatarBtn widget.Clickable
 
+	avatarMu     sync.Mutex
+	avatarURL    string
+	avatarImg    paint.ImageOp
+	avatarLoaded bool
+
 	login      *LoginScreen
 	explore    *ExploreScreen
 	paths      *PathsScreen
@@ -127,7 +135,7 @@ func NewApp(w *app.Window) *App {
 		app.NavigationColor(a.th.P.Surface),
 	)
 	a.checkSession()
-	a.updater.MaybeAutoCheck()
+	a.updater.StartChecks()
 	return a
 }
 
@@ -190,10 +198,41 @@ func (a *App) checkSession() {
 }
 
 func (a *App) onAuthenticated() {
+	if u := a.User(); u != nil && u.Image != nil && *u.Image != "" {
+		a.loadAvatar(*u.Image)
+	}
 	a.startHeartbeat()
 	a.explore.LoadSubmissions()
 	a.campus.LoadAll()
 	a.hackathons.LoadLive()
+}
+
+func (a *App) loadAvatar(rawURL string) {
+	a.avatarMu.Lock()
+	if rawURL == "" || a.avatarURL == rawURL {
+		a.avatarMu.Unlock()
+		return
+	}
+	a.avatarURL = rawURL
+	a.avatarMu.Unlock()
+
+	go func() {
+		cl := &http.Client{Timeout: 10 * time.Second}
+		resp, err := cl.Get(rawURL)
+		if err != nil {
+			return
+		}
+		defer resp.Body.Close()
+		img, _, err := image.Decode(resp.Body)
+		if err != nil {
+			return
+		}
+		a.avatarMu.Lock()
+		a.avatarImg = paint.NewImageOp(img)
+		a.avatarLoaded = true
+		a.avatarMu.Unlock()
+		a.Invalidate()
+	}()
 }
 
 func (a *App) startHeartbeat() {
@@ -409,29 +448,6 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return a.layoutTopBar(gtx, u)
 				}),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					ust := a.updater.State()
-					if ust.Status != updater.StatusAvailable || a.hideUpdBanner || a.tab != TabExplore || a.sub != SubNone {
-						return layout.Dimensions{}
-					}
-					return layout.Inset{Top: 6, Bottom: 2, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return a.th.CardBg(gtx, 10, a.th.P.SuccessSoft, a.th.P.Success, func(gtx layout.Context) layout.Dimensions {
-							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-									return a.th.Body(gtx, fmt.Sprintf("Update %s available", ust.LatestVersion))
-								}),
-								layout.Rigid(layout.Spacer{Width: 8}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return a.th.PrimaryBtn(gtx, &a.installUpdBtn, "Download")
-								}),
-								layout.Rigid(layout.Spacer{Width: 6}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return a.th.SecondaryBtn(gtx, &a.dismissUpdBtn, "Later")
-								}),
-							)
-						})
-					})
-				}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					const animDur = 220 * time.Millisecond
 					elapsed := gtx.Now.Sub(a.animStart)
@@ -450,10 +466,14 @@ func (a *App) layoutRoot(gtx layout.Context) layout.Dimensions {
 					tr.Pop()
 					return dims
 				}),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return a.layoutBottomNav(gtx)
-				}),
 			)
+		}),
+		// Floating Pill Bottom Navigation Dock
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = gtx.Constraints.Max
+			return layout.S.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return a.layoutFloatingDock(gtx)
+			})
 		}),
 		layout.Stacked(func(gtx layout.Context) layout.Dimensions {
 			if !toastValid || toast == "" {
@@ -497,7 +517,9 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 			gtx.Constraints.Min.Y = barH
 			gtx.Constraints.Max.Y = barH
 			return layout.Inset{Left: 16, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+				return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					gtx.Constraints.Min.Y = 0
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						if a.sub != SubNone {
 							return a.backBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -540,6 +562,11 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						initials := userInitials(u.Name, u.Email)
+						a.avatarMu.Lock()
+						hasImg := a.avatarLoaded
+						imgOp := a.avatarImg
+						a.avatarMu.Unlock()
+
 						return a.avatarBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 							touch := gtx.Dp(48)
 							circ := gtx.Dp(34)
@@ -548,6 +575,18 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 									return layout.Dimensions{Size: image.Pt(touch, touch)}
 								}),
 								layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+									if hasImg {
+										cl := clip.Ellipse{Max: image.Pt(circ, circ)}.Push(gtx.Ops)
+										dims := widget.Image{Src: imgOp, Fit: widget.Cover}.Layout(layout.Context{
+											Ops:         gtx.Ops,
+											Now:         gtx.Now,
+											Metric:      gtx.Metric,
+											Constraints: layout.Exact(image.Pt(circ, circ)),
+										})
+										cl.Pop()
+										strokeBox(gtx, image.Pt(circ, circ), 17, hairlineBorder(a.th.P.Line), 1)
+										return dims
+									}
 									return layout.Stack{Alignment: layout.Center}.Layout(gtx,
 										layout.Expanded(func(gtx layout.Context) layout.Dimensions {
 											paint.FillShape(gtx.Ops, a.th.P.BrandSoft, clip.Ellipse{Max: image.Pt(circ, circ)}.Op(gtx.Ops))
@@ -565,6 +604,7 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 						})
 					}),
 				)
+				})
 			})
 		},
 	)
@@ -607,60 +647,84 @@ func (a *App) layoutBody(gtx layout.Context) layout.Dimensions {
 	return layout.Dimensions{}
 }
 
-func (a *App) layoutBottomNav(gtx layout.Context) layout.Dimensions {
+func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 	labels := [5]string{"Explore", "Paths", "Campus", "Hacks", "More"}
-	return layout.Background{}.Layout(gtx,
-		func(gtx layout.Context) layout.Dimensions {
-			fillBox(gtx, gtx.Constraints.Min, 0, a.th.P.Surface)
-			paint.FillShape(gtx.Ops, a.th.P.Line, clipRect(image.Pt(gtx.Constraints.Min.X, gtx.Dp(1))))
-			return layout.Dimensions{Size: gtx.Constraints.Min}
-		},
-		func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Top: 6, Bottom: 8, Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				children := make([]layout.FlexChild, 5)
-				for i := range 5 {
-					idx := i
-					active := a.sub == SubNone && a.tab == Tab(idx)
-					children[idx] = layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-						return a.navBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							bg := a.th.P.Surface
-							fg := a.th.P.Muted
-							if active {
-								bg = a.th.P.BrandSoft
-								fg = a.th.P.BrandText
-							}
-							return layout.Inset{Left: 3, Right: 3}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	return layout.Inset{Bottom: 14, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X
+		return layout.Background{}.Layout(gtx,
+			func(gtx layout.Context) layout.Dimensions {
+				fillBox(gtx, gtx.Constraints.Min, 28, a.th.P.Surface)
+				strokeBox(gtx, gtx.Constraints.Min, 28, hairlineBorder(a.th.P.Line), 1)
+				return layout.Dimensions{Size: gtx.Constraints.Min}
+			},
+			func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: 6, Bottom: 6, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					children := make([]layout.FlexChild, 5)
+					for i := range 5 {
+						idx := i
+						active := a.sub == SubNone && a.tab == Tab(idx)
+						children[idx] = layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							return a.navBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								bg := color.NRGBA{}
+								fg := a.th.P.Muted
+								if active {
+									bg = a.th.P.BrandSoft
+									fg = a.th.P.BrandText
+								}
 								return layout.Background{}.Layout(gtx,
 									func(gtx layout.Context) layout.Dimensions {
-										fillBox(gtx, gtx.Constraints.Min, 12, bg)
+										if bg.A > 0 {
+											fillBox(gtx, gtx.Constraints.Min, 22, bg)
+										}
 										return layout.Dimensions{Size: gtx.Constraints.Min}
 									},
 									func(gtx layout.Context) layout.Dimensions {
-										return layout.Inset{Top: 7, Bottom: 7}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-											return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-													return a.th.NavIcon(gtx, idx, fg, 19)
-												}),
-												layout.Rigid(layout.Spacer{Height: 3}.Layout),
-												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-													l := material.Caption(a.th.Mat, labels[idx])
-													l.Color = fg
-													l.Font.Weight = font.SemiBold
-													l.Alignment = text.Middle
-													return l.Layout(gtx)
-												}),
-											)
+										return layout.Inset{Top: 8, Bottom: 8, Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+											return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+												hasUpdateDot := idx == int(TabMore) && a.updater.State().Status == updater.StatusAvailable
+												drawIconWithDot := func(gtx layout.Context, sz unit.Dp) layout.Dimensions {
+													if !hasUpdateDot {
+														return a.th.NavIcon(gtx, idx, fg, sz)
+													}
+													return layout.Stack{Alignment: layout.NE}.Layout(gtx,
+														layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+															return a.th.NavIcon(gtx, idx, fg, sz)
+														}),
+														layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+															d := gtx.Dp(7)
+															paint.FillShape(gtx.Ops, a.th.P.Success, clip.Ellipse{Max: image.Pt(d, d)}.Op(gtx.Ops))
+															return layout.Dimensions{Size: image.Pt(d, d)}
+														}),
+													)
+												}
+												if active {
+													return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+															return drawIconWithDot(gtx, 18)
+														}),
+														layout.Rigid(layout.Spacer{Width: 5}.Layout),
+														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+															l := material.Caption(a.th.Mat, labels[idx])
+															l.Color = fg
+															l.Font.Weight = font.SemiBold
+															l.MaxLines = 1
+															return l.Layout(gtx)
+														}),
+													)
+												}
+												return drawIconWithDot(gtx, 20)
+											})
 										})
 									},
 								)
 							})
 						})
-					})
-				}
-				return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, children...)
-			})
-		},
-	)
+					}
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx, children...)
+				})
+			},
+		)
+	})
 }
 
 func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {

@@ -79,6 +79,11 @@ type MoreScreen struct {
 	fbCatBtn  widget.Clickable
 	fbMsgEd   widget.Editor
 	fbSendBtn widget.Clickable
+
+	pickerKind  string // "", "shelf", "type", "price", "fbcat"
+	pickerClose widget.Clickable
+	pickerList  widget.List
+	pickerBtns  []widget.Clickable
 }
 
 var (
@@ -101,6 +106,7 @@ func NewMoreScreen(a *App) *MoreScreen {
 		subURLEd:    widget.Editor{SingleLine: true},
 		subNoteEd:   widget.Editor{SingleLine: false},
 		fbMsgEd:     widget.Editor{SingleLine: false},
+		pickerList:  widget.List{List: layout.List{Axis: layout.Vertical}},
 	}
 }
 
@@ -408,7 +414,21 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "App Updates") }),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "App Updates") }),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									if st.Status != updater.StatusAvailable {
+										return layout.Dimensions{}
+									}
+									return layout.Inset{Left: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										d := gtx.Dp(8)
+										paint.FillShape(gtx.Ops, th.P.Success, clip.Ellipse{Max: image.Pt(d, d)}.Op(gtx.Ops))
+										return layout.Dimensions{Size: image.Pt(d, d)}
+									})
+								}),
+							)
+						}),
 						layout.Rigid(layout.Spacer{Height: 2}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, statusText) }),
 					)
@@ -609,15 +629,21 @@ func (m *MoreScreen) layoutResourceList(gtx layout.Context, title, sub string, i
 
 func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 	if m.subShelfBtn.Clicked(gtx) {
-		m.subShelfIdx = (m.subShelfIdx + 1) % len(data.Shelves)
+		m.pickerKind = "shelf"
 	}
 	types := exploreTypes[1:]
 	if m.subTypeBtn.Clicked(gtx) {
-		m.subTypeIdx = (m.subTypeIdx + 1) % len(types)
+		m.pickerKind = "type"
 	}
 	prices := explorePricing[1:]
 	if m.subPriceBtn.Clicked(gtx) {
-		m.subPriceIdx = (m.subPriceIdx + 1) % len(prices)
+		m.pickerKind = "price"
+	}
+	if m.fbCatBtn.Clicked(gtx) {
+		m.pickerKind = "fbcat"
+	}
+	if m.pickerClose.Clicked(gtx) {
+		m.pickerKind = ""
 	}
 	if m.subSendBtn.Clicked(gtx) {
 		req := api.CreateSubmissionRequest{
@@ -642,9 +668,6 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 		}()
 	}
 
-	if m.fbCatBtn.Clicked(gtx) {
-		m.fbCatIdx = (m.fbCatIdx + 1) % len(fbCategories)
-	}
 	if m.fbSendBtn.Clicked(gtx) {
 		cat := fbCategories[m.fbCatIdx]
 		msg := strings.TrimSpace(m.fbMsgEd.Text())
@@ -659,8 +682,8 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := m.app.th
-	return th.List(gtx, &m.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
-		return layout.UniformInset(16).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+	base := th.List(gtx, &m.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+		return layout.Inset{Top: 14, Bottom: 92, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
@@ -674,17 +697,17 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &m.subNoteEd, "Why is it great? (optional)") }),
 							layout.Rigid(layout.Spacer{Height: 8}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.SecondaryBtn(gtx, &m.subShelfBtn, "Shelf: "+data.Shelves[m.subShelfIdx].Name)
+								return th.SecondaryBtn(gtx, &m.subShelfBtn, "Shelf: "+data.Shelves[m.subShelfIdx].Name+"  v")
 							}),
 							layout.Rigid(layout.Spacer{Height: 6}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
 									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-										return th.SecondaryBtn(gtx, &m.subTypeBtn, "Type: "+types[m.subTypeIdx])
+										return th.SecondaryBtn(gtx, &m.subTypeBtn, "Type: "+types[m.subTypeIdx]+"  v")
 									}),
 									layout.Rigid(layout.Spacer{Width: 8}.Layout),
 									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-										return th.SecondaryBtn(gtx, &m.subPriceBtn, "Price: "+prices[m.subPriceIdx])
+										return th.SecondaryBtn(gtx, &m.subPriceBtn, "Price: "+prices[m.subPriceIdx]+"  v")
 									}),
 								)
 							}),
@@ -700,7 +723,7 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Send Feedback") }),
 							layout.Rigid(layout.Spacer{Height: 8}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.SecondaryBtn(gtx, &m.fbCatBtn, "Category: "+fbCategories[m.fbCatIdx])
+								return th.SecondaryBtn(gtx, &m.fbCatBtn, "Category: "+fbCategories[m.fbCatIdx]+"  v")
 							}),
 							layout.Rigid(layout.Spacer{Height: 8}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &m.fbMsgEd, "Write your feedback (min 5 chars)...") }),
@@ -712,6 +735,89 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 			)
 		})
 	})
+
+	if m.pickerKind == "" {
+		return base
+	}
+
+	var title string
+	var opts []string
+	var activeIdx int
+	switch m.pickerKind {
+	case "shelf":
+		title = "Select Shelf"
+		activeIdx = m.subShelfIdx
+		for _, s := range data.Shelves {
+			opts = append(opts, s.Name)
+		}
+	case "type":
+		title = "Select Format"
+		activeIdx = m.subTypeIdx
+		opts = types
+	case "price":
+		title = "Select Pricing"
+		activeIdx = m.subPriceIdx
+		opts = prices
+	case "fbcat":
+		title = "Select Category"
+		activeIdx = m.fbCatIdx
+		opts = fbCategories
+	}
+
+	if len(m.pickerBtns) < len(opts) {
+		m.pickerBtns = make([]widget.Clickable, len(opts))
+	}
+	for i := range opts {
+		if m.pickerBtns[i].Clicked(gtx) {
+			switch m.pickerKind {
+			case "shelf":
+				m.subShelfIdx = i
+			case "type":
+				m.subTypeIdx = i
+			case "price":
+				m.subPriceIdx = i
+			case "fbcat":
+				m.fbCatIdx = i
+			}
+			m.pickerKind = ""
+		}
+	}
+
+	return layout.Stack{}.Layout(gtx,
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions { return base }),
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			return th.BottomSheet(gtx, title, &m.pickerClose, func(gtx layout.Context) layout.Dimensions {
+				maxH := gtx.Dp(320)
+				if gtx.Constraints.Max.Y > maxH {
+					gtx.Constraints.Max.Y = maxH
+				}
+				return th.List(gtx, &m.pickerList, len(opts), func(gtx layout.Context, idx int) layout.Dimensions {
+					active := idx == activeIdx
+					return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						return m.pickerBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							bg, border := th.P.Surface2, hairlineBorder(th.P.Line)
+							if active {
+								bg, border = th.P.BrandSoft, th.P.Brand
+							}
+							return th.CardBg(gtx, 12, bg, border, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+										return th.Body(gtx, opts[idx])
+									}),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										if active {
+											return th.Badge(gtx, "Selected", th.P.BrandSoft, th.P.BrandText)
+										}
+										return layout.Dimensions{}
+									}),
+								)
+							})
+						})
+					})
+				})
+			})
+		}),
+	)
 }
 
 func (m *MoreScreen) LayoutPrograms(gtx layout.Context) layout.Dimensions {

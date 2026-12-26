@@ -11,7 +11,7 @@ import (
 
 func bottomPad(idx, total int) unit.Dp {
 	if idx == total {
-		return 88
+		return 148
 	}
 	return 6
 }

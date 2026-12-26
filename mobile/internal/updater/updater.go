@@ -71,6 +71,19 @@ func (u *Updater) notify() {
 	}
 }
 
+// StartChecks runs a one-time check when the app opens and schedules
+// periodic background checks every 2 days.
+func (u *Updater) StartChecks() {
+	u.Check(false)
+	go func() {
+		t := time.NewTicker(CheckInterval)
+		defer t.Stop()
+		for range t.C {
+			u.Check(false)
+		}
+	}()
+}
+
 // MaybeAutoCheck checks GitHub Releases if 2 days have elapsed since the last check.
 func (u *Updater) MaybeAutoCheck() {
 	last := u.store.Get().LastUpdateCheck
