@@ -72,7 +72,7 @@ func (p *PathsScreen) Layout(gtx layout.Context) layout.Dimensions {
 		lp := data.LearningPaths[idx-1]
 		padBottom := unit.Dp(8)
 		if idx == len(data.LearningPaths) {
-			padBottom = 88
+			padBottom = dockClearance
 		}
 		return layout.Inset{Top: 6, Bottom: padBottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {

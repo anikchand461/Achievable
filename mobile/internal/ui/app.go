@@ -62,7 +62,7 @@ type navEntry struct {
 }
 
 type App struct {
-	win    *app.Window
+	win     *app.Window
 	store   *store.Store
 	client  *api.Client
 	updater *updater.Updater
@@ -99,9 +99,9 @@ type App struct {
 	more       *MoreScreen
 	admin      *AdminScreen
 
-	detailOpenBtn  widget.Clickable
-	detailSaveBtn  widget.Clickable
-	detailList     widget.List
+	detailOpenBtn   widget.Clickable
+	detailSaveBtn   widget.Clickable
+	detailList      widget.List
 	installUpdBtn   widget.Clickable
 	dismissUpdBtn   widget.Clickable
 	hideUpdBanner   bool
@@ -297,6 +297,14 @@ func (a *App) GoBack() bool {
 		a.explore.showFilters = false
 		return true
 	}
+	if a.more != nil && a.more.themeSheet {
+		a.more.themeSheet = false
+		return true
+	}
+	if a.more != nil && a.more.pickerKind != "" {
+		a.more.pickerKind = ""
+		return true
+	}
 	if len(a.history) > 0 {
 		prev := a.history[len(a.history)-1]
 		a.history = a.history[:len(a.history)-1]
@@ -482,9 +490,9 @@ func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimension
 				}),
 			)
 		}),
-		// Floating Pill Bottom Navigation Dock (hidden when soft keyboard is open)
+		// Floating Pill Bottom Navigation Dock (hidden when soft keyboard or a bottom sheet is open)
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-			if keyboardOpen {
+			if keyboardOpen || a.bottomSheetOpen() {
 				return layout.Dimensions{}
 			}
 			gtx.Constraints.Min = gtx.Constraints.Max
@@ -546,6 +554,16 @@ func userInitials(name, email string) string {
 	return "U"
 }
 
+func (a *App) bottomSheetOpen() bool {
+	if a.explore != nil && a.explore.showFilters {
+		return true
+	}
+	if a.more != nil && (a.more.themeSheet || a.more.pickerKind != "") {
+		return true
+	}
+	return false
+}
+
 func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimensions {
 	barH := gtx.Dp(56)
 	return layout.Background{}.Layout(gtx,
@@ -564,90 +582,90 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 				return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Min.Y = 0
 					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						if a.sub != SubNone {
-							return a.backBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								return layout.UniformInset(10).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-									return a.th.BackArrow(gtx, a.th.P.Text, 22)
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							if a.sub != SubNone {
+								return a.backBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									return layout.UniformInset(10).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										return a.th.BackArrow(gtx, a.th.P.Text, 22)
+									})
 								})
+							}
+							return layout.Inset{Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return a.th.BrandMark(gtx, 26)
 							})
-						}
-						return layout.Inset{Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return a.th.BrandMark(gtx, 26)
-						})
-					}),
-					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-						title := "CampusHive"
-						switch a.sub {
-						case SubResourceDetail:
-							title = "Resource"
-						case SubNews:
-							title = "Tech Feed"
-						case SubThisWeek:
-							title = "This Week"
-						case SubSaved:
-							title = "Saved"
-						case SubSubmit:
-							title = "Submit & Feedback"
-						case SubPrograms:
-							title = "Open Source"
-						case SubDeals:
-							title = "Student Deals"
-						case SubAbout:
-							title = "About"
-						case SubAdmin:
-							title = "Admin Console"
-						}
-						l := material.Label(a.th.Mat, unit.Sp(17), title)
-						l.Color = a.th.P.Text
-						l.Font.Weight = font.Bold
-						l.MaxLines = 1
-						return l.Layout(gtx)
-					}),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						initials := userInitials(u.Name, u.Email)
-						a.avatarMu.Lock()
-						hasImg := a.avatarLoaded
-						imgOp := a.avatarImg
-						a.avatarMu.Unlock()
+						}),
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							title := "CampusHive"
+							switch a.sub {
+							case SubResourceDetail:
+								title = "Resource"
+							case SubNews:
+								title = "Tech Feed"
+							case SubThisWeek:
+								title = "This Week"
+							case SubSaved:
+								title = "Saved"
+							case SubSubmit:
+								title = "Submit & Feedback"
+							case SubPrograms:
+								title = "Open Source"
+							case SubDeals:
+								title = "Student Deals"
+							case SubAbout:
+								title = "About"
+							case SubAdmin:
+								title = "Admin Console"
+							}
+							l := material.Label(a.th.Mat, unit.Sp(17), title)
+							l.Color = a.th.P.Text
+							l.Font.Weight = font.Bold
+							l.MaxLines = 1
+							return l.Layout(gtx)
+						}),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							initials := userInitials(u.Name, u.Email)
+							a.avatarMu.Lock()
+							hasImg := a.avatarLoaded
+							imgOp := a.avatarImg
+							a.avatarMu.Unlock()
 
-						return a.avatarBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							touch := gtx.Dp(48)
-							circ := gtx.Dp(34)
-							return layout.Stack{Alignment: layout.Center}.Layout(gtx,
-								layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-									return layout.Dimensions{Size: image.Pt(touch, touch)}
-								}),
-								layout.Stacked(func(gtx layout.Context) layout.Dimensions {
-									if hasImg {
-										cl := clip.Ellipse{Max: image.Pt(circ, circ)}.Push(gtx.Ops)
-										dims := widget.Image{Src: imgOp, Fit: widget.Cover}.Layout(layout.Context{
-											Ops:         gtx.Ops,
-											Now:         gtx.Now,
-											Metric:      gtx.Metric,
-											Constraints: layout.Exact(image.Pt(circ, circ)),
-										})
-										cl.Pop()
-										strokeBox(gtx, image.Pt(circ, circ), 17, hairlineBorder(a.th.P.Line), 1)
-										return dims
-									}
-									return layout.Stack{Alignment: layout.Center}.Layout(gtx,
-										layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-											paint.FillShape(gtx.Ops, a.th.P.BrandSoft, clip.Ellipse{Max: image.Pt(circ, circ)}.Op(gtx.Ops))
-											return layout.Dimensions{Size: image.Pt(circ, circ)}
-										}),
-										layout.Stacked(func(gtx layout.Context) layout.Dimensions {
-											l := material.Caption(a.th.Mat, initials)
-											l.Color = a.th.P.BrandText
-											l.Font.Weight = font.Bold
-											return l.Layout(gtx)
-										}),
-									)
-								}),
-							)
-						})
-					}),
-				)
+							return a.avatarBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								touch := gtx.Dp(48)
+								circ := gtx.Dp(34)
+								return layout.Stack{Alignment: layout.Center}.Layout(gtx,
+									layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+										return layout.Dimensions{Size: image.Pt(touch, touch)}
+									}),
+									layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+										if hasImg {
+											cl := clip.Ellipse{Max: image.Pt(circ, circ)}.Push(gtx.Ops)
+											dims := widget.Image{Src: imgOp, Fit: widget.Cover}.Layout(layout.Context{
+												Ops:         gtx.Ops,
+												Now:         gtx.Now,
+												Metric:      gtx.Metric,
+												Constraints: layout.Exact(image.Pt(circ, circ)),
+											})
+											cl.Pop()
+											strokeBox(gtx, image.Pt(circ, circ), 17, hairlineBorder(a.th.P.Line), 1)
+											return dims
+										}
+										return layout.Stack{Alignment: layout.Center}.Layout(gtx,
+											layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+												paint.FillShape(gtx.Ops, a.th.P.BrandSoft, clip.Ellipse{Max: image.Pt(circ, circ)}.Op(gtx.Ops))
+												return layout.Dimensions{Size: image.Pt(circ, circ)}
+											}),
+											layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+												l := material.Caption(a.th.Mat, initials)
+												l.Color = a.th.P.BrandText
+												l.Font.Weight = font.Bold
+												return l.Layout(gtx)
+											}),
+										)
+									}),
+								)
+							})
+						}),
+					)
 				})
 			})
 		},
