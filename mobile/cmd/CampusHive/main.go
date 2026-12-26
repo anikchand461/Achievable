@@ -1,0 +1,41 @@
+package main
+
+import (
+	"log"
+	"os"
+
+	"campushive/mobile/internal/ui"
+	"gioui.org/app"
+	"gioui.org/op"
+	"gioui.org/unit"
+)
+
+func main() {
+	go func() {
+		w := new(app.Window)
+		w.Option(
+			app.Title("CampusHive"),
+			app.Size(unit.Dp(412), unit.Dp(860)),
+		)
+		if err := run(w); err != nil {
+			log.Fatal(err)
+		}
+		os.Exit(0)
+	}()
+	app.Main()
+}
+
+func run(w *app.Window) error {
+	application := ui.NewApp(w)
+	var ops op.Ops
+	for {
+		switch e := w.Event().(type) {
+		case app.DestroyEvent:
+			return e.Err
+		case app.FrameEvent:
+			gtx := app.NewContext(&ops, e)
+			application.Layout(gtx, e.Insets)
+			e.Frame(gtx.Ops)
+		}
+	}
+}

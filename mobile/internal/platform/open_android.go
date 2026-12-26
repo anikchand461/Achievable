@@ -78,9 +78,8 @@ func OpenURL(rawURL string) error {
 	return nil
 }
 
-// ProductionBackendURL can be set at build time via:
-// -ldflags "-X campushive/mobile/internal/platform.ProductionBackendURL=https://your-backend.com"
-var ProductionBackendURL = ""
+// ProductionBackendURL is the deployed FastAPI backend URL for Android builds.
+var ProductionBackendURL = "https://campushive-8xrs.onrender.com"
 
 // DefaultBackendURL returns the production backend URL if configured, else emulator loopback.
 func DefaultBackendURL() string {

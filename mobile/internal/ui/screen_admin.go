@@ -190,13 +190,16 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, s.URL) }),
 						layout.Rigid(layout.Spacer{Height: 8}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.PrimaryBtn(gtx, &ad.subAppBtns[si], "Approve") }),
-								layout.Rigid(layout.Spacer{Width: 6}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SecondaryBtn(gtx, &ad.subRejBtns[si], "Reject") }),
-								layout.Rigid(layout.Spacer{Width: 6}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.DangerBtn(gtx, &ad.subDelBtns[si], "Delete") }),
-							)
+							return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, bi int) layout.Dimensions {
+								switch bi {
+								case 0:
+									return th.PrimaryBtn(gtx, &ad.subAppBtns[si], "Approve")
+								case 1:
+									return th.SecondaryBtn(gtx, &ad.subRejBtns[si], "Reject")
+								default:
+									return th.DangerBtn(gtx, &ad.subDelBtns[si], "Delete")
+								}
+							})
 						}),
 					)
 				})
@@ -233,13 +236,16 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 8}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.PrimaryBtn(gtx, &ad.usrVerBtns[ui], "Verify") }),
-							layout.Rigid(layout.Spacer{Width: 6}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SecondaryBtn(gtx, &ad.usrBlkBtns[ui], "Block") }),
-							layout.Rigid(layout.Spacer{Width: 6}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.DangerBtn(gtx, &ad.usrDelBtns[ui], "Delete") }),
-						)
+						return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, bi int) layout.Dimensions {
+							switch bi {
+							case 0:
+								return th.PrimaryBtn(gtx, &ad.usrVerBtns[ui], "Verify")
+							case 1:
+								return th.SecondaryBtn(gtx, &ad.usrBlkBtns[ui], "Block")
+							default:
+								return th.DangerBtn(gtx, &ad.usrDelBtns[ui], "Delete")
+							}
+						})
 					}),
 				)
 			})

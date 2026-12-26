@@ -144,11 +144,9 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 8}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, chipGroup(th, hackRegions[:4], h.regBtns[:4], h.region)...)
-					}),
-					layout.Rigid(layout.Spacer{Height: 6}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, chipGroup(th, hackRegions[4:], h.regBtns[4:], h.region)...)
+						return th.FlowWrap(gtx, 6, 6, len(hackRegions), func(gtx layout.Context, i int) layout.Dimensions {
+							return th.Chip(gtx, &h.regBtns[i], hackRegions[i], h.region == hackRegions[i])
+						})
 					}),
 				)
 			})

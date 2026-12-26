@@ -263,15 +263,6 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				subNames := [4]string{"PYQs", "MAR 100", "SGPA Calc", "Portals"}
-				chips := make([]layout.FlexChild, 4)
-				for i := range 4 {
-					i := i
-					chips[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return th.Chip(gtx, &c.subBtns[i], subNames[i], c.sub == CampusSub(i))
-						})
-					})
-				}
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return th.H1(gtx, "HIT Campus Hub")
@@ -282,7 +273,9 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 12}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, chips...)
+						return th.FlowWrap(gtx, 6, 6, 4, func(gtx layout.Context, i int) layout.Dimensions {
+							return th.Chip(gtx, &c.subBtns[i], subNames[i], c.sub == CampusSub(i))
+						})
 					}),
 				)
 			})
@@ -339,15 +332,9 @@ func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-							chipGroup(th, data.HitBranches[:4], c.branchBtns[:4], c.verifyBranch)...,
-						)
-					}),
-					layout.Rigid(layout.Spacer{Height: 6}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-							chipGroup(th, data.HitBranches[4:], c.branchBtns[4:], c.verifyBranch)...,
-						)
+						return th.FlowWrap(gtx, 6, 6, len(data.HitBranches), func(gtx layout.Context, i int) layout.Dimensions {
+							return th.Chip(gtx, &c.branchBtns[i], data.HitBranches[i], c.verifyBranch == data.HitBranches[i])
+						})
 					}),
 					layout.Rigid(layout.Spacer{Height: 12}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -503,51 +490,23 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.pyqSearch, "Search PYQs by code or subject...") }),
 		layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-				append([]layout.FlexChild{
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return th.Chip(gtx, &c.pyqBrBtns[0], "All", c.pyqBranch == "All")
-						})
-					}),
-				}, chipGroup(th, data.HitBranches[:4], c.pyqBrBtns[1:5], c.pyqBranch)...)...,
-			)
-		}),
-		layout.Rigid(layout.Spacer{Height: 6}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-				chipGroup(th, data.HitBranches[4:], c.pyqBrBtns[5:], c.pyqBranch)...,
-			)
-		}),
-		layout.Rigid(layout.Spacer{Height: 6}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			semKids := make([]layout.FlexChild, 9)
-			for i := 0; i <= 8; i++ {
-				i := i
-				lbl := "All"
-				if i > 0 {
-					lbl = fmt.Sprintf("S%d", i)
+			return th.FlowWrap(gtx, 6, 6, len(data.HitBranches)+1, func(gtx layout.Context, i int) layout.Dimensions {
+				if i == 0 {
+					return th.Chip(gtx, &c.pyqBrBtns[0], "All", c.pyqBranch == "All")
 				}
-				semKids[i] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return th.Chip(gtx, &c.pyqSemBtns[i], lbl, c.pyqSem == i)
-					})
-				})
-			}
-			return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, semKids[:5]...)
+				br := data.HitBranches[i-1]
+				return th.Chip(gtx, &c.pyqBrBtns[i], br, c.pyqBranch == br)
+			})
 		}),
-		layout.Rigid(layout.Spacer{Height: 4}.Layout),
+		layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			semKids := make([]layout.FlexChild, 4)
-			for i := 5; i <= 8; i++ {
-				i := i
-				semKids[i-5] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Inset{Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return th.Chip(gtx, &c.pyqSemBtns[i], fmt.Sprintf("Sem %d", i), c.pyqSem == i)
-					})
-				})
-			}
-			return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, semKids...)
+			return th.FlowWrap(gtx, 6, 6, 9, func(gtx layout.Context, i int) layout.Dimensions {
+				lbl := "All Sem"
+				if i > 0 {
+					lbl = fmt.Sprintf("Sem %d", i)
+				}
+				return th.Chip(gtx, &c.pyqSemBtns[i], lbl, c.pyqSem == i)
+			})
 		}),
 		layout.Rigid(layout.Spacer{Height: 10}.Layout),
 	)

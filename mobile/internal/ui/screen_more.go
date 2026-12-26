@@ -242,7 +242,9 @@ func (m *MoreScreen) LayoutNews(gtx layout.Context) layout.Dimensions {
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &m.newsSearch, "Search articles...") }),
 					layout.Rigid(layout.Spacer{Height: 8}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, chipGroup(th, newsSources, m.newsSrcBtn[:], m.newsSrc)...)
+						return th.FlowWrap(gtx, 6, 6, len(newsSources), func(gtx layout.Context, i int) layout.Dimensions {
+							return th.Chip(gtx, &m.newsSrcBtn[i], newsSources[i], m.newsSrc == newsSources[i])
+						})
 					}),
 				)
 			})
@@ -560,11 +562,9 @@ func (m *MoreScreen) LayoutDeals(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 8}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, chipGroup(th, data.DealCategories[:4], m.dealCatBtns[:4], m.dealCat)...)
-					}),
-					layout.Rigid(layout.Spacer{Height: 6}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, chipGroup(th, data.DealCategories[4:], m.dealCatBtns[4:], m.dealCat)...)
+						return th.FlowWrap(gtx, 6, 6, len(data.DealCategories), func(gtx layout.Context, i int) layout.Dimensions {
+							return th.Chip(gtx, &m.dealCatBtns[i], data.DealCategories[i], m.dealCat == data.DealCategories[i])
+						})
 					}),
 				)
 			})

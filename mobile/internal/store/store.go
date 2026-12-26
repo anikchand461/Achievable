@@ -74,7 +74,11 @@ func Load() *Store {
 		var loaded AppState
 		if json.Unmarshal(raw, &loaded) == nil {
 			if loaded.BackendURL != "" {
-				s.state.BackendURL = loaded.BackendURL
+				if platform.ProductionBackendURL != "" && (loaded.BackendURL == "http://10.0.2.2:8000" || loaded.BackendURL == "http://127.0.0.1:8000") {
+					s.state.BackendURL = platform.ProductionBackendURL
+				} else {
+					s.state.BackendURL = loaded.BackendURL
+				}
 			}
 			s.state.SessionToken = loaded.SessionToken
 			s.state.DarkMode = loaded.DarkMode
