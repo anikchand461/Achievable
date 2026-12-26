@@ -217,28 +217,6 @@ const FREE_SIMULATORS: LibraryBook[] = [
     embedUrl: "https://cssgridgarden.com/",
     subjects: ["CSS", "Frontend"],
   },
-  {
-    id: "codolio-sheets",
-    title: "Codolio — DSA Sheets & Profile",
-    authors: "Track Striver, Love Babbar & LeetCode sheets",
-    year: "Free",
-    source: "DSA Tracker",
-    coverUrl: "",
-    readUrl: "https://codolio.com/",
-    embedUrl: "https://codolio.com/",
-    subjects: ["DSA", "Placements"],
-  },
-  {
-    id: "neetcode-150",
-    title: "NeetCode 150 & Solutions",
-    authors: "Curated 150 DSA problems with code & video solutions",
-    year: "Free",
-    source: "DSA Solutions",
-    coverUrl: "",
-    readUrl: "https://neetcode.io/practice",
-    embedUrl: "https://neetcode.io/practice",
-    subjects: ["DSA", "Solutions"],
-  },
 ];
 
 function fuzzyMatchScore(text: string, query: string): number {
