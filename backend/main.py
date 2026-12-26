@@ -166,16 +166,21 @@ def _validate_university_roll(
     if not normalized:
         return False, normalized, "Incorrect Credential"
 
-    if not re.match(r"^\d{6,16}$", normalized):
-        return False, normalized, "Incorrect Credential"
-
     is_makaut = "makaut" in university.lower()
     is_hit = "hit" in college.lower() or "haldia institute" in college.lower()
-    if is_makaut:
-        if not re.match(r"^\d{11}$", normalized):
-            return False, normalized, "Incorrect Credential"
-        if is_hit and not normalized.startswith("103"):
-            return False, normalized, "Incorrect Credential"
+    if not (is_makaut and is_hit):
+        return (
+            False,
+            normalized,
+            "HIT Campus Hub is restricted to Haldia Institute of Technology (MAKAUT) students.",
+        )
+
+    if not re.match(r"^103\d{8}$", normalized):
+        return (
+            False,
+            normalized,
+            "Invalid HIT MAKAUT roll number (must be 11 digits starting with 103).",
+        )
 
     return True, normalized, None
 
