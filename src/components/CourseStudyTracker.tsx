@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookMarked, CheckCircle2, Download, Minus, Plus } from "lucide-react";
+import { ArrowUpRight, CheckCircle2, Minus, PenTool, Plus } from "lucide-react";
 
 interface CourseStudyTrackerProps {
   slug: string;
@@ -11,26 +11,21 @@ interface CourseStudyTrackerProps {
 
 export function CourseStudyTracker({
   slug,
-  title,
   totalLectures,
 }: CourseStudyTrackerProps) {
   const [completed, setCompleted] = useState(0);
-  const [note, setNote] = useState("");
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [showSketchpad, setShowSketchpad] = useState(false);
 
   const progKey = `campushive-course-progress:${slug}`;
-  const noteKey = `campushive-course-note:${slug}`;
 
   useEffect(() => {
     try {
       const rawProg = window.localStorage.getItem(progKey);
       if (rawProg) setCompleted(Math.max(0, Number(rawProg) || 0));
-      const rawNote = window.localStorage.getItem(noteKey);
-      if (rawNote) setNote(rawNote);
     } catch {
       // ignore storage errors
     }
-  }, [progKey, noteKey]);
+  }, [progKey]);
 
   const updateProgress = (nextVal: number) => {
     const clamped = totalLectures
@@ -42,28 +37,6 @@ export function CourseStudyTracker({
     } catch {
       // ignore storage errors
     }
-  };
-
-  const handleNoteChange = (val: string) => {
-    setNote(val);
-    try {
-      window.localStorage.setItem(noteKey, val);
-      setSavedNotice(true);
-      window.setTimeout(() => setSavedNotice(false), 1200);
-    } catch {
-      // ignore storage errors
-    }
-  };
-
-  const exportNotes = () => {
-    const content = `# ${title} — Personal Study Notes\n\nProgress: ${completed}${totalLectures ? ` / ${totalLectures} lectures` : " lectures"}\n\n${note}`;
-    const blob = new Blob([content], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${slug}-notes.md`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const pct =
@@ -115,35 +88,46 @@ export function CourseStudyTracker({
         </div>
       )}
 
-      <div className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <BookMarked className="h-4 w-4 text-brand-text" />
+            <PenTool className="h-4 w-4 text-brand-text" />
             <span className="text-sm font-semibold text-foreground">
-              Personal Study Notes
+              Digital Notes (Excalidraw)
             </span>
             <span className="text-[11px] text-muted-foreground">
-              {savedNotice ? "Saved locally!" : "Stored on your device ($0 server)"}
+              Saved on your own device · $0 server
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={exportNotes}
-            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-xs font-medium text-foreground hover:border-indigo-500/40 cursor-pointer"
-          >
-            <Download className="h-3 w-3" />
-            <span>Export .md</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <a
+              href="https://excalidraw.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              <span>Full Screen</span>
+              <ArrowUpRight className="h-3 w-3" />
+            </a>
+            <button
+              type="button"
+              onClick={() => setShowSketchpad((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-95 cursor-pointer"
+            >
+              <PenTool className="h-3.5 w-3.5" />
+              <span>{showSketchpad ? "Hide Sketchpad" : "Open Sketchpad"}</span>
+            </button>
+          </div>
         </div>
 
-        <textarea
-          value={note}
-          onChange={(e) => handleNoteChange(e.target.value)}
-          rows={4}
-          placeholder="Write key timestamps, formulas, or reminders for this course (saved locally in your browser)..."
-          className="w-full rounded-xl border border-line bg-surface p-3 text-xs leading-relaxed text-foreground placeholder:text-muted-foreground focus:border-indigo-500 focus:outline-none"
-        />
+        {showSketchpad && (
+          <iframe
+            src="https://excalidraw.com/"
+            title="Excalidraw Digital Notes"
+            className="h-[520px] w-full rounded-2xl border border-line bg-white"
+          />
+        )}
       </div>
     </div>
   );
