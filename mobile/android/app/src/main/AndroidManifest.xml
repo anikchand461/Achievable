@@ -7,7 +7,7 @@
     <application
         android:label="CampusHive"
         android:icon="@mipmap/ic_launcher"
-        android:theme="@android:style/Theme.NoTitleBar"
+        android:theme="@style/CampusHiveTheme"
         android:allowBackup="true"
         android:resizeableActivity="true"
         android:usesCleartextTraffic="true">
