@@ -14,32 +14,11 @@ interface FunApp {
 
 const FUN_APPS: FunApp[] = [
   {
-    id: "monkeytype",
-    title: "Monkeytype",
-    tagline: "Minimalist typing speed test with code-snippet mode",
-    badge: "Typing",
-    url: "https://monkeytype.com/",
-  },
-  {
-    id: "lichess",
-    title: "Lichess",
-    tagline: "100% free, ad-free open-source chess & puzzles",
-    badge: "Chess",
-    url: "https://lichess.org/",
-  },
-  {
     id: "moodist",
     title: "Moodist Ambient Sounds",
     tagline: "Rain, cafe & focus sound mixer for study breaks",
     badge: "Audio",
     url: "https://moodist.mvze.net/",
-  },
-  {
-    id: "piskel",
-    title: "Piskel Pixel Art",
-    tagline: "Open-source pixel-art & animated sprite editor",
-    badge: "Art",
-    url: "https://www.piskelapp.com/p/create/sprite",
   },
   {
     id: "music-lab",
@@ -54,20 +33,6 @@ const FUN_APPS: FunApp[] = [
     tagline: "Futuristic open-source 3D WebGL racing game",
     badge: "3D Game",
     url: "https://hexgl.bkcore.com/play/",
-  },
-  {
-    id: "2048",
-    title: "2048 Puzzle",
-    tagline: "Classic open-source sliding number puzzle",
-    badge: "Puzzle",
-    url: "https://play2048.co/",
-  },
-  {
-    id: "radio-garden",
-    title: "Radio Garden",
-    tagline: "Spin a 3D Earth globe & listen to live world radio",
-    badge: "Radio",
-    url: "https://radio.garden/",
   },
 ];
 
