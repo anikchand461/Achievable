@@ -1,74 +1,131 @@
-# CampusHive
+<p align="center">
+  <img src="mobile/cmd/CampusHive/appicon.png" alt="CampusHive Logo" width="120" height="120" />
+</p>
 
-Curated learning resources, semester PYQs, hackathons, open-source programs, and campus tools for student engineers and developers.
+<h1 align="center">CampusHive</h1>
+
+<p align="center">
+  <strong>Curated engineering resources, HIT Haldia &amp; MAKAUT PYQs, live hackathons, open-source programs, and campus tools — across Web and Native Android.</strong>
+</p>
+
+<p align="center">
+  <a href="https://github.com/anikchand461/Achievable/releases/latest">
+    <img src="https://img.shields.io/badge/Android-Download%20APK-10B981?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" />
+  </a>
+  <img src="https://img.shields.io/badge/Go%20%2B%20Gio-Native%20Mobile-6366F1?style=for-the-badge&logo=go&logoColor=white" alt="Go + Gio" />
+  <img src="https://img.shields.io/badge/FastAPI-Backend-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
+  <img src="https://img.shields.io/badge/Next.js%2016-Web-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 16" />
+</p>
+
+---
 
 ## Features
 
-- **Curated Library (`/explore`, `/s/[slug]`, `/r/[slug]`):**
-  - 16+ topic shelves (*DSA & Problem Solving*, *CS Core*, *System Design*, *AI Engineering*, *Frontend*, *Backend*, *HIT & MAKAUT Core*, etc.).
-  - Tagged by format (`Course`, `Tool`, `Article`, `Book`, `Sheet`) and pricing (`Free`, `Freemium`, `Paid`).
-  - 9-point rubric breakdown (*Depth*, *Clarity*, *Practicality*) and editorial reviews on every resource page.
-- **HIT Haldia Student Hub (`/campus`):**
-  - **Google OAuth + University Roll Number Check-In:** Verified HIT student access (`103...` MAKAUT 11-digit format or HIT format, 1 unique roll number per Google account).
-  - **Department-wise PYQ Archive & Sync (`/api/pyqs`):** Direct PDFs from HIT departmental portals (`hitcse.in`, `ecehithaldia.in`, `hitche.in`) across **CSE, IT, AIML, ECE, CHE, EE, ME, CE** (Sem 1–8), with a sync endpoint to pull newly uploaded PDFs.
-  - **100-Point MAKAUT MAR Tracker:** Interactive checklist persisted in `localStorage`.
-  - **MAKAUT SGPA & Percentage Calculator:** Built-in 10-point grading scale (`O=10` to `F=2`) and `(SGPA - 0.75) × 10` conversion.
-  - **Placement Tracks & HIT Portals:** On-campus (TCS NQT, Infosys, Cognizant) & off-campus product/OSS prep, plus quick links to `hithaldia.ac.in`, Central Library, NPTEL, and `makautexam.net`.
+### Curated Library & Learning Paths
+- **Explore (`/explore`, `/s/[slug]`, `/r/[slug]`):** 48+ hand-picked resources across 17 topic shelves (*DSA & Problem Solving*, *CS Core*, *System Design*, *AI Engineering*, *Frontend*, *Backend*, *HIT & MAKAUT Core*, etc.), tagged by format (`Course`, `Tool`, `Article`, `Book`, `Sheet`) and pricing (`Free`, `Freemium`, `Paid`), with a 9-point rubric breakdown (*Depth*, *Clarity*, *Practicality*).
 - **Learning Paths (`/paths`):** Sequenced roadmaps for *CS Foundations*, *Full-Stack Builder*, *AI Engineer*, and *Interviews & Open Source*.
-- **Hackathons & Programs (`/hackathons`, `/programs`):** Dynamic deadline countdowns, regional filters, open-source mentorships (GSoC, LFX, Outreachy, MLH), and a live GitHub *Good First Issues* feed (`/api/issues`).
-- **Student Deals (`/student-deals`):** Filterable student perks across 8 categories + *Free only* toggle.
-- **Command Palette (`⌘K` / `Ctrl+K`):** Instant keyboard-navigable search across resources, shelves, deals, and hackathons.
-- **Submit & Moderation (`/submit`, `/admin`):** File-backed submission queue (`.data/submissions.json`), auto-publishing approved picks to `/explore`, plus user login & roll-number verification management (`.data/users.json`).
+- **Command Palette (`⌘K` / `Ctrl+K`):** Instant search across resources, shelves, deals, and hackathons.
 
-## Tech Stack
+### HIT Haldia & MAKAUT Student Hub (`/campus`)
+- **Google OAuth + University Roll Check-In:** Verified HIT student access (`103...` MAKAUT 11-digit format, 1 unique roll number per account).
+- **Department-wise PYQ Archive & Live Sync (`/api/pyqs`):** Direct PDFs from HIT portals (`hitcse.in`, `ecehithaldia.in`, `hitche.in`) across **CSE, IT, AIML, ECE, CHE, EE, ME, CE** (Sem 1–8), with live sync and manual `+ Add PYQ`.
+- **100-Point MAKAUT MAR Tracker:** Interactive checklist with circular progress gauge and local persistence.
+- **MAKAUT SGPA & Percentage Calculator:** Built-in 10-point grading scale (`O=10` to `F=2`) and `(SGPA − 0.75) × 10` conversion.
+- **Placement Tracks & Quick Portals:** On-campus & off-campus prep tracks plus links to `hithaldia.ac.in`, Central Library, NPTEL, and `makautexam.net`.
 
-- **Framework:** Next.js 16 (App Router, Turbopack)
-- **Language:** TypeScript
-- **Styling:** Tailwind CSS v4 + `Geist` & `Geist Mono` fonts (Light & Dark mode)
-- **Auth:** NextAuth.js (Google OAuth)
-- **Icons:** `lucide-react`
+### Live Feeds, Community & Moderation
+- **Hackathons & Programs (`/hackathons`, `/programs`):** Live aggregated events from Devfolio, Unstop, and Devpost with countdowns and regional filters, open-source mentorships (GSoC, LFX, Outreachy, MLH), and live GitHub *Good First Issues* (`/api/issues`).
+- **Tech Feed (`/news`):** Live developer feed from Hacker News, Dev.to, and Lobste.rs (`/api/news`).
+- **Submit & Admin Console (`/submit`, `/admin`):** Resource submission queue, direct email feedback (`/api/feedback`), and owner-only moderation & user management.
+
+### Native Android App (`mobile/` — Go + Gio)
+- Built natively with **Go** and **Gio (`gioui.org`)** — not a web wrapper — calling the FastAPI backend directly over HTTPS (`Authorization: Bearer <token>` + loopback Google OAuth).
+- **5 Theme Presets:** *Indigo Dark*, *Indigo Light*, *AMOLED*, *Warm Paper*, and *Emerald* via a top-right dropdown selector.
+- **Mobile-First UX:** Auto-wrapping `FlowWrap` chips/buttons, Android safe-area insets, bottom-sheet filters, hardware back-button history, and stale-while-revalidate offline caching.
+- **Silent 2-Day Auto-Updater & Hive Tap Mini-Game:** Checks GitHub Releases every 48 hours, downloads new APKs silently in the background with an animated progress bar, prompts to install when ready, and includes the **Hive Tap** mini-game during backend cold starts.
+
+---
+
+## Architecture & Project Structure
+
+```text
+Achievable/
+├── backend/                    # FastAPI backend (Auth, Users, PYQs, Submissions, Live Feeds)
+│   ├── auth.py                 # Google OAuth2 + Cookie & Bearer token auth + mobile redirect
+│   ├── config.py               # Environment & CORS configuration
+│   ├── db.py                   # Dual SQLite (.data/campushive.db) / Neon Postgres adapter
+│   ├── main.py                 # All REST API routes & scrapers/aggregators
+│   └── requirements.txt
+├── mobile/                     # Native Go + Gio Android & Desktop application
+│   ├── cmd/CampusHive/         # Android entrypoint + 512x512 launcher icon (appicon.png)
+│   ├── internal/
+│   │   ├── api/                # FastAPI HTTP client & unit tests
+│   │   ├── auth/               # Loopback OAuth flow
+│   │   ├── data/               # Ported curated resources, shelves, paths, deals & HIT PYQs
+│   │   ├── platform/           # Android JNI URL/APK launcher & desktop openers
+│   │   ├── store/              # Local JSON persistence & offline cache
+│   │   ├── ui/                 # Screens, FlowWrap, Theme engine, BottomSheets & Hive Tap
+│   │   └── updater/            # Silent 2-day GitHub Releases APK updater
+│   └── CampusHive.apk          # Prebuilt arm64 Android APK
+├── public/
+│   └── CampusHive.apk          # Hosted directly on the web at /CampusHive.apk
+├── src/                        # Next.js 16 (App Router, React 19, Tailwind CSS v4)
+└── .github/workflows/
+    └── android-apk.yml         # CI/CD workflow to build & release CampusHive.apk
+```
+
+---
 
 ## Local Setup
 
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+### 1. Environment Variables
+Copy `.env.example` to `.env.local` and configure your credentials:
 
-2. **Configure environment variables:**
-   Copy `.env.example` to `.env.local` and fill in your Google OAuth credentials from Google Cloud Console:
-   ```bash
-   cp .env.example .env.local
-   ```
-   Required variables:
-   - `GOOGLE_CLIENT_ID`
-   - `GOOGLE_CLIENT_SECRET`
-   - `NEXTAUTH_URL=http://localhost:3000`
-   - `NEXTAUTH_SECRET` (random 32+ character string)
+```bash
+cp .env.example .env.local
+```
 
-   Authorized redirect URI in Google Cloud Console:
-   `http://localhost:3000/api/auth/callback/google` (and `https://your-domain.vercel.app/api/auth/callback/google` for production).
+Key variables:
+- `GOOGLE_CLIENT_ID` & `GOOGLE_CLIENT_SECRET` (from Google Cloud Console)
+- `NEXTAUTH_URL=http://localhost:3000` (or `FRONTEND_URL`)
+- `NEXTAUTH_SECRET` (32+ character random secret)
+- `ADMIN_EMAIL` (comma-separated owner email(s))
+- `DATABASE_URL` (optional Neon Postgres URL; defaults to local SQLite in `.data/`)
 
-3. **Optional — Persistent Production Storage (Neon Postgres):**
-   Locally, users, submissions, and PYQs are stored in `.data/*.json`. For **Vercel** production persistence:
-   - Create a free database on [Neon](https://neon.tech) (or via Vercel's **Storage → Neon Postgres** integration).
-   - Add `DATABASE_URL` to `.env.local` and Vercel Environment Variables — tables are created automatically on first request.
+### 2. Run the FastAPI Backend
+```bash
+cd backend
+python3 -m pip install -r requirements.txt
+uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+```
 
-3. **Run development server:**
-   ```bash
-   npm run dev
-   ```
-   Open `http://localhost:3000`.
+### 3. Run the Next.js Web App
+```bash
+npm install
+npm run dev
+```
+Open `http://localhost:3000` (Next.js rewrites `/api/*` to the FastAPI backend).
 
-4. **Production build:**
-   ```bash
-   npm run build
-   npm start
-   ```
+### 4. Run or Build the Native Mobile App (`mobile/`)
+- **Run on Desktop (macOS / Linux / Windows):**
+  ```bash
+  cd mobile
+  go test ./...
+  go run ./cmd/CampusHive
+  ```
+- **Build Android APK (`arm64`):**
+  ```bash
+  cd mobile
+  ANDROID_HOME=~/Library/Android/sdk gogio -target android -arch arm64 -o CampusHive.apk ./cmd/CampusHive
+  ```
 
-## Project Structure
+---
 
-- `src/app/` — App Router pages and API routes (`/api/auth`, `/api/pyqs`, `/api/submissions`, `/api/users`, `/api/issues`)
-- `src/components/` — UI components (`SiteHeader`, `CommandPalette`, `CampusGate`, `PyqExplorer`, `MarTracker`, `CgpaCalculator`, etc.)
-- `src/data/` — Curated shelves, resources, learning paths, hackathons, student deals, and HIT/MAKAUT PYQs
-- `src/lib/` — Auth config and file-backed stores (`.data/`)
+## Automated APK Releases (CI/CD)
+
+Pushing a version tag (`v*`) or triggering **Run workflow** in GitHub Actions runs `.github/workflows/android-apk.yml`:
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+This runs `go test`, compiles `CampusHive.apk` with the tag version embedded, and publishes a GitHub Release on `anikchand461/Achievable` (and `sujitkr268/Achievable` when `UPSTREAM_RELEASE_TOKEN` is configured in repository secrets).
