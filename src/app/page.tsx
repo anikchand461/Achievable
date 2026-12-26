@@ -70,7 +70,7 @@ export default function HomePage() {
               <span>Open Campus Hub</span>
             </Link>
             <a
-              href="/CampusHive.apk"
+              href="https://github.com/sujitkr268/Achievable/releases/latest/download/CampusHive.apk"
               download="CampusHive.apk"
               className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-6 py-3 text-sm font-medium text-foreground hover:border-emerald-500/40 hover:bg-surface-2 transition-all"
             >
