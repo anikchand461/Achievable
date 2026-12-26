@@ -155,14 +155,14 @@ def _record_user_login(email: str, name: str | None, image: str | None) -> None:
 
 
 @router.get("/google")
-def google_login(callbackUrl: str = "/campus", mobile_redirect: str | None = None):
+def google_login(callbackUrl: str = "/", mobile_redirect: str | None = None):
     if not is_google_auth_configured():
         raise HTTPException(
             status_code=500,
             detail="Google OAuth credentials are not configured in .env.local.",
         )
 
-    safe_callback = callbackUrl if _is_safe_relative_path(callbackUrl) else "/campus"
+    safe_callback = callbackUrl if _is_safe_relative_path(callbackUrl) else "/"
     safe_mobile = mobile_redirect if _is_safe_mobile_redirect(mobile_redirect) else None
     state = serializer.dumps(
         {
@@ -194,9 +194,9 @@ async def google_callback(code: str | None = None, state: str | None = None, err
 
     try:
         state_data = serializer.loads(state, max_age=600)
-        callback_url = state_data.get("callbackUrl", "/campus")
+        callback_url = state_data.get("callbackUrl", "/")
         if not _is_safe_relative_path(callback_url):
-            callback_url = "/campus"
+            callback_url = "/"
         mobile_redirect = state_data.get("mobileRedirect")
         if not _is_safe_mobile_redirect(mobile_redirect):
             mobile_redirect = None
