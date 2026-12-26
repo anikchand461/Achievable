@@ -53,47 +53,6 @@ export function WelcomeLoginBanner() {
         <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground">
           Everything you need for college academics, coding prep, and hackathons—organized in one place.
         </p>
-
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <Link
-            href="/cheatsheets"
-            className="rounded-2xl border border-line bg-surface/90 p-4 hover:border-indigo-500/40 transition-colors"
-          >
-            <BookOpen className="h-4 w-4 text-emerald-500" />
-            <div className="mt-2 text-sm font-semibold text-foreground">
-              Cheat Sheets &amp; System Design
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Free open-source quick references, roadmaps, and placement prep.
-            </p>
-          </Link>
-
-          <Link
-            href="/campus"
-            className="rounded-2xl border border-line bg-surface/90 p-4 hover:border-indigo-500/40 transition-colors"
-          >
-            <GraduationCap className="h-4 w-4 text-indigo-500" />
-            <div className="mt-2 text-sm font-semibold text-foreground">
-              HIT Campus Hub
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Verify your 103* MAKAUT roll for PYQs, 100-pt MAR &amp; SGPA tools.
-            </p>
-          </Link>
-
-          <Link
-            href="/hackathons"
-            className="rounded-2xl border border-line bg-surface/90 p-4 hover:border-indigo-500/40 transition-colors"
-          >
-            <Trophy className="h-4 w-4 text-amber-500" />
-            <div className="mt-2 text-sm font-semibold text-foreground">
-              Live Hackathons &amp; Credit
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Track live deadlines and earn contributor credit by submitting links.
-            </p>
-          </Link>
-        </div>
       </div>
     </section>
   );
