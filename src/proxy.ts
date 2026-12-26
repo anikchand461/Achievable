@@ -10,6 +10,8 @@ const OWNER_ONLY_PATHS = ["/student-deals", "/programs"];
 const PUBLIC_PATHS = new Set([
   "/",
   "/login",
+  "/cheatsheets",
+  "/research",
   "/favicon.ico",
   "/icon.png",
   "/apple-icon.png",
@@ -76,7 +78,7 @@ export async function proxy(request: NextRequest) {
         cookie: `${SESSION_COOKIE_NAME}=${sessionCookie}`,
       },
       cache: "no-store",
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(25000),
     });
     if (!res.ok) {
       return isApi
