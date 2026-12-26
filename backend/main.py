@@ -422,7 +422,7 @@ def _send_feedback_email(sender_email: str, sender_name: str, category: str, mes
             timeout=10.0,
         )
         if res.status_code not in (200, 201):
-            raise RuntimeError(f"Resend API error: {res.status_code}")
+            raise RuntimeError(f"Resend API error {res.status_code}: {res.text[:200]}")
         return
 
     msg = EmailMessage()
@@ -478,6 +478,7 @@ def submit_feedback(payload: FeedbackRequest, current_user: dict = Depends(requi
             message=message,
         )
     except Exception as exc:
+        print("Feedback delivery error:", repr(exc), flush=True)
         raise HTTPException(
             status_code=502,
             detail="Could not deliver feedback email right now.",
