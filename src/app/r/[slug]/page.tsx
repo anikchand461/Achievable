@@ -48,7 +48,7 @@ export default async function ResourceDetailPage({
   return (
     <div
       className={`mx-auto px-4 py-10 sm:px-6 space-y-12 ${
-        resource.embedPlaylistId ? "max-w-6xl" : "max-w-4xl"
+        resource.embedPlaylistId ? "max-w-7xl" : "max-w-4xl"
       }`}
     >
       <div className="space-y-6">

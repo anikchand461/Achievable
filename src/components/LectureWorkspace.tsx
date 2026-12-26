@@ -3,13 +3,24 @@
 import { useState } from "react";
 import { ArrowUpRight, Columns2, PenTool } from "lucide-react";
 
+type SplitRatio = "65-35" | "75-25" | "50-50";
+
 interface LectureWorkspaceProps {
   playlistId: string;
   title: string;
 }
 
+const RATIO_OPTIONS: { id: SplitRatio; label: string; videoCols: string; noteCols: string }[] = [
+  { id: "65-35", label: "65 / 35", videoCols: "lg:col-span-8", noteCols: "lg:col-span-4" },
+  { id: "75-25", label: "75 / 25", videoCols: "lg:col-span-9", noteCols: "lg:col-span-3" },
+  { id: "50-50", label: "50 / 50", videoCols: "lg:col-span-6", noteCols: "lg:col-span-6" },
+];
+
 export function LectureWorkspace({ playlistId, title }: LectureWorkspaceProps) {
   const [splitOpen, setSplitOpen] = useState(false);
+  const [ratio, setRatio] = useState<SplitRatio>("65-35");
+
+  const activeRatio = RATIO_OPTIONS.find((r) => r.id === ratio) ?? RATIO_OPTIONS[0];
 
   return (
     <div className="space-y-3">
@@ -18,17 +29,35 @@ export function LectureWorkspace({ playlistId, title }: LectureWorkspaceProps) {
           Watch inside CampusHive — open Excalidraw side-by-side to take digital notes on your device.
         </span>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {splitOpen && (
-            <a
-              href="https://excalidraw.com/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              <span>Full Excalidraw</span>
-              <ArrowUpRight className="h-3 w-3" />
-            </a>
+            <>
+              <div className="flex items-center gap-1 rounded-full border border-line bg-surface-2 p-1">
+                {RATIO_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setRatio(opt.id)}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                      ratio === opt.id
+                        ? "bg-foreground text-background"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <a
+                href="https://excalidraw.com/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                <span>Full Excalidraw</span>
+                <ArrowUpRight className="h-3 w-3" />
+              </a>
+            </>
           )}
           <button
             type="button"
@@ -41,19 +70,25 @@ export function LectureWorkspace({ playlistId, title }: LectureWorkspaceProps) {
         </div>
       </div>
 
-      <div className={splitOpen ? "grid gap-4 lg:grid-cols-2" : "block"}>
-        <div className="overflow-hidden rounded-2xl border border-line bg-black">
+      <div className={splitOpen ? "grid gap-4 lg:grid-cols-12" : "block"}>
+        <div
+          className={`overflow-hidden rounded-2xl border border-line bg-black ${
+            splitOpen ? activeRatio.videoCols : ""
+          }`}
+        >
           <iframe
             src={`https://www.youtube.com/embed/videoseries?list=${playlistId}`}
             title={title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
-            className="aspect-video w-full h-full min-h-[320px]"
+            className="aspect-video w-full h-full min-h-[360px]"
           />
         </div>
 
         {splitOpen && (
-          <div className="overflow-hidden rounded-2xl border border-line bg-white">
+          <div
+            className={`overflow-hidden rounded-2xl border border-line bg-white ${activeRatio.noteCols}`}
+          >
             <iframe
               src="https://excalidraw.com/"
               title="Excalidraw Digital Notes"
