@@ -4,7 +4,13 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Search } from "lucide-react";
 
-type Category = "All" | "Languages" | "Web & Backend" | "CS & Data" | "Tools & DevOps";
+type Category =
+  | "All"
+  | "Languages"
+  | "Web & Backend"
+  | "CS & Data"
+  | "Tools & DevOps"
+  | "System Design & Prep";
 
 interface CheatSheet {
   id: string;
@@ -21,6 +27,7 @@ const CATEGORIES: Category[] = [
   "Web & Backend",
   "CS & Data",
   "Tools & DevOps",
+  "System Design & Prep",
 ];
 
 const CHEAT_SHEETS: CheatSheet[] = [
@@ -111,6 +118,38 @@ const CHEAT_SHEETS: CheatSheet[] = [
     category: "Tools & DevOps",
     summary: "Containers, images, Dockerfile, volumes, and docker-compose.",
     url: "https://quickref.me/docker",
+  },
+  {
+    id: "system-design-primer",
+    title: "System Design Primer",
+    source: "donnemartin (GitHub)",
+    category: "System Design & Prep",
+    summary: "Scalability, caching, databases, load balancing, and interview case studies.",
+    url: "https://github.com/donnemartin/system-design-primer",
+  },
+  {
+    id: "developer-roadmap",
+    title: "Developer Roadmaps (roadmap.sh)",
+    source: "kamranahmedse (MIT)",
+    category: "System Design & Prep",
+    summary: "Interactive roadmaps for Backend, Frontend, Full Stack, DevOps & System Design.",
+    url: "https://roadmap.sh",
+  },
+  {
+    id: "tech-interview-handbook",
+    title: "Tech Interview Handbook",
+    source: "yangshun (MIT)",
+    category: "System Design & Prep",
+    summary: "Resumes, behavioral rounds, and practical frontend/backend interview prep.",
+    url: "https://github.com/yangshun/tech-interview-handbook",
+  },
+  {
+    id: "karan-system-design",
+    title: "Distributed Systems & Design",
+    source: "karanpratapsingh (GitHub)",
+    category: "System Design & Prep",
+    summary: "Modern guide to distributed systems, APIs, and architecture patterns.",
+    url: "https://github.com/karanpratapsingh/system-design",
   },
 ];
 
