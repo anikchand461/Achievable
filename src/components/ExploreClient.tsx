@@ -112,6 +112,7 @@ export function ExploreClient() {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     const list = allResources.filter((r) => {
+      if (r.shelf === "hit-makaut") return false;
       if (shelf !== "all" && r.shelf !== shelf) return false;
       if (type !== "All" && r.type !== type) return false;
       if (pricing !== "All" && r.pricing !== pricing) return false;
