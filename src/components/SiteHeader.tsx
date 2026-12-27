@@ -131,7 +131,7 @@ export function SiteHeader() {
 
           {/* Center: Spacious Nav Links (authenticated users only) */}
           {isAuthed && (
-            <nav className="hidden items-center gap-1 xl:flex" aria-label="Primary">
+            <nav className="hidden min-w-0 items-center gap-0.5 xl:gap-1 lg:flex" aria-label="Primary">
               {PRIMARY_LINKS.map((item) => {
                 const active =
                   pathname === item.href ||
@@ -141,7 +141,7 @@ export function SiteHeader() {
                     key={item.href}
                     href={item.href}
                     data-tour={item.tourId}
-                    className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition-all duration-200 ${
+                    className={`whitespace-nowrap rounded-full px-2 xl:px-2.5 py-1.5 text-[12px] xl:text-[12.5px] font-medium transition-all duration-200 ${
                       active
                         ? "bg-indigo-500/15 text-foreground ring-1 ring-indigo-500/35"
                         : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
@@ -161,7 +161,7 @@ export function SiteHeader() {
                     setAccountOpen(false);
                   }}
                   aria-expanded={moreOpen}
-                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition-all duration-200 cursor-pointer ${
+                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 xl:px-2.5 py-1.5 text-[12px] xl:text-[12.5px] font-medium transition-all duration-200 cursor-pointer ${
                     moreActive || moreOpen
                       ? "bg-indigo-500/15 text-foreground ring-1 ring-indigo-500/35"
                       : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
@@ -207,13 +207,13 @@ export function SiteHeader() {
                   data-tour="nav-search"
                   onClick={() => setPaletteOpen(true)}
                   aria-label="Search CampusHive"
-                  className="hidden md:inline-flex h-9 w-36 xl:w-9 xl:justify-center xl:px-0 2xl:w-40 2xl:justify-between 2xl:px-3 items-center justify-between rounded-full border border-line bg-background/60 px-3 text-[12.5px] text-faint hover:border-indigo-500/40 hover:text-foreground transition-all cursor-pointer"
+                  className="hidden md:inline-flex h-9 w-36 lg:w-9 lg:justify-center lg:px-0 2xl:w-40 2xl:justify-between 2xl:px-3 items-center justify-between rounded-full border border-line bg-background/60 px-3 text-[12.5px] text-faint hover:border-indigo-500/40 hover:text-foreground transition-all cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
                     <Search className="h-3.5 w-3.5" />
-                    <span className="xl:hidden 2xl:inline">Search...</span>
+                    <span className="lg:hidden 2xl:inline">Search...</span>
                   </span>
-                  <kbd className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground xl:hidden 2xl:inline">
+                  <kbd className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground lg:hidden 2xl:inline">
                     ⌘K
                   </kbd>
                 </button>
@@ -427,7 +427,7 @@ export function SiteHeader() {
                 data-tour="nav-menu"
                 onClick={() => setMobileOpen((v) => !v)}
                 aria-label="Toggle navigation menu"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-foreground xl:hidden cursor-pointer"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-foreground lg:hidden cursor-pointer"
               >
                 {mobileOpen ? (
                   <X className="h-4 w-4" />
@@ -440,7 +440,7 @@ export function SiteHeader() {
         </div>
 
         {isAuthed && mobileOpen && (
-          <div className="mx-auto mt-2 max-h-[calc(100dvh-6.5rem)] max-w-7xl overflow-y-auto rounded-2xl border border-line bg-surface/95 px-4 py-4 pb-6 backdrop-blur-xl shadow-[var(--shadow-lift)] xl:hidden">
+          <div className="mx-auto mt-2 max-h-[calc(100dvh-6.5rem)] max-w-7xl overflow-y-auto rounded-2xl border border-line bg-surface/95 px-4 py-4 pb-6 backdrop-blur-xl shadow-[var(--shadow-lift)] lg:hidden">
             <button
               type="button"
               onClick={() => {
