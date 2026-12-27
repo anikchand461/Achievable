@@ -228,7 +228,7 @@ export function ResourceCard({
                 </button>
               </div>
 
-              <div className="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+              <div className="p-4 sm:p-6 space-y-5 max-h-[88dvh] overflow-y-auto">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                     {shelf && <span className="font-medium text-foreground">{shelf.name}</span>}

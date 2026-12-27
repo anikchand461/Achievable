@@ -105,10 +105,10 @@ export default function FunZonePage() {
             onClick={() => setActiveApp(null)}
           >
             <div
-              className="animate-pop-in flex h-[85vh] w-full max-w-5xl flex-col rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-lift)] space-y-4"
+              className="animate-pop-in flex h-[90dvh] sm:h-[85vh] w-full max-w-5xl flex-col rounded-2xl sm:rounded-3xl border border-line bg-surface p-3.5 sm:p-5 shadow-[var(--shadow-lift)] space-y-3 sm:space-y-4"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-brand-text">
                     {activeApp.badge} · Open Source

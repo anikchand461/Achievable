@@ -163,12 +163,12 @@ export function ExploreClient() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2">
             <select
               value={shelf}
               onChange={(e) => setShelf(e.target.value)}
               aria-label="Filter by shelf"
-              className="h-10 rounded-xl bg-background px-3 text-sm text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
+              className="h-10 w-full sm:w-auto min-w-0 rounded-xl bg-background px-3 text-sm text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
             >
               <option value="all">All shelves ({SHELVES.length})</option>
               {SHELVES.map((s) => (
@@ -182,7 +182,7 @@ export function ExploreClient() {
               value={sort}
               onChange={(e) => setSort(e.target.value as "score" | "newest" | "title")}
               aria-label="Sort resources"
-              className="h-10 rounded-xl bg-background px-3 text-sm text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
+              className="h-10 w-full sm:w-auto min-w-0 rounded-xl bg-background px-3 text-sm text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
             >
               <option value="score">Highest rated</option>
               <option value="newest">Newest first</option>

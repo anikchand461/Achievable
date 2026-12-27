@@ -332,7 +332,7 @@ export default function CheatSheetsPage() {
             onClick={() => setSelected(null)}
           >
           <div
-            className="animate-pop-in w-full max-w-2xl rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-lift)] space-y-5"
+            className="animate-pop-in w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl sm:rounded-3xl border border-line bg-surface p-4 sm:p-6 shadow-[var(--shadow-lift)] space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">

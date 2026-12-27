@@ -493,7 +493,7 @@ export default function LibraryPage() {
             onClick={() => setActiveBook(null)}
           >
           <div
-            className="animate-pop-in flex h-[85vh] w-full max-w-4xl flex-col rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-lift)] space-y-4"
+            className="animate-pop-in flex h-[90dvh] sm:h-[85vh] w-full max-w-4xl flex-col rounded-2xl sm:rounded-3xl border border-line bg-surface p-3.5 sm:p-5 shadow-[var(--shadow-lift)] space-y-3 sm:space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">

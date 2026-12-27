@@ -123,7 +123,7 @@ export function SiteHeader() {
           {/* Left: Brand */}
           <Link
             href="/"
-            className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground shrink-0"
+            className="flex items-center gap-2 sm:gap-2.5 text-[14px] sm:text-[15px] font-semibold tracking-tight text-foreground shrink-0"
           >
             <BrandMark className="h-7 w-7" />
             <span>CampusHive</span>
@@ -199,7 +199,7 @@ export function SiteHeader() {
           )}
 
           {/* Right: Search, Saved, Glowing CTA, Avatar Menu */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {showNav && (
               <>
                 <button
@@ -384,12 +384,12 @@ export function SiteHeader() {
                 )}
               </div>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <a
                   href="/download/android"
                   title="Download latest Android APK"
                   aria-label="Download latest Android APK"
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-muted-foreground transition-all hover:border-indigo-500/40 hover:text-foreground"
+                  className="hidden sm:inline-flex md:hidden h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-muted-foreground transition-all hover:border-indigo-500/40 hover:text-foreground"
                 >
                   <Download className="h-3.5 w-3.5" />
                 </a>
@@ -412,7 +412,7 @@ export function SiteHeader() {
                 {pathname !== "/login" && (
                   <Link
                     href="/login"
-                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-background/60 px-3.5 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-background/60 px-2.5 sm:px-3.5 text-xs sm:text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
                   >
                     <LogIn className="h-3.5 w-3.5" />
                     <span>Sign in</span>

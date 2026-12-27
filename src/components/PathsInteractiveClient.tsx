@@ -98,7 +98,7 @@ export function PathsInteractiveClient({ paths }: { paths: EnrichedPath[] }) {
                         : "bg-surface-2"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <button
                         type="button"
                         onClick={() => toggleStep(stepId)}
@@ -127,10 +127,10 @@ export function PathsInteractiveClient({ paths }: { paths: EnrichedPath[] }) {
                         </Link>
                       )}
                     </div>
-                    <p className="pl-6 text-xs leading-relaxed text-muted-foreground">
+                    <p className="pl-0 sm:pl-6 text-xs leading-relaxed text-muted-foreground">
                       {step.description}
                     </p>
-                    <div className="flex flex-wrap gap-2 pl-6 pt-1">
+                    <div className="flex flex-wrap gap-2 pl-0 sm:pl-6 pt-1">
                       {step.resources.map((res) => (
                         <Link
                           key={res.slug}
