@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Bookmark, Eye, Globe, Star, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bookmark, Eye, Globe, Lock, Star, X } from "lucide-react";
 import { Resource } from "@/data/resources";
 import { getShelfBySlug } from "@/data/shelves";
 import { useSaved } from "./SavedProvider";
+import { useSession } from "./AuthProvider";
 import { ResourcePreviewSvg } from "./ResourcePreviewSvg";
 import { InAppViewerModal } from "./InAppViewerModal";
 
@@ -24,6 +25,9 @@ export function ResourceCard({
   openInsideByDefault?: boolean;
 }) {
   const { isSaved, toggleSave } = useSaved();
+  const { status } = useSession();
+  const isAuthenticated = status === "authenticated";
+  const loginHref = `/login?next=${encodeURIComponent(`/r/${resource.slug}`)}`;
   const [previewOpen, setPreviewOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
 
@@ -69,18 +73,31 @@ export function ResourceCard({
           </button>
 
           <div className="mb-3 flex min-w-0 items-center justify-between gap-3 text-xs text-faint">
-            <a
-              href={resource.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-w-0 items-center gap-2 font-mono truncate hover:text-foreground transition-colors"
-            >
-              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-2 font-sans text-[10px] font-semibold text-muted-foreground ring-1 ring-line">
-                {domainInitial}
-              </span>
-              <span className="truncate">{resource.domain}</span>
-              <ArrowUpRight className="h-3 w-3 shrink-0 opacity-50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-            </a>
+            {isAuthenticated ? (
+              <a
+                href={resource.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-w-0 items-center gap-2 font-mono truncate hover:text-foreground transition-colors"
+              >
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-2 font-sans text-[10px] font-semibold text-muted-foreground ring-1 ring-line">
+                  {domainInitial}
+                </span>
+                <span className="truncate">{resource.domain}</span>
+                <ArrowUpRight className="h-3 w-3 shrink-0 opacity-50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </a>
+            ) : (
+              <Link
+                href={loginHref}
+                className="inline-flex min-w-0 items-center gap-2 font-mono truncate hover:text-foreground transition-colors"
+              >
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-2 font-sans text-[10px] font-semibold text-muted-foreground ring-1 ring-line">
+                  {domainInitial}
+                </span>
+                <span className="truncate">{resource.domain}</span>
+                <Lock className="h-3 w-3 shrink-0 opacity-60" />
+              </Link>
+            )}
 
             <div className="flex items-center gap-1.5 shrink-0">
               <span
@@ -125,7 +142,9 @@ export function ResourceCard({
           </div>
 
           <h3 className="text-[16.5px] font-semibold tracking-tight text-foreground group-hover:text-brand-text transition-colors">
-            <Link href={`/r/${resource.slug}`}>{resource.title}</Link>
+            <Link href={isAuthenticated ? `/r/${resource.slug}` : loginHref}>
+              {resource.title}
+            </Link>
           </h3>
 
           <p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground line-clamp-3">
@@ -135,7 +154,7 @@ export function ResourceCard({
 
         <div className="mt-5 flex items-center justify-between gap-2 border-t border-line pt-3.5 text-xs">
           <Link
-            href={`/r/${resource.slug}`}
+            href={isAuthenticated ? `/r/${resource.slug}` : loginHref}
             className="inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground transition-colors"
           >
             <span>Read review</span>
@@ -151,7 +170,15 @@ export function ResourceCard({
               <Eye className="h-3 w-3 text-indigo-500 dark:text-indigo-400" />
               <span>Preview</span>
             </button>
-            {resource.embedPlaylistId ||
+            {!isAuthenticated ? (
+              <Link
+                href={loginHref}
+                className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
+              >
+                <Lock className="h-3 w-3" />
+                <span>Sign in to open</span>
+              </Link>
+            ) : resource.embedPlaylistId ||
             (resource.playlists && resource.playlists.length > 0) ||
             resource.slug === "makaut-pyq-archive" ? (
               <Link
@@ -310,11 +337,11 @@ export function ResourceCard({
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                   <Link
-                    href={`/r/${resource.slug}`}
+                    href={isAuthenticated ? `/r/${resource.slug}` : loginHref}
                     onClick={() => setPreviewOpen(false)}
                     className="text-xs font-medium text-muted-foreground hover:text-foreground"
                   >
-                    Open full page →
+                    {isAuthenticated ? "Open full page →" : "Sign in to open →"}
                   </Link>
                   <div className="flex items-center gap-2">
                     <button
@@ -325,15 +352,26 @@ export function ResourceCard({
                       <Bookmark className={`h-3.5 w-3.5 ${saved ? "fill-current text-indigo-500" : ""}`} />
                       <span>{saved ? "Saved" : "Save"}</span>
                     </button>
-                    <a
-                      href={resource.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-hive px-5 py-2 text-xs"
-                    >
-                      <span>Visit resource</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </a>
+                    {isAuthenticated ? (
+                      <a
+                        href={resource.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-hive px-5 py-2 text-xs"
+                      >
+                        <span>Visit resource</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </a>
+                    ) : (
+                      <Link
+                        href={loginHref}
+                        onClick={() => setPreviewOpen(false)}
+                        className="btn-hive px-5 py-2 text-xs"
+                      >
+                        <Lock className="h-3.5 w-3.5" />
+                        <span>Sign in to open</span>
+                      </Link>
+                    )}
                   </div>
                 </div>
               </div>

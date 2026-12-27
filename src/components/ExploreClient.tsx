@@ -17,8 +17,6 @@ import { UnlockMoreCard } from "./UnlockMoreCard";
 import { useSession } from "./AuthProvider";
 import type { StoredSubmission } from "@/lib/submissions-store";
 
-const GUEST_EXPLORE_LIMIT = 4;
-
 const TYPES: Array<ResourceType | "All"> = [
   "All",
   "Course",
@@ -286,21 +284,9 @@ export function ExploreClient() {
 
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>
-          {isAuthenticated ? (
-            <>
-              Showing <strong className="text-foreground">{filtered.length}</strong>{" "}
-              {filtered.length === 1 ? "resource" : "resources"}
-            </>
-          ) : (
-            <>
-              Previewing{" "}
-              <strong className="text-foreground">
-                {Math.min(GUEST_EXPLORE_LIMIT, filtered.length)}
-              </strong>{" "}
-              of <strong className="text-foreground">{filtered.length}</strong>{" "}
-              curated picks
-            </>
-          )}
+          Showing <strong className="text-foreground">{filtered.length}</strong>{" "}
+          {filtered.length === 1 ? "resource" : "resources"}
+          {!isAuthenticated && " · Sign in required to open"}
         </span>
         {hasFilters && (
           <button
@@ -332,22 +318,20 @@ export function ExploreClient() {
         </div>
       ) : (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {(isAuthenticated
-              ? filtered
-              : filtered.slice(0, GUEST_EXPLORE_LIMIT)
-            ).map((resource) => (
-              <ResourceCard key={resource.slug} resource={resource} />
-            ))}
-          </div>
-
-          {!isAuthenticated && filtered.length > GUEST_EXPLORE_LIMIT && (
+          {!isAuthenticated && (
             <UnlockMoreCard
-              title={`+${filtered.length - GUEST_EXPLORE_LIMIT} more curated resources`}
-              description="Sign in with Google to unlock the full CampusHive library, all 17 shelves, and bookmark syncing."
+              compact
+              title="Sign in with Google to open any course"
+              description="You can browse and filter the full catalog freely — sign in once to open courses, watch playlists, and save bookmarks."
               nextPath="/explore"
             />
           )}
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((resource) => (
+              <ResourceCard key={resource.slug} resource={resource} />
+            ))}
+          </div>
         </div>
       )}
     </div>
