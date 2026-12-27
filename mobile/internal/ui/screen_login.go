@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"image"
+	"image/color"
 	"sync"
 
 	"campushive/mobile/internal/auth"
@@ -12,6 +13,7 @@ import (
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
 	"gioui.org/text"
+	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
@@ -118,18 +120,34 @@ func (s *LoginScreen) Layout(gtx layout.Context) layout.Dimensions {
 					})
 				}),
 				layout.Rigid(layout.Spacer{Height: 40}.Layout),
-				// Ambient glow + CampusHive vector logo
+				// Multi-ring ambient halo + CampusHive vector logo
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Stack{Alignment: layout.Center}.Layout(gtx,
 						layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-							sz := gtx.Dp(120)
-							paint.FillShape(gtx.Ops, th.P.BrandSoft, clip.Ellipse{
+							sz := gtx.Dp(136)
+							halo := th.P.BrandSoft
+							halo.A = 110
+							paint.FillShape(gtx.Ops, halo, clip.Ellipse{
 								Max: image.Pt(sz, sz),
 							}.Op(gtx.Ops))
+							ring := th.P.Brand
+							ring.A = 70
+							strokeBox(gtx, image.Pt(sz, sz), 68, ring, 1)
 							return layout.Dimensions{Size: image.Pt(sz, sz)}
 						}),
 						layout.Stacked(func(gtx layout.Context) layout.Dimensions {
-							return th.BrandMark(gtx, 76)
+							return layout.Stack{Alignment: layout.Center}.Layout(gtx,
+								layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+									sz := gtx.Dp(102)
+									paint.FillShape(gtx.Ops, th.P.BrandSoft, clip.Ellipse{
+										Max: image.Pt(sz, sz),
+									}.Op(gtx.Ops))
+									return layout.Dimensions{Size: image.Pt(sz, sz)}
+								}),
+								layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+									return th.BrandMark(gtx, 72)
+								}),
+							)
 						}),
 					)
 				}),
@@ -149,21 +167,21 @@ func (s *LoginScreen) Layout(gtx layout.Context) layout.Dimensions {
 					return l.Layout(gtx)
 				}),
 				layout.Rigid(layout.Spacer{Height: 16}.Layout),
-				// Compact feature badges
+				// Responsive feature badges
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Badge(gtx, "48+ Resources", th.P.BrandSoft, th.P.BrandText)
-						}),
-						layout.Rigid(layout.Spacer{Width: 6}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Badge(gtx, "HIT PYQs", th.P.SuccessSoft, th.P.Success)
-						}),
-						layout.Rigid(layout.Spacer{Width: 6}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Badge(gtx, "Hackathons", th.P.WarnSoft, th.P.Warn)
-						}),
-					)
+					badges := []struct {
+						label  string
+						bg, fg color.NRGBA
+					}{
+						{"50+ Resources", th.P.BrandSoft, th.P.BrandText},
+						{"PYQs & SGPA", th.P.SuccessSoft, th.P.Success},
+						{"In-App Labs", th.P.WarnSoft, th.P.Warn},
+						{"Research Desk", th.P.BrandSoft, th.P.BrandText},
+					}
+					return th.FlowWrap(gtx, 6, 6, len(badges), func(gtx layout.Context, i int) layout.Dimensions {
+						b := badges[i]
+						return th.Badge(gtx, b.label, b.bg, b.fg)
+					})
 				}),
 				layout.Rigid(layout.Spacer{Height: 32}.Layout),
 				// Sign-in card with Google vector logo button
@@ -207,6 +225,74 @@ func (s *LoginScreen) Layout(gtx layout.Context) layout.Dimensions {
 							}),
 						)
 					})
+				}),
+				layout.Rigid(layout.Spacer{Height: 24}.Layout),
+				// Landing-page-style feature highlights
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					gtx.Constraints.Min.X = gtx.Constraints.Max.X
+					features := []struct {
+						icon, tag, title, desc string
+					}{
+						{"news", "50+ PICKS · 17 SHELVES", "Curated Resource Library", "Hand-reviewed courses, DSA sheets, system design primers & tools scored out of 9."},
+						{"library", "BOOKS & TECH LABS", "Engineering Library & Cheat Sheets", "AICTE e-Kumbh books, IIT Virtual Labs, SQLite/Git sandboxes & inline quick snippets."},
+						{"sgpa", "CALCULATORS & PYQS", "SGPA, 75% Attendance & Campus Hub", "Universal SGPA, bunk/attend planner, target CGPA, MAR 100 & MAKAUT/HIT PYQs."},
+						{"research", "FACULTY & DRDO", "Research Desk & Live Hackathons", "IIT/IISc/NIT faculty portals, DRDO labs, 4-phase roadmap & live Devfolio/Unstop events."},
+					}
+					kids := []layout.FlexChild{
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							l := material.Caption(th.Mat, "WHAT'S INSIDE CAMPUSHIVE")
+							l.Color = th.P.Faint
+							l.Font.Weight = font.Bold
+							return l.Layout(gtx)
+						}),
+						layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					}
+					for _, f := range features {
+						feat := f
+						kids = append(kids,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											sz := gtx.Dp(34)
+											return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+												return layout.Stack{Alignment: layout.Center}.Layout(
+													layout.Context{Ops: gtx.Ops, Now: gtx.Now, Metric: gtx.Metric, Constraints: layout.Exact(image.Pt(sz, sz))},
+													layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+														fillBox(gtx, image.Pt(sz, sz), 10, th.P.BrandSoft)
+														return layout.Dimensions{Size: image.Pt(sz, sz)}
+													}),
+													layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+														return th.RowIcon(gtx, feat.icon, th.P.BrandText, 18)
+													}),
+												)
+											})
+										}),
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													l := material.Label(th.Mat, unit.Sp(10), feat.tag)
+													l.Color = th.P.BrandText
+													l.Font.Weight = font.SemiBold
+													return l.Layout(gtx)
+												}),
+												layout.Rigid(layout.Spacer{Height: 2}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.H2(gtx, feat.title)
+												}),
+												layout.Rigid(layout.Spacer{Height: 3}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.Caption(gtx, feat.desc)
+												}),
+											)
+										}),
+									)
+								})
+							}),
+							layout.Rigid(layout.Spacer{Height: 8}.Layout),
+						)
+					}
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 				}),
 			)
 		})
