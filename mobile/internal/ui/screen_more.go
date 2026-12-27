@@ -157,6 +157,7 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		dest  SubScreen
 	}
 	community := []hubItem{
+		{"hacks", "Hackathons", "Live Devfolio, Unstop & Devpost events", SubHackathons},
 		{"news", "Tech Feed", "Live Hacker News, Dev.to & Lobste.rs", SubNews},
 		{"week", "This Week", "Recently added curated picks", SubThisWeek},
 		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved resources", len(m.app.store.Get().SavedSlugs)), SubSaved},
