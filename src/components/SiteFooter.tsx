@@ -1,9 +1,12 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "@/components/AuthProvider";
 import { BrandMark } from "./BrandMark";
+
+const GITHUB_REPO_URL = "https://github.com/sujitkr268/Achievable";
 
 export function SiteFooter() {
   const pathname = usePathname();
@@ -19,6 +22,21 @@ export function SiteFooter() {
             <Link href="/download" className="hover:text-foreground">
               Download Android app
             </Link>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 hover:text-foreground transition-colors"
+            >
+              <Image
+                src="/github.png"
+                alt="GitHub"
+                width={14}
+                height={14}
+                className="h-3.5 w-3.5 dark:invert"
+              />
+              <span>Contribute on GitHub</span>
+            </a>
             <span>Sign in required to explore CampusHive.</span>
           </div>
         </div>
@@ -141,6 +159,23 @@ export function SiteFooter() {
                   How CampusHive works
                 </Link>
               </li>
+              <li>
+                <a
+                  href={GITHUB_REPO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 hover:text-foreground transition-colors"
+                >
+                  <Image
+                    src="/github.png"
+                    alt="GitHub"
+                    width={16}
+                    height={16}
+                    className="h-4 w-4 dark:invert"
+                  />
+                  <span>Contribute on GitHub</span>
+                </a>
+              </li>
             </ul>
           </div>
         </div>
@@ -166,6 +201,22 @@ export function SiteFooter() {
               <Link href="/submit" className="hover:text-foreground">
                 Submit
               </Link>
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Contribute to CampusHive on GitHub"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-foreground hover:border-indigo-500/40 transition-colors"
+              >
+                <Image
+                  src="/github.png"
+                  alt="GitHub"
+                  width={14}
+                  height={14}
+                  className="h-3.5 w-3.5 dark:invert"
+                />
+                <span>GitHub</span>
+              </a>
             </div>
           </div>
 
