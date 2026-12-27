@@ -13,6 +13,7 @@ import { ResourcePreviewSvg } from "@/components/ResourcePreviewSvg";
 import { CourseStudyTracker } from "@/components/CourseStudyTracker";
 import { LectureWorkspace } from "@/components/LectureWorkspace";
 import { PyqExplorer } from "@/components/PyqExplorer";
+import { ClosePageButton } from "@/components/ClosePageButton";
 
 export function generateStaticParams() {
   return RESOURCES.map((r) => ({ slug: r.slug }));
@@ -89,8 +90,13 @@ export default async function ResourceDetailPage({
               </span>
             </div>
 
-            <div className="rounded-full bg-honey-soft px-3.5 py-1 font-mono text-xs font-semibold text-honey-text">
-              Quality score: {resource.score}/9
+            <div className="flex items-center gap-2">
+              <div className="rounded-full bg-honey-soft px-3.5 py-1 font-mono text-xs font-semibold text-honey-text">
+                Quality score: {resource.score}/9
+              </div>
+              <ClosePageButton
+                fallbackHref={resource.shelf === "hit-makaut" ? "/campus" : "/explore"}
+              />
             </div>
           </div>
 

@@ -127,8 +127,14 @@ export function LectureWorkspace({ playlistId, title, playlists }: LectureWorksp
                   key={`${pl.label}-${pl.playlistId}`}
                   type="button"
                   onClick={() => {
-                    setSelectedPlaylist(pl);
-                    setPlayerOpen(true);
+                    if (isSelected && playerOpen) {
+                      setSplitOpen(false);
+                      setPlayerOpen(false);
+                      setSelectedPlaylist(null);
+                    } else {
+                      setSelectedPlaylist(pl);
+                      setPlayerOpen(true);
+                    }
                   }}
                   className={`flex min-w-0 items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors cursor-pointer ${
                     isSelected
@@ -242,6 +248,9 @@ export function LectureWorkspace({ playlistId, title, playlists }: LectureWorksp
                 onClick={() => {
                   setSplitOpen(false);
                   setPlayerOpen(false);
+                  if (hasMultiplePlaylists) {
+                    setSelectedPlaylist(null);
+                  }
                 }}
                 className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
               >
