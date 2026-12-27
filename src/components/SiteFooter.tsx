@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowUpRight } from "lucide-react";
 import { useSession } from "@/components/AuthProvider";
 import { BrandMark } from "./BrandMark";
 
@@ -47,7 +48,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-20 border-t border-line bg-surface/50">
       <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
-        <div className="grid gap-10 md:grid-cols-4">
+        <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-4">
           <div className="space-y-3">
             <Link href="/" className="inline-flex items-center gap-2.5 text-[15px] font-semibold">
               <BrandMark className="h-6 w-6" />
@@ -159,24 +160,32 @@ export function SiteFooter() {
                   How CampusHive works
                 </Link>
               </li>
-              <li>
-                <a
-                  href={GITHUB_REPO_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 hover:text-foreground transition-colors"
-                >
-                  <Image
-                    src="/github.png"
-                    alt="GitHub"
-                    width={16}
-                    height={16}
-                    className="h-4 w-4 dark:invert"
-                  />
-                  <span>Contribute on GitHub</span>
-                </a>
-              </li>
             </ul>
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group mt-4 flex items-center gap-3 rounded-2xl border border-line bg-background/60 p-3 transition-all hover:border-indigo-500/40 hover:bg-surface-2 hover:shadow-sm"
+            >
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line bg-surface-2 transition-colors group-hover:border-indigo-500/30">
+                <Image
+                  src="/github.png"
+                  alt="GitHub"
+                  width={18}
+                  height={18}
+                  className="h-4.5 w-4.5 dark:invert"
+                />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1 text-xs font-semibold text-foreground">
+                  <span>Contribute on GitHub</span>
+                  <ArrowUpRight className="h-3 w-3 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+                <div className="truncate text-[11px] text-muted-foreground">
+                  Star, fork or open a PR
+                </div>
+              </div>
+            </a>
           </div>
         </div>
 
@@ -206,7 +215,7 @@ export function SiteFooter() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Contribute to CampusHive on GitHub"
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-foreground hover:border-indigo-500/40 transition-colors"
+                className="group inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1 text-foreground transition-all hover:border-indigo-500/45 hover:bg-indigo-500/10"
               >
                 <Image
                   src="/github.png"
@@ -215,7 +224,8 @@ export function SiteFooter() {
                   height={14}
                   className="h-3.5 w-3.5 dark:invert"
                 />
-                <span>GitHub</span>
+                <span>Open Source</span>
+                <ArrowUpRight className="h-3 w-3 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </a>
             </div>
           </div>
