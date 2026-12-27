@@ -45,12 +45,44 @@ const BASE_TOUR_STEPS: TourStep[] = [
       "Track upcoming India and global hackathons with live closing countdowns so you never miss a deadline.",
   },
   {
+    id: "library",
+    target: "nav-more",
+    mobileTarget: "nav-menu",
+    title: "Engineering Library & Virtual Labs",
+    description:
+      "Read free DOAB & Open Library textbooks, Virtual Labs manuals, and interactive circuit, math, and code simulators.",
+  },
+  {
+    id: "sgpa",
+    target: "nav-more",
+    mobileTarget: "nav-menu",
+    title: "SGPA & CGPA tracker",
+    description:
+      "Calculate semester SGPA and overall CGPA with presets for UGC, MAKAUT, VTU, Anna, AKTU, and Mumbai University.",
+  },
+  {
+    id: "cheatsheets",
+    target: "nav-more",
+    mobileTarget: "nav-menu",
+    title: "Cheat sheets & quick prep",
+    description:
+      "Browse 15+ open-source quick references for DSA, system design, Git, SQL, Docker, and placement interviews.",
+  },
+  {
+    id: "research-fun",
+    target: "nav-more",
+    mobileTarget: "nav-menu",
+    title: "Research desk & Fun zone",
+    description:
+      "Explore faculty & DRDO research roadmaps or take a break with typing, chess, music, and mini-games.",
+  },
+  {
     id: "more",
     target: "nav-more",
     mobileTarget: "nav-menu",
-    title: "Tech feed, This week & more",
+    title: "Tech feed, This week & App",
     description:
-      "Read live developer news (HN, Dev.to, Lobsters), weekly picks, and our curation rubric inside More (or Menu on mobile).",
+      "Read live developer news (HN, Dev.to, Lobsters), weekly picks, and grab the Android APK inside More (or Menu on mobile).",
   },
   {
     id: "search",

@@ -313,15 +313,15 @@ export default function LibraryPage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {OFFICIAL_PORTALS.map((portal) => (
           <button
             key={portal.id}
             type="button"
             onClick={() => setActiveBook(portal)}
-            className="group flex items-center justify-between gap-4 rounded-2xl border border-indigo-500/25 bg-indigo-500/5 p-4 text-left hover:border-indigo-500/50 hover:bg-indigo-500/10 transition-colors cursor-pointer"
+            className="group flex w-full min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border border-indigo-500/25 bg-indigo-500/5 p-4 text-left hover:border-indigo-500/50 hover:bg-indigo-500/10 transition-colors cursor-pointer sm:gap-4"
           >
-            <div className="min-w-0 space-y-1">
+            <div className="min-w-0 flex-1 space-y-1">
               <div className="text-[11px] font-semibold text-brand-text">
                 {portal.source} · {portal.year}
               </div>
@@ -340,21 +340,21 @@ export default function LibraryPage() {
       </div>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-foreground">
             Free Engineering Simulators &amp; Interactive Labs
           </h2>
-          <span className="text-xs text-muted-foreground">Opens inside CampusHive</span>
+          <span className="shrink-0 text-xs text-muted-foreground">Opens inside CampusHive</span>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {FREE_SIMULATORS.map((sim) => (
             <button
               key={sim.id}
               type="button"
               onClick={() => setActiveBook(sim)}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left hover:border-emerald-500/40 hover:bg-surface-2 transition-colors cursor-pointer"
+              className="flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left hover:border-emerald-500/40 hover:bg-surface-2 transition-colors cursor-pointer"
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="truncate text-xs font-semibold text-foreground">
                   {sim.title}
                 </div>
@@ -427,7 +427,7 @@ export default function LibraryPage() {
       )}
 
       {loading ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
@@ -440,13 +440,13 @@ export default function LibraryPage() {
           No open-access books matched that query. Try another engineering subject.
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {displayedBooks.map((book) => (
             <button
               key={book.id}
               type="button"
               onClick={() => setActiveBook(book)}
-              className="group flex gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition-all hover:border-indigo-500/40 hover:bg-surface-2 cursor-pointer"
+              className="group flex w-full min-w-0 gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition-all hover:border-indigo-500/40 hover:bg-surface-2 cursor-pointer"
             >
               {book.coverUrl ? (
                 <img
