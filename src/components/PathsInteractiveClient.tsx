@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Circle, Clock, Users } from "lucide-react";
 import type { LearningPath } from "@/data/paths";
-import { useSession } from "@/components/AuthProvider";
 
 export interface EnrichedPathStep {
   stepTitle: string;
@@ -21,7 +20,6 @@ export interface EnrichedPath extends Omit<LearningPath, "steps"> {
 const STORAGE_KEY = "campushive-paths-progress";
 
 export function PathsInteractiveClient({ paths }: { paths: EnrichedPath[] }) {
-  const { data: session } = useSession();
   const [doneIds, setDoneIds] = useState<string[]>([]);
 
   useEffect(() => {
@@ -34,15 +32,6 @@ export function PathsInteractiveClient({ paths }: { paths: EnrichedPath[] }) {
   }, []);
 
   const toggleStep = (id: string) => {
-    if (!session?.user) {
-      const nextPath = `${window.location.pathname}${window.location.search}`;
-      const loginUrl = new URL("/login", window.location.origin);
-      if (nextPath && nextPath !== "/login") {
-        loginUrl.searchParams.set("next", nextPath);
-      }
-      window.location.assign(loginUrl.toString());
-      return;
-    }
     setDoneIds((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
       try {
