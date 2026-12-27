@@ -26,6 +26,7 @@ type ExploreScreen struct {
 	selectedShelf   string
 	selectedType    string
 	selectedPricing string
+	selectedLevel   string
 	sortBy          string
 	showFilters     bool
 
@@ -38,6 +39,7 @@ type ExploreScreen struct {
 	shelfBtns   []widget.Clickable
 	typeBtns    []widget.Clickable
 	pricingBtns []widget.Clickable
+	levelBtns   []widget.Clickable
 	sortBtns    []widget.Clickable
 	itemBtns    []widget.Clickable
 
@@ -48,6 +50,7 @@ type ExploreScreen struct {
 var (
 	exploreTypes   = []string{"All", "Course", "Tool", "Article", "Book", "Sheet"}
 	explorePricing = []string{"All", "Free", "Freemium", "Paid"}
+	exploreLevels  = []string{"All", "Beginner", "Intermediate", "Advanced"}
 	exploreSorts   = []string{"Score", "Newest", "Title"}
 )
 
@@ -60,10 +63,12 @@ func NewExploreScreen(a *App) *ExploreScreen {
 		selectedShelf:   "all",
 		selectedType:    "All",
 		selectedPricing: "All",
+		selectedLevel:   "All",
 		sortBy:          "Score",
 		shelfBtns:       make([]widget.Clickable, len(data.Shelves)+1),
 		typeBtns:        make([]widget.Clickable, len(exploreTypes)),
 		pricingBtns:     make([]widget.Clickable, len(explorePricing)),
+		levelBtns:       make([]widget.Clickable, len(exploreLevels)),
 		sortBtns:        make([]widget.Clickable, len(exploreSorts)),
 	}
 }
@@ -136,6 +141,9 @@ func (e *ExploreScreen) filtered() []data.Resource {
 		if e.selectedPricing != "All" && r.Pricing != e.selectedPricing {
 			continue
 		}
+		if e.selectedLevel != "All" && data.EffectiveLevel(r) != e.selectedLevel {
+			continue
+		}
 		if q != "" {
 			hay := strings.ToLower(r.Title + " " + r.Summary + " " + r.Domain + " " + strings.Join(r.Tags, " "))
 			if !strings.Contains(hay, q) {
@@ -199,6 +207,11 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 	for i, p := range explorePricing {
 		if e.pricingBtns[i].Clicked(gtx) {
 			e.selectedPricing = p
+		}
+	}
+	for i, lvl := range exploreLevels {
+		if e.levelBtns[i].Clicked(gtx) {
+			e.selectedLevel = lvl
 		}
 	}
 	for i, s := range exploreSorts {
@@ -454,6 +467,14 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return th.FlowWrap(gtx, 6, 6, len(explorePricing), func(gtx layout.Context, i int) layout.Dimensions {
 							return th.Chip(gtx, &e.pricingBtns[i], explorePricing[i], e.selectedPricing == explorePricing[i])
+						})
+					}),
+					layout.Rigid(layout.Spacer{Height: 12}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Level") }),
+					layout.Rigid(layout.Spacer{Height: 6}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.FlowWrap(gtx, 6, 6, len(exploreLevels), func(gtx layout.Context, i int) layout.Dimensions {
+							return th.Chip(gtx, &e.levelBtns[i], exploreLevels[i], e.selectedLevel == exploreLevels[i])
 						})
 					}),
 					layout.Rigid(layout.Spacer{Height: 12}.Layout),

@@ -28,7 +28,11 @@ func openExternal(a *App, rawURL string) {
 	if rawURL == "" {
 		return
 	}
-	if err := platform.OpenURL(rawURL); err != nil {
+	if platform.HasEmbeddedWebView() {
+		a.OpenWebView(rawURL, extractDomain(rawURL))
+		return
+	}
+	if err := platform.OpenInApp(rawURL); err != nil {
 		a.Toast("Could not open link: " + err.Error())
 	}
 }

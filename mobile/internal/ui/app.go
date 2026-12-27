@@ -53,12 +53,21 @@ const (
 	SubDeals
 	SubAbout
 	SubAdmin
+	SubResearch
+	SubSGPA
+	SubLibrary
+	SubCheatSheets
+	SubTimer
+	SubFun
+	SubWebView
 )
 
 type navEntry struct {
 	tab       Tab
 	sub       SubScreen
 	detailRes data.Resource
+	webURL    string
+	webTitle  string
 }
 
 type App struct {
@@ -77,7 +86,17 @@ type App struct {
 
 	tab       Tab
 	sub       SubScreen
+	tabSub    [5]SubScreen
 	detailRes data.Resource
+	webURL     string
+	webTitle   string
+	webShowing bool
+	webLastURL string
+	webLastL   int
+	webLastT   int
+	webLastR   int
+	webLastB   int
+	lastInsets app.Insets
 	history   []navEntry
 	animStart time.Time
 	animDir   int // 1 = forward/right, -1 = back/left
@@ -98,6 +117,7 @@ type App struct {
 	hackathons *HackathonsScreen
 	more       *MoreScreen
 	admin      *AdminScreen
+	extras     *ExtrasScreen
 
 	detailOpenBtn   widget.Clickable
 	detailSaveBtn   widget.Clickable
@@ -133,6 +153,7 @@ func NewApp(w *app.Window) *App {
 	a.hackathons = NewHackathonsScreen(a)
 	a.more = NewMoreScreen(a)
 	a.admin = NewAdminScreen(a)
+	a.extras = NewExtrasScreen(a)
 	a.updater = updater.New(st, a.Invalidate)
 
 	a.checkSession()
@@ -268,6 +289,7 @@ func (a *App) SignOut() {
 	a.user = nil
 	a.tab = TabExplore
 	a.sub = SubNone
+	a.tabSub = [5]SubScreen{}
 	a.mu.Unlock()
 	a.Invalidate()
 }
@@ -278,8 +300,8 @@ func (a *App) triggerAnim(dir int) {
 }
 
 func (a *App) pushHistory() {
-	cur := navEntry{tab: a.tab, sub: a.sub, detailRes: a.detailRes}
-	if n := len(a.history); n > 0 && a.history[n-1].tab == cur.tab && a.history[n-1].sub == cur.sub && a.history[n-1].detailRes.Slug == cur.detailRes.Slug {
+	cur := navEntry{tab: a.tab, sub: a.sub, detailRes: a.detailRes, webURL: a.webURL, webTitle: a.webTitle}
+	if n := len(a.history); n > 0 && a.history[n-1].tab == cur.tab && a.history[n-1].sub == cur.sub && a.history[n-1].detailRes.Slug == cur.detailRes.Slug && a.history[n-1].webURL == cur.webURL {
 		return
 	}
 	a.history = append(a.history, cur)
@@ -305,17 +327,24 @@ func (a *App) GoBack() bool {
 		a.more.pickerKind = ""
 		return true
 	}
+	if a.sub == SubWebView && platform.WebViewGoBack() {
+		return true
+	}
 	if len(a.history) > 0 {
 		prev := a.history[len(a.history)-1]
 		a.history = a.history[:len(a.history)-1]
 		a.tab = prev.tab
 		a.sub = prev.sub
+		a.tabSub[a.tab] = a.sub
 		a.detailRes = prev.detailRes
+		a.webURL = prev.webURL
+		a.webTitle = prev.webTitle
 		a.triggerAnim(-1)
 		return true
 	}
 	if a.sub != SubNone {
 		a.sub = SubNone
+		a.tabSub[a.tab] = SubNone
 		a.triggerAnim(-1)
 		return true
 	}
@@ -327,10 +356,21 @@ func (a *App) GoBack() bool {
 	return false
 }
 
+func (a *App) OpenWebView(rawURL, title string) {
+	a.pushHistory()
+	a.webURL = rawURL
+	a.webTitle = title
+	a.sub = SubWebView
+	a.tabSub[a.tab] = SubWebView
+	a.triggerAnim(1)
+	a.Invalidate()
+}
+
 func (a *App) OpenResource(r data.Resource) {
 	a.pushHistory()
 	a.detailRes = r
 	a.sub = SubResourceDetail
+	a.tabSub[a.tab] = SubResourceDetail
 	a.triggerAnim(1)
 	a.Invalidate()
 }
@@ -338,6 +378,7 @@ func (a *App) OpenResource(r data.Resource) {
 func (a *App) OpenSub(sub SubScreen) {
 	a.pushHistory()
 	a.sub = sub
+	a.tabSub[a.tab] = sub
 	a.triggerAnim(1)
 	switch sub {
 	case SubNews:
@@ -373,7 +414,14 @@ func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
 	// by the system bar insets (e.Insets). Applying them again here created a
 	// double status-bar gap above the top bar.
 	paint.Fill(gtx.Ops, a.th.P.Bg)
+	a.lastInsets = insets
 	keyboardOpen := insets.Bottom > unit.Dp(80) || gtx.Constraints.Max.Y < gtx.Dp(520)
+	if a.User() == nil || a.sub != SubWebView || a.bottomSheetOpen() || keyboardOpen {
+		if a.webShowing {
+			platform.HideEmbeddedWebView()
+			a.webShowing = false
+		}
+	}
 	return a.layoutRoot(gtx, keyboardOpen)
 }
 
@@ -408,15 +456,21 @@ func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimension
 	for i := range a.navBtns {
 		if a.navBtns[i].Clicked(gtx) {
 			newTab := Tab(i)
-			if newTab != a.tab || a.sub != SubNone {
+			if newTab != a.tab {
 				a.pushHistory()
+				a.tabSub[a.tab] = a.sub
 				dir := 1
 				if newTab < a.tab {
 					dir = -1
 				}
 				a.tab = newTab
-				a.sub = SubNone
+				a.sub = a.tabSub[newTab]
 				a.triggerAnim(dir)
+			} else if a.sub != SubNone {
+				a.pushHistory()
+				a.sub = SubNone
+				a.tabSub[a.tab] = SubNone
+				a.triggerAnim(-1)
 			}
 		}
 	}
@@ -615,6 +669,27 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 								title = "About"
 							case SubAdmin:
 								title = "Admin Console"
+							case SubResearch:
+								title = "Research Desk"
+							case SubSGPA:
+								title = "SGPA & Attendance"
+							case SubLibrary:
+								title = "Engineering Library"
+							case SubCheatSheets:
+								title = "Cheat Sheets"
+							case SubTimer:
+								title = "Study Timer"
+							case SubFun:
+								title = "Break Zone"
+							case SubWebView:
+								if hdr := platform.WebViewHeader(); hdr != "" {
+									a.webTitle = hdr
+								}
+								if a.webTitle != "" {
+									title = a.webTitle
+								} else {
+									title = "Web Viewer"
+								}
 							}
 							l := material.Label(a.th.Mat, unit.Sp(17), title)
 							l.Color = a.th.P.Text
@@ -692,6 +767,35 @@ func (a *App) layoutBody(gtx layout.Context) layout.Dimensions {
 		return a.more.LayoutAbout(gtx)
 	case SubAdmin:
 		return a.admin.Layout(gtx)
+	case SubResearch:
+		return a.extras.LayoutResearch(gtx)
+	case SubSGPA:
+		return a.extras.LayoutSGPA(gtx)
+	case SubLibrary:
+		return a.extras.LayoutLibrary(gtx)
+	case SubCheatSheets:
+		return a.extras.LayoutCheatSheets(gtx)
+	case SubTimer:
+		return a.extras.LayoutTimer(gtx)
+	case SubFun:
+		return a.extras.LayoutFun(gtx)
+	case SubWebView:
+		if !a.bottomSheetOpen() {
+			left := gtx.Dp(a.lastInsets.Left) + gtx.Dp(10)
+			top := gtx.Dp(a.lastInsets.Top) + gtx.Dp(56) + gtx.Dp(6)
+			right := gtx.Dp(a.lastInsets.Left) + gtx.Constraints.Max.X - gtx.Dp(10)
+			bottom := gtx.Dp(a.lastInsets.Top) + gtx.Dp(56) + gtx.Constraints.Max.Y - gtx.Dp(78)
+			if right > left && bottom > top {
+				if !a.webShowing || a.webLastURL != a.webURL || a.webLastL != left || a.webLastT != top || a.webLastR != right || a.webLastB != bottom {
+					if platform.ShowEmbeddedWebView(a.webURL, left, top, right, bottom) {
+						a.webShowing = true
+						a.webLastURL = a.webURL
+						a.webLastL, a.webLastT, a.webLastR, a.webLastB = left, top, right, bottom
+					}
+				}
+			}
+		}
+		return layout.Dimensions{Size: gtx.Constraints.Max}
 	}
 
 	switch a.tab {

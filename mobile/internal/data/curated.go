@@ -301,6 +301,9 @@ type HitPortal struct {
 }
 
 var HitPortals = []HitPortal{
+	{Title: "MAKAUT.com PYQ Archive", Subtitle: "Branch & semester-wise MAKAUT University question papers", URL: "https://www.makaut.com/"},
+	{Title: "Official MAKAUT Syllabus", Subtitle: "B.Tech CSE/IT/ECE/AIML official MAKAUT syllabus PDFs", URL: "https://makautexam.net/syllabus.html"},
+	{Title: "Gate Smashers Core CS", Subtitle: "OS, DBMS, CN, TOC/FLAT & Compiler Design playlists", URL: "https://www.youtube.com/@GateSmashers"},
 	{Title: "HIT Official Website & Notices", Subtitle: "Academic notices, circulars, and campus announcements", URL: "https://www.hithaldia.ac.in"},
 	{Title: "Aryabhatta Central Library (OPAC)", Subtitle: "75,000+ books, journals, and digital e-resources", URL: "https://www.hithaldia.ac.in"},
 	{Title: "NPTEL / SWAYAM Credit Courses", Subtitle: "4 / 8 / 12-week IIT courses for MAKAUT Honours & MAR", URL: "https://onlinecourses.nptel.ac.in"},

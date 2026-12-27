@@ -5,6 +5,7 @@ package platform
 /*
 #include <jni.h>
 #include <stdlib.h>
+#include <string.h>
 
 static int open_android_url(JavaVM *vm, jobject ctx, const char *url_str) {
 	JNIEnv *env = NULL;
@@ -53,7 +54,12 @@ static int open_android_url(JavaVM *vm, jobject ctx, const char *url_str) {
 	return err;
 }
 
-static int install_android_apk(JavaVM *vm, jobject ctx, const char *path_str) {
+static int call_java_static_ctx_str(
+	JavaVM *vm,
+	jobject ctx,
+	const char *class_name,
+	const char *method_name,
+	const char *arg_str) {
 	JNIEnv *env = NULL;
 	int attached = 0;
 	if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) {
@@ -69,23 +75,23 @@ static int install_android_apk(JavaVM *vm, jobject ctx, const char *path_str) {
 
 	jclass cl_cls = (*env)->FindClass(env, "java/lang/ClassLoader");
 	jmethodID load_cls = (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
-	jstring jcls_name = (*env)->NewStringUTF(env, "com.campushive.app.ApkInstaller");
-	jclass installer_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, jcls_name);
+	jstring jcls_name = (*env)->NewStringUTF(env, class_name);
+	jclass target_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, jcls_name);
 
 	int err = 0;
-	if ((*env)->ExceptionCheck(env) || installer_cls == NULL) {
+	if ((*env)->ExceptionCheck(env) || target_cls == NULL) {
 		(*env)->ExceptionClear(env);
 		err = -2;
 	} else {
-		jmethodID install_mid = (*env)->GetStaticMethodID(env, installer_cls, "install", "(Landroid/content/Context;Ljava/lang/String;)V");
-		jstring jpath = (*env)->NewStringUTF(env, path_str);
-		(*env)->CallStaticVoidMethod(env, installer_cls, install_mid, ctx, jpath);
+		jmethodID mid = (*env)->GetStaticMethodID(env, target_cls, method_name, "(Landroid/content/Context;Ljava/lang/String;)V");
+		jstring jarg = (*env)->NewStringUTF(env, arg_str);
+		(*env)->CallStaticVoidMethod(env, target_cls, mid, ctx, jarg);
 		if ((*env)->ExceptionCheck(env)) {
 			(*env)->ExceptionClear(env);
 			err = -3;
 		}
-		(*env)->DeleteLocalRef(env, jpath);
-		(*env)->DeleteLocalRef(env, installer_cls);
+		(*env)->DeleteLocalRef(env, jarg);
+		(*env)->DeleteLocalRef(env, target_cls);
 	}
 
 	(*env)->DeleteLocalRef(env, jcls_name);
@@ -156,6 +162,149 @@ static int apply_system_bars(
 		(*vm)->DetachCurrentThread(vm);
 	}
 	return err;
+}
+
+static int webview_show(
+	JavaVM *vm,
+	jobject ctx,
+	jobject view,
+	const char *url_str,
+	jint left,
+	jint top,
+	jint right,
+	jint bottom) {
+	if (view == NULL) return -1;
+	JNIEnv *env = NULL;
+	int attached = 0;
+	if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+		if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) return -1;
+		attached = 1;
+	}
+
+	jclass ctx_cls = (*env)->GetObjectClass(env, ctx);
+	jmethodID get_cl = (*env)->GetMethodID(env, ctx_cls, "getClassLoader", "()Ljava/lang/ClassLoader;");
+	jobject cl = (*env)->CallObjectMethod(env, ctx, get_cl);
+
+	jclass cl_cls = (*env)->FindClass(env, "java/lang/ClassLoader");
+	jmethodID load_cls = (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+	jstring jcls_name = (*env)->NewStringUTF(env, "com.campushive.app.InAppWebViewManager");
+	jclass mgr_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, jcls_name);
+
+	int err = 0;
+	if ((*env)->ExceptionCheck(env) || mgr_cls == NULL) {
+		(*env)->ExceptionClear(env);
+		err = -2;
+	} else {
+		jmethodID show_mid = (*env)->GetStaticMethodID(env, mgr_cls, "show", "(Landroid/view/View;Ljava/lang/String;IIII)V");
+		jstring jurl = (*env)->NewStringUTF(env, url_str);
+		(*env)->CallStaticVoidMethod(env, mgr_cls, show_mid, view, jurl, left, top, right, bottom);
+		if ((*env)->ExceptionCheck(env)) {
+			(*env)->ExceptionClear(env);
+			err = -3;
+		}
+		(*env)->DeleteLocalRef(env, jurl);
+		(*env)->DeleteLocalRef(env, mgr_cls);
+	}
+
+	(*env)->DeleteLocalRef(env, jcls_name);
+	(*env)->DeleteLocalRef(env, cl_cls);
+	(*env)->DeleteLocalRef(env, cl);
+	(*env)->DeleteLocalRef(env, ctx_cls);
+	if (attached) (*vm)->DetachCurrentThread(vm);
+	return err;
+}
+
+static int webview_action(JavaVM *vm, jobject ctx, jobject view, const char *method_name, int returns_bool) {
+	if (view == NULL) return -1;
+	JNIEnv *env = NULL;
+	int attached = 0;
+	if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+		if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) return -1;
+		attached = 1;
+	}
+
+	jclass ctx_cls = (*env)->GetObjectClass(env, ctx);
+	jmethodID get_cl = (*env)->GetMethodID(env, ctx_cls, "getClassLoader", "()Ljava/lang/ClassLoader;");
+	jobject cl = (*env)->CallObjectMethod(env, ctx, get_cl);
+
+	jclass cl_cls = (*env)->FindClass(env, "java/lang/ClassLoader");
+	jmethodID load_cls = (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+	jstring jcls_name = (*env)->NewStringUTF(env, "com.campushive.app.InAppWebViewManager");
+	jclass mgr_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, jcls_name);
+
+	int res = 0;
+	if ((*env)->ExceptionCheck(env) || mgr_cls == NULL) {
+		(*env)->ExceptionClear(env);
+		res = -2;
+	} else if (returns_bool) {
+		jmethodID mid = (*env)->GetStaticMethodID(env, mgr_cls, method_name, "(Landroid/view/View;)Z");
+		jboolean b = (*env)->CallStaticBooleanMethod(env, mgr_cls, mid, view);
+		if ((*env)->ExceptionCheck(env)) {
+			(*env)->ExceptionClear(env);
+		} else if (b == JNI_TRUE) {
+			res = 1;
+		}
+		(*env)->DeleteLocalRef(env, mgr_cls);
+	} else {
+		jmethodID mid = (*env)->GetStaticMethodID(env, mgr_cls, method_name, "(Landroid/view/View;)V");
+		(*env)->CallStaticVoidMethod(env, mgr_cls, mid, view);
+		if ((*env)->ExceptionCheck(env)) {
+			(*env)->ExceptionClear(env);
+		}
+		(*env)->DeleteLocalRef(env, mgr_cls);
+	}
+
+	(*env)->DeleteLocalRef(env, jcls_name);
+	(*env)->DeleteLocalRef(env, cl_cls);
+	(*env)->DeleteLocalRef(env, cl);
+	(*env)->DeleteLocalRef(env, ctx_cls);
+	if (attached) (*vm)->DetachCurrentThread(vm);
+	return res;
+}
+
+static const char* webview_get_header(JavaVM *vm, jobject ctx, jobject view) {
+	if (view == NULL) return NULL;
+	JNIEnv *env = NULL;
+	int attached = 0;
+	if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+		if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) return NULL;
+		attached = 1;
+	}
+
+	jclass ctx_cls = (*env)->GetObjectClass(env, ctx);
+	jmethodID get_cl = (*env)->GetMethodID(env, ctx_cls, "getClassLoader", "()Ljava/lang/ClassLoader;");
+	jobject cl = (*env)->CallObjectMethod(env, ctx, get_cl);
+
+	jclass cl_cls = (*env)->FindClass(env, "java/lang/ClassLoader");
+	jmethodID load_cls = (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+	jstring jcls_name = (*env)->NewStringUTF(env, "com.campushive.app.InAppWebViewManager");
+	jclass mgr_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, jcls_name);
+
+	char *out = NULL;
+	if ((*env)->ExceptionCheck(env) || mgr_cls == NULL) {
+		(*env)->ExceptionClear(env);
+	} else {
+		jmethodID mid = (*env)->GetStaticMethodID(env, mgr_cls, "getHeader", "(Landroid/view/View;)Ljava/lang/String;");
+		jstring jres = (jstring)(*env)->CallStaticObjectMethod(env, mgr_cls, mid, view);
+		if ((*env)->ExceptionCheck(env)) {
+			(*env)->ExceptionClear(env);
+		} else if (jres != NULL) {
+			const char *utf = (*env)->GetStringUTFChars(env, jres, NULL);
+			if (utf != NULL) {
+				out = strdup(utf);
+				(*env)->ReleaseStringUTFChars(env, jres, utf);
+			}
+			(*env)->DeleteLocalRef(env, jres);
+		}
+		(*env)->DeleteLocalRef(env, mgr_cls);
+	}
+
+	(*env)->DeleteLocalRef(env, jcls_name);
+	(*env)->DeleteLocalRef(env, cl_cls);
+	(*env)->DeleteLocalRef(env, cl);
+	(*env)->DeleteLocalRef(env, ctx_cls);
+	if (attached) (*vm)->DetachCurrentThread(vm);
+	return out;
 }
 */
 import "C"
@@ -229,6 +378,99 @@ func OpenURL(rawURL string) error {
 	return nil
 }
 
+// HasEmbeddedWebView reports whether the platform supports an embedded WebView frame.
+func HasEmbeddedWebView() bool {
+	return true
+}
+
+// ShowEmbeddedWebView displays an embedded Android WebView at the given pixel bounds.
+func ShowEmbeddedWebView(rawURL string, left, top, right, bottom int) bool {
+	viewPtr := currentAndroidView.Load()
+	if viewPtr == 0 {
+		return false
+	}
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return false
+	}
+	curl := C.CString(rawURL)
+	defer C.free(unsafe.Pointer(curl))
+	rc := C.webview_show(vm, ctx, (C.jobject)(unsafe.Pointer(viewPtr)), curl, C.jint(left), C.jint(top), C.jint(right), C.jint(bottom))
+	return rc == 0
+}
+
+// HideEmbeddedWebView hides the embedded Android WebView while preserving its page state.
+func HideEmbeddedWebView() {
+	viewPtr := currentAndroidView.Load()
+	if viewPtr == 0 {
+		return
+	}
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return
+	}
+	cmth := C.CString("hide")
+	defer C.free(unsafe.Pointer(cmth))
+	C.webview_action(vm, ctx, (C.jobject)(unsafe.Pointer(viewPtr)), cmth, 0)
+}
+
+// WebViewGoBack navigates back inside the embedded WebView if possible.
+func WebViewGoBack() bool {
+	viewPtr := currentAndroidView.Load()
+	if viewPtr == 0 {
+		return false
+	}
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return false
+	}
+	cmth := C.CString("goBack")
+	defer C.free(unsafe.Pointer(cmth))
+	return C.webview_action(vm, ctx, (C.jobject)(unsafe.Pointer(viewPtr)), cmth, 1) == 1
+}
+
+// WebViewHeader returns the current host/title shown inside the embedded WebView.
+func WebViewHeader() string {
+	viewPtr := currentAndroidView.Load()
+	if viewPtr == 0 {
+		return ""
+	}
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return ""
+	}
+	cstr := C.webview_get_header(vm, ctx, (C.jobject)(unsafe.Pointer(viewPtr)))
+	if cstr == nil {
+		return ""
+	}
+	defer C.free(unsafe.Pointer(cstr))
+	return C.GoString(cstr)
+}
+
+// OpenInApp opens the given URL inside CampusHive's InAppBrowserActivity,
+// falling back to the external browser if the in-app WebView cannot launch.
+func OpenInApp(rawURL string) error {
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return fmt.Errorf("android context unavailable")
+	}
+	ccls := C.CString("com.campushive.app.InAppBrowserActivity")
+	cmth := C.CString("open")
+	curl := C.CString(rawURL)
+	defer C.free(unsafe.Pointer(ccls))
+	defer C.free(unsafe.Pointer(cmth))
+	defer C.free(unsafe.Pointer(curl))
+	if rc := C.call_java_static_ctx_str(vm, ctx, ccls, cmth, curl); rc == 0 {
+		return nil
+	}
+	return OpenURL(rawURL)
+}
+
 // ProductionBackendURL is the deployed FastAPI backend URL for Android builds.
 var ProductionBackendURL = "https://campushive-8xrs.onrender.com"
 
@@ -248,9 +490,13 @@ func InstallAPK(apkPath, fallbackURL string) error {
 	if vm == nil || ctx == 0 {
 		return fmt.Errorf("android context unavailable")
 	}
+	ccls := C.CString("com.campushive.app.ApkInstaller")
+	cmth := C.CString("install")
 	cpath := C.CString(apkPath)
+	defer C.free(unsafe.Pointer(ccls))
+	defer C.free(unsafe.Pointer(cmth))
 	defer C.free(unsafe.Pointer(cpath))
-	if rc := C.install_android_apk(vm, ctx, cpath); rc == 0 {
+	if rc := C.call_java_static_ctx_str(vm, ctx, ccls, cmth, cpath); rc == 0 {
 		return nil
 	}
 	if fallbackURL != "" {

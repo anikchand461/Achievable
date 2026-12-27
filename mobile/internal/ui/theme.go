@@ -653,6 +653,74 @@ func (t *Theme) RowIcon(gtx layout.Context, kind string, c color.NRGBA, dp unit.
 		p.LineTo(f32.Pt(5*s, 6*s))
 		p.Close()
 		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "research":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(9*s, 4*s))
+		p.LineTo(f32.Pt(15*s, 4*s))
+		p.MoveTo(f32.Pt(10*s, 4*s))
+		p.LineTo(f32.Pt(10*s, 10*s))
+		p.LineTo(f32.Pt(6*s, 18*s))
+		p.LineTo(f32.Pt(18*s, 18*s))
+		p.LineTo(f32.Pt(14*s, 10*s))
+		p.LineTo(f32.Pt(14*s, 4*s))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "sgpa":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(6*s, 4*s))
+		p.LineTo(f32.Pt(18*s, 4*s))
+		p.LineTo(f32.Pt(18*s, 20*s))
+		p.LineTo(f32.Pt(6*s, 20*s))
+		p.Close()
+		p.MoveTo(f32.Pt(9*s, 8*s))
+		p.LineTo(f32.Pt(15*s, 8*s))
+		p.MoveTo(f32.Pt(9*s, 13*s))
+		p.LineTo(f32.Pt(11*s, 13*s))
+		p.MoveTo(f32.Pt(13*s, 13*s))
+		p.LineTo(f32.Pt(15*s, 13*s))
+		p.MoveTo(f32.Pt(9*s, 16.5*s))
+		p.LineTo(f32.Pt(15*s, 16.5*s))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "library", "cheatsheets":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(4*s, 5*s))
+		p.LineTo(f32.Pt(12*s, 7*s))
+		p.LineTo(f32.Pt(20*s, 5*s))
+		p.LineTo(f32.Pt(20*s, 18*s))
+		p.LineTo(f32.Pt(12*s, 20*s))
+		p.LineTo(f32.Pt(4*s, 18*s))
+		p.Close()
+		p.MoveTo(f32.Pt(12*s, 7*s))
+		p.LineTo(f32.Pt(12*s, 20*s))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "timer":
+		r := int(math.Round(float64(8 * s)))
+		cx, cy := sz/2, sz/2
+		paint.FillShape(gtx.Ops, c, clip.Stroke{
+			Path:  clip.Ellipse{Min: image.Pt(cx-r, cy-r), Max: image.Pt(cx+r, cy+r)}.Path(gtx.Ops),
+			Width: sw,
+		}.Op())
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(12*s, 8*s))
+		p.LineTo(f32.Pt(12*s, 12*s))
+		p.LineTo(f32.Pt(15.5*s, 14*s))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "fun":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(5*s, 9*s))
+		p.LineTo(f32.Pt(19*s, 9*s))
+		p.LineTo(f32.Pt(20*s, 16*s))
+		p.LineTo(f32.Pt(16*s, 16*s))
+		p.LineTo(f32.Pt(14.5*s, 13.5*s))
+		p.LineTo(f32.Pt(9.5*s, 13.5*s))
+		p.LineTo(f32.Pt(8*s, 16*s))
+		p.LineTo(f32.Pt(4*s, 16*s))
+		p.Close()
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
 	case "logout":
 		var p clip.Path
 		p.Begin(gtx.Ops)

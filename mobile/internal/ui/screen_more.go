@@ -26,7 +26,7 @@ type MoreScreen struct {
 	app  *App
 	list widget.List
 
-	hubBtns    [8]widget.Clickable
+	hubBtns    [16]widget.Clickable
 	updChkBtn  widget.Clickable
 	updInstBtn widget.Clickable
 	themeRow   widget.Clickable
@@ -162,6 +162,14 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved resources", len(m.app.store.Get().SavedSlugs)), SubSaved},
 		{"submit", "Submit & Feedback", "Propose a resource or send feedback", SubSubmit},
 	}
+	tools := []hubItem{
+		{"research", "Research Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap", SubResearch},
+		{"sgpa", "SGPA & Attendance", "Universal SGPA, 75% tracker & target CGPA", SubSGPA},
+		{"library", "Engineering Library", "Open-access books & interactive tech labs", SubLibrary},
+		{"cheatsheets", "Cheat Sheets", "Quick references with inline snippets", SubCheatSheets},
+		{"timer", "Study Timer", "Customizable Pomodoro focus sprints", SubTimer},
+		{"fun", "Break Zone", "Mini-game, typing, chess & sketchpad", SubFun},
+	}
 	perks := []hubItem{
 		{"oss", "Open Source & Issues", "GSoC, LFX, Outreachy + Good First Issues", SubPrograms},
 		{"deals", "Student Deals", "Free & discounted tools for students", SubDeals},
@@ -171,7 +179,10 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		perks = append(perks, hubItem{"admin", "Admin Console", "Moderate submissions & manage users", SubAdmin})
 	}
 
-	allItems := append(append([]hubItem(nil), community...), perks...)
+	allItems := make([]hubItem, 0, len(community)+len(tools)+len(perks))
+	allItems = append(allItems, community...)
+	allItems = append(allItems, tools...)
+	allItems = append(allItems, perks...)
 	for i, it := range allItems {
 		if m.hubBtns[i].Clicked(gtx) {
 			m.app.OpenSub(it.dest)
@@ -299,8 +310,13 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 			commRows = append(commRows, renderGroupedRow(&m.hubBtns[i], it.icon, it.title, it.sub, th.P.BrandText, th.P.Text))
 		}
 
+		toolRows := make([]layout.Widget, 0, len(tools))
+		for i, it := range tools {
+			toolRows = append(toolRows, renderGroupedRow(&m.hubBtns[len(community)+i], it.icon, it.title, it.sub, th.P.BrandText, th.P.Text))
+		}
+
 		perkRows := make([]layout.Widget, 0, len(perks))
-		offset := len(community)
+		offset := len(community) + len(tools)
 		for i, it := range perks {
 			perkRows = append(perkRows, renderGroupedRow(&m.hubBtns[offset+i], it.icon, it.title, it.sub, th.P.BrandText, th.P.Text))
 		}
@@ -323,6 +339,10 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(layout.Spacer{Height: 18}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.GroupedSection(gtx, "COMMUNITY", commRows)
+				}),
+				layout.Rigid(layout.Spacer{Height: 18}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.GroupedSection(gtx, "TOOLS & LEARNING", toolRows)
 				}),
 				layout.Rigid(layout.Spacer{Height: 18}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
