@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Compass, Download, GraduationCap } from "lucide-react";
 import { SHELVES } from "@/data/shelves";
@@ -50,8 +51,32 @@ export default function HomePage() {
 
           <h1 className="text-3xl font-bold tracking-[-0.025em] text-foreground sm:text-5xl md:text-6xl sm:leading-[1.06]">
             Resources worth your time,{" "}
-            <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-500 dark:from-indigo-400 dark:via-indigo-300 dark:to-violet-300 bg-clip-text text-transparent">
-              built for real mastery.
+            <span className="relative inline-block">
+              <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-500 dark:from-indigo-400 dark:via-indigo-300 dark:to-violet-300 bg-clip-text text-transparent">
+                built for real mastery.
+              </span>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 300 14"
+                fill="none"
+                className="pointer-events-none absolute -bottom-2 left-0 h-3 w-full"
+                preserveAspectRatio="none"
+              >
+                <defs>
+                  <linearGradient id="hive-ink-grad" x1="0" y1="0" x2="300" y2="0" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#6366f1" />
+                    <stop offset="50%" stopColor="#a855f7" />
+                    <stop offset="100%" stopColor="#ec4899" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M3 10C72 3.5 186 2.5 297 8.5"
+                  stroke="url(#hive-ink-grad)"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  className="animate-draw-ink"
+                />
+              </svg>
             </span>
           </h1>
 
@@ -79,6 +104,23 @@ export default function HomePage() {
               <Download className="h-4 w-4" />
               <span>Android App</span>
             </Link>
+            <a
+              href="https://github.com/sujitkr268/Achievable"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-5 py-3 text-sm font-medium text-foreground hover:border-indigo-500/40 hover:bg-surface-2 transition-all"
+            >
+              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white ring-1 ring-black/10">
+                <Image
+                  src="/github.png"
+                  alt="GitHub"
+                  width={13}
+                  height={13}
+                  className="h-3.5 w-3.5"
+                />
+              </span>
+              <span>Star on GitHub</span>
+            </a>
           </div>
         </div>
 

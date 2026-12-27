@@ -252,6 +252,15 @@ export function SiteFooter() {
             authenticity of third-party materials.
           </p>
         </div>
+
+        {/* Giant Gradient Wordmark + Horizon Glow (inspired by dotvid.mp4) */}
+        <div className="relative mt-10 flex flex-col items-center overflow-hidden pt-2 select-none" aria-hidden="true">
+          <div className="pointer-events-none absolute -bottom-10 h-28 w-72 sm:w-[460px] rounded-full bg-gradient-to-r from-indigo-500/25 via-violet-500/25 to-fuchsia-500/20 blur-3xl" />
+          <div className="text-center text-5xl font-extrabold tracking-[-0.04em] sm:text-7xl md:text-8xl leading-none bg-gradient-to-b from-foreground/85 via-foreground/40 to-transparent bg-clip-text text-transparent">
+            Campus<span className="bg-gradient-to-b from-indigo-500 via-violet-500/75 to-transparent bg-clip-text text-transparent">Hive</span>
+          </div>
+          <div className="mt-2 h-px w-48 sm:w-80 bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent" />
+        </div>
       </div>
     </footer>
   );
