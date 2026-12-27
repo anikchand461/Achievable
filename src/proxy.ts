@@ -36,7 +36,9 @@ function isPublicPath(pathname: string) {
   return (
     PUBLIC_PATHS.has(pathname) ||
     pathname === "/download" ||
-    pathname.startsWith("/download/")
+    pathname.startsWith("/download/") ||
+    pathname.startsWith("/r/") ||
+    pathname.startsWith("/s/")
   );
 }
 
