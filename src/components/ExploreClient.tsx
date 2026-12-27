@@ -17,7 +17,7 @@ import { UnlockMoreCard } from "./UnlockMoreCard";
 import { useSession } from "./AuthProvider";
 import type { StoredSubmission } from "@/lib/submissions-store";
 
-const GUEST_EXPLORE_LIMIT = 4;
+const GUEST_EXPLORE_LIMIT = 5;
 
 const TYPES: Array<ResourceType | "All"> = [
   "All",
@@ -293,12 +293,12 @@ export function ExploreClient() {
             </>
           ) : (
             <>
-              Previewing{" "}
+              Showing top{" "}
               <strong className="text-foreground">
                 {Math.min(GUEST_EXPLORE_LIMIT, filtered.length)}
               </strong>{" "}
               of <strong className="text-foreground">{filtered.length}</strong>{" "}
-              curated picks
+              courses · Sign in to view &amp; open all
             </>
           )}
         </span>
@@ -343,8 +343,8 @@ export function ExploreClient() {
 
           {!isAuthenticated && filtered.length > GUEST_EXPLORE_LIMIT && (
             <UnlockMoreCard
-              title={`+${filtered.length - GUEST_EXPLORE_LIMIT} more curated resources`}
-              description="Sign in with Google to unlock the full CampusHive library, all 17 shelves, and bookmark syncing."
+              title={`+${filtered.length - GUEST_EXPLORE_LIMIT} more courses & resources hidden`}
+              description="Sign in with Google to view all 67+ curated courses, open lessons, and save bookmarks."
               nextPath="/explore"
             />
           )}

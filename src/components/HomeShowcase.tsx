@@ -43,7 +43,11 @@ const WORKSPACE_STEPS = [
   },
 ] as const;
 
-export function HeroWorkspacePreview() {
+export function HeroWorkspacePreview({
+  className = "mt-14",
+}: {
+  className?: string;
+} = {}) {
   const [activeStep, setActiveStep] = useState(0);
   const [paused, setPaused] = useState(false);
   const [tilt, setTilt] = useState({ x: 0, y: 0, glowX: 50, glowY: 50 });
@@ -75,7 +79,7 @@ export function HeroWorkspacePreview() {
 
   return (
     <div
-      className="relative mx-auto mt-14 max-w-5xl"
+      className={`relative mx-auto flex h-full flex-col max-w-5xl ${className}`}
       style={{ perspective: "1200px" }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => {
@@ -84,31 +88,10 @@ export function HeroWorkspacePreview() {
       }}
       onMouseMove={handleMouseMove}
     >
-      {/* Floating 3D Knowledge Tokens (inspired by levitating coins in video) */}
-      <div className="animate-levitate-a pointer-events-none absolute -left-4 -top-7 z-20 hidden lg:flex items-center gap-2.5 rounded-2xl border border-indigo-500/35 bg-surface/95 px-3.5 py-2.5 shadow-[0_18px_36px_-10px_rgba(99,102,241,0.35)] backdrop-blur-xl">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 ring-1 ring-indigo-500/30">
-          <Code2 className="h-4 w-4" />
-        </span>
-        <div className="text-left">
-          <div className="text-[11.5px] font-semibold text-foreground">DSA &amp; Sheets</div>
-          <div className="font-mono text-[10px] text-indigo-600 dark:text-indigo-300">9/9 Verified</div>
-        </div>
-      </div>
-
-      <div className="animate-levitate-b pointer-events-none absolute -right-4 -top-6 z-20 hidden lg:flex items-center gap-2.5 rounded-2xl border border-indigo-500/35 bg-surface/95 px-3.5 py-2.5 shadow-[0_18px_36px_-10px_rgba(99,102,241,0.35)] backdrop-blur-xl">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 ring-1 ring-emerald-500/30">
-          <Network className="h-4 w-4" />
-        </span>
-        <div className="text-left">
-          <div className="text-[11.5px] font-semibold text-foreground">System Design</div>
-          <div className="font-mono text-[10px] text-emerald-600 dark:text-emerald-300">18 Deep Dives</div>
-        </div>
-      </div>
-
       {/* Subtle static Indigo radial glow behind preview */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-10 -top-12 h-72 rounded-full bg-indigo-500/15 blur-3xl"
+        className="pointer-events-none absolute inset-0 rounded-3xl bg-indigo-500/12 blur-2xl"
       />
 
       <div
@@ -118,7 +101,7 @@ export function HeroWorkspacePreview() {
           transition: "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
           backgroundImage: `radial-gradient(420px circle at ${tilt.glowX}% ${tilt.glowY}%, rgba(99,102,241,0.14), transparent 60%)`,
         }}
-        className="shimmer-card relative overflow-hidden rounded-3xl border border-line bg-surface/95 shadow-[var(--shadow-lift)] backdrop-blur-xl"
+        className="shimmer-card relative flex flex-1 flex-col overflow-hidden rounded-3xl border border-line bg-surface/95 shadow-[var(--shadow-lift)] backdrop-blur-xl"
       >
         {/* Mockup top window bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-2/70 px-5 py-3">
@@ -164,7 +147,7 @@ export function HeroWorkspacePreview() {
         </div>
 
         {/* Interactive Split Body */}
-        <div className="grid grid-cols-1 gap-8 p-5 sm:p-8 lg:grid-cols-12 lg:items-center">
+        <div className="grid flex-1 grid-cols-1 gap-8 p-5 sm:p-8 lg:grid-cols-12 lg:items-center">
           <div key={`left-${activeStep}`} className="animate-reveal min-w-0 lg:col-span-5 space-y-4 text-left">
             <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 font-mono text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
               <span>STEP {current.num} / 03</span>
@@ -275,6 +258,24 @@ export function HeroWorkspacePreview() {
               </div>
             )}
           </div>
+        </div>
+
+        {/* Clean Workspace Footer Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line bg-surface-2/60 px-5 py-3 text-[11.5px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-1 font-medium text-indigo-600 dark:text-indigo-300">
+              <Code2 className="h-3.5 w-3.5" />
+              <span>DSA &amp; Sheets · 9/9 Verified</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-600 dark:text-emerald-300">
+              <Network className="h-3.5 w-3.5" />
+              <span>System Design · 18 Deep Dives</span>
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span>PYQs &amp; SGPA Synced</span>
+          </span>
         </div>
       </div>
     </div>

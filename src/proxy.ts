@@ -9,6 +9,7 @@ const OWNER_ONLY_PATHS = ["/student-deals", "/programs"];
 
 const PUBLIC_PATHS = new Set([
   "/",
+  "/explore",
   "/paths",
   "/login",
   "/cheatsheets",
@@ -36,7 +37,6 @@ function isPublicPath(pathname: string) {
     PUBLIC_PATHS.has(pathname) ||
     pathname === "/download" ||
     pathname.startsWith("/download/") ||
-    pathname.startsWith("/r/") ||
     pathname.startsWith("/s/")
   );
 }

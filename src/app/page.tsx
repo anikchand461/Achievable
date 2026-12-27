@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Compass, GraduationCap } from "lucide-react";
+import { ArrowRight, Compass, Download, GraduationCap } from "lucide-react";
 import { SHELVES } from "@/data/shelves";
 import { RESOURCES, getThisWeekResources } from "@/data/resources";
 import { HACKATHONS } from "@/data/events";
@@ -20,7 +20,7 @@ import { StackConstellationSection } from "@/components/StackConstellationSectio
 import { FaqSection } from "@/components/FaqSection";
 import { GuestUnlockBanner } from "@/components/GuestUnlockBanner";
 import { WelcomeLoginBanner } from "@/components/WelcomeLoginBanner";
-import { AppDownload } from "@/components/AppDownload";
+import { AppDownload, HeroPhoneCard } from "@/components/AppDownload";
 
 export default function HomePage() {
   const thisWeek = getThisWeekResources().slice(0, 4);
@@ -72,11 +72,28 @@ export default function HomePage() {
               <GraduationCap className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
               <span>Open Campus Hub</span>
             </Link>
+            <Link
+              href="/download"
+              className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-5 py-3 text-sm font-medium text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/15 hover:border-indigo-500/50 transition-all"
+            >
+              <Download className="h-4 w-4" />
+              <span>Android App</span>
+            </Link>
           </div>
         </div>
 
-        <HeroWorkspacePreview />
+        <div className="mt-12 grid items-stretch gap-8 lg:grid-cols-12 lg:gap-7">
+          <div className="lg:col-span-8 min-w-0">
+            <HeroWorkspacePreview className="mt-0" />
+          </div>
+          <div className="lg:col-span-4 min-w-0">
+            <HeroPhoneCard />
+          </div>
+        </div>
       </section>
+
+      {/* Android app download + app-style preview diagram (visible at top for all users) */}
+      <AppDownload />
 
       {/* Animated First-Login Welcome Banner */}
       <WelcomeLoginBanner />
@@ -104,11 +121,6 @@ export default function HomePage() {
             </div>
           ))}
         </section>
-      </ScrollReveal>
-
-      {/* Android app download + app-style preview diagram */}
-      <ScrollReveal>
-        <AppDownload />
       </ScrollReveal>
 
       {/* Open-Source Cheat Sheets & System Design Prep */}
