@@ -29,16 +29,16 @@ import { OnboardingTour } from "./OnboardingTour";
 const PRIMARY_LINKS = [
   { href: "/explore", label: "Explore", tourId: "nav-explore" },
   { href: "/paths", label: "Paths", tourId: "nav-paths" },
-  { href: "/campus", label: "Campus Hub", tourId: "nav-campus" },
+  { href: "/library", label: "Library", tourId: "nav-library" },
+  { href: "/cheatsheets", label: "Cheat Sheets", tourId: "nav-cheatsheets" },
+  { href: "/sgpa", label: "SGPA", tourId: "nav-sgpa" },
   { href: "/hackathons", label: "Hackathons", tourId: "nav-hackathons" },
+  { href: "/campus", label: "Campus Hub", tourId: "nav-campus" },
 ];
 
 const MORE_LINKS = [
-  { href: "/library", label: "Engineering library", desc: "Free DOAB & Open Library books" },
-  { href: "/fun", label: "Fun & Break Zone", desc: "Typing, chess, music & games" },
-  { href: "/sgpa", label: "SGPA calculator", desc: "UGC, MAKAUT, VTU, Anna, AKTU & MU" },
   { href: "/research", label: "Research desk", desc: "Faculty, DRDO labs & roadmap" },
-  { href: "/cheatsheets", label: "Cheat sheets", desc: "Free open-source quick references" },
+  { href: "/fun", label: "Fun & Break Zone", desc: "Typing, chess, music & games" },
   { href: "/news", label: "Tech feed", desc: "Live HN, Dev.to & Lobsters news" },
   { href: "/this-week", label: "This week", desc: "Fresh picks added recently" },
   { href: "/download", label: "Android app", desc: "Download the latest APK" },
@@ -131,7 +131,7 @@ export function SiteHeader() {
 
           {/* Center: Spacious Nav Links (authenticated users only) */}
           {isAuthed && (
-            <nav className="hidden items-center gap-2 xl:flex" aria-label="Primary">
+            <nav className="hidden items-center gap-1 xl:flex" aria-label="Primary">
               {PRIMARY_LINKS.map((item) => {
                 const active =
                   pathname === item.href ||
@@ -141,7 +141,7 @@ export function SiteHeader() {
                     key={item.href}
                     href={item.href}
                     data-tour={item.tourId}
-                    className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200 ${
+                    className={`whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition-all duration-200 ${
                       active
                         ? "bg-indigo-500/15 text-foreground ring-1 ring-indigo-500/35"
                         : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
@@ -161,7 +161,7 @@ export function SiteHeader() {
                     setAccountOpen(false);
                   }}
                   aria-expanded={moreOpen}
-                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-all duration-200 cursor-pointer ${
+                  className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-medium transition-all duration-200 cursor-pointer ${
                     moreActive || moreOpen
                       ? "bg-indigo-500/15 text-foreground ring-1 ring-indigo-500/35"
                       : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
@@ -440,7 +440,7 @@ export function SiteHeader() {
         </div>
 
         {isAuthed && mobileOpen && (
-          <div className="mx-auto mt-2 max-h-[calc(100dvh-5.5rem)] max-w-6xl overflow-y-auto rounded-2xl border border-line bg-surface/95 px-5 py-4 backdrop-blur-xl shadow-[var(--shadow-lift)] xl:hidden">
+          <div className="mx-auto mt-2 max-h-[calc(100dvh-6.5rem)] max-w-6xl overflow-y-auto rounded-2xl border border-line bg-surface/95 px-4 py-4 pb-6 backdrop-blur-xl shadow-[var(--shadow-lift)] xl:hidden">
             <button
               type="button"
               onClick={() => {
@@ -452,17 +452,28 @@ export function SiteHeader() {
               <Search className="h-4 w-4" />
               <span>Search resources, shelves, hackathons...</span>
             </button>
-            <div className="flex flex-col gap-1">
-              {ALL_NAV_LINKS.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-surface-2 hover:text-foreground"
-                >
-                  {item.label}
-                </Link>
-              ))}
+            <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+              {ALL_NAV_LINKS.map((item) => {
+                const active =
+                  pathname === item.href ||
+                  (item.href !== "/" && pathname.startsWith(item.href));
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+                      active
+                        ? "bg-indigo-500/15 text-foreground"
+                        : "text-muted-foreground hover:bg-surface-2 hover:text-foreground"
+                    }`}
+                  >
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+            <div className="mt-2 flex flex-col gap-1 border-t border-line pt-2">
               {session?.user?.isOwner && (
                 <>
                   <Link

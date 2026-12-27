@@ -46,7 +46,7 @@ const BASE_TOUR_STEPS: TourStep[] = [
   },
   {
     id: "library",
-    target: "nav-more",
+    target: "nav-library",
     mobileTarget: "nav-menu",
     title: "Engineering Library & Virtual Labs",
     description:
@@ -54,7 +54,7 @@ const BASE_TOUR_STEPS: TourStep[] = [
   },
   {
     id: "sgpa",
-    target: "nav-more",
+    target: "nav-sgpa",
     mobileTarget: "nav-menu",
     title: "SGPA & CGPA tracker",
     description:
@@ -62,7 +62,7 @@ const BASE_TOUR_STEPS: TourStep[] = [
   },
   {
     id: "cheatsheets",
-    target: "nav-more",
+    target: "nav-cheatsheets",
     mobileTarget: "nav-menu",
     title: "Cheat sheets & quick prep",
     description:
