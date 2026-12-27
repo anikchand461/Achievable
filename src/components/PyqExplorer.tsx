@@ -199,13 +199,16 @@ export function PyqExplorer({
     e.target.value = "";
   };
 
-  const openRemotePaper = (paper: PyqPaper) => {
+  const openRemotePaper = (paper: PyqPaper, withNotes = false) => {
     setActiveDoc({
       title: `${paper.code} — ${paper.subject}`,
       subtitle: `${paper.branch} · Sem ${paper.semester} · ${paper.years}`,
       url: paper.url,
       isLocal: false,
     });
+    if (withNotes) {
+      setSplitOpen(true);
+    }
   };
 
   const handleSync = async () => {
@@ -760,18 +763,28 @@ export function PyqExplorer({
                       )}
 
                       <div className="flex items-center gap-3">
-                        <a
-                          href={paper.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
-                        >
-                          <span>Open PYQ</span>
-                          <ArrowUpRight className="h-3.5 w-3.5" />
-                        </a>
+                        {paper.id === "makaut-com-archive" ? (
+                          <button
+                            type="button"
+                            onClick={() => openRemotePaper(paper, true)}
+                            className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
+                          >
+                            <span>Open Inside + Notes</span>
+                          </button>
+                        ) : (
+                          <a
+                            href={paper.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
+                          >
+                            <span>Open PYQ</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </a>
+                        )}
                         <button
                           type="button"
-                          onClick={() => openRemotePaper(paper)}
+                          onClick={() => openRemotePaper(paper, true)}
                           className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
                         >
                           <PenTool className="h-3 w-3" />
