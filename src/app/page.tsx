@@ -41,18 +41,30 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 space-y-24">
-      {/* Centered Hero + Interactive Workspace Mockup (clean static backdrop) */}
+      {/* Centered Hero + Interactive Workspace Mockup (dot-grid + ambient aura) */}
       <section className="relative overflow-x-clip text-center">
-        <div className="relative mx-auto max-w-3xl space-y-6 animate-reveal">
-          <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-300">
+        <div
+          aria-hidden="true"
+          className="hero-grid pointer-events-none absolute -inset-x-6 -top-12 h-[420px] opacity-60 [mask-image:radial-gradient(ellipse_75%_65%_at_50%_35%,#000_40%,transparent_100%)]"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 -top-10 h-64 w-[min(92vw,680px)] -translate-x-1/2 rounded-full bg-gradient-to-tr from-indigo-500/18 via-violet-500/12 to-fuchsia-500/12 blur-3xl"
+        />
+
+        <div className="relative mx-auto max-w-3xl space-y-6">
+          <div className="animate-hero-line-1 inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-300 backdrop-blur-sm">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
             <Compass className="h-3.5 w-3.5" />
             <span>Curated for student engineers &amp; developers</span>
           </div>
 
-          <h1 className="text-3xl font-bold tracking-[-0.025em] text-foreground sm:text-5xl md:text-6xl sm:leading-[1.06]">
-            Resources worth your time,{" "}
-            <span className="relative inline-block">
-              <span className="bg-gradient-to-r from-indigo-600 via-indigo-500 to-violet-500 dark:from-indigo-400 dark:via-indigo-300 dark:to-violet-300 bg-clip-text text-transparent">
+          <h1 className="text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-5xl md:text-6xl sm:leading-[1.06]">
+            <span className="animate-hero-line-1 block">
+              Resources worth your time,
+            </span>{" "}
+            <span className="animate-hero-line-2 relative inline-block mt-1">
+              <span className="animate-gradient-flow bg-gradient-to-r from-indigo-600 via-violet-500 to-fuchsia-500 dark:from-indigo-400 dark:via-violet-300 dark:to-fuchsia-300 bg-clip-text text-transparent">
                 built for real mastery.
               </span>
               <svg
@@ -80,26 +92,26 @@ export default function HomePage() {
             </span>
           </h1>
 
-          <p className="mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
+          <p className="animate-hero-line-2 mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
             Courses, sheets, system design primers, and campus tools —
             reviewed by hand, scored out of 9, and sorted into clear shelves.
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2 sm:gap-3.5">
+          <div className="animate-hero-line-2 flex flex-wrap items-center justify-center gap-2.5 pt-2 sm:gap-3.5">
             <Link href="/explore" className="btn-hive px-6 py-3 text-sm">
               <span>Explore {RESOURCES.length} picks</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href="/campus"
-              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-6 py-3 text-sm font-medium text-foreground hover:border-indigo-500/40 hover:bg-surface-2 transition-all"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/90 px-5 sm:px-6 py-3 text-sm font-medium text-foreground hover:border-indigo-500/40 hover:bg-surface-2 transition-all backdrop-blur-sm"
             >
               <GraduationCap className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
               <span>Open Campus Hub</span>
             </Link>
             <Link
               href="/download"
-              className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-5 py-3 text-sm font-medium text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/15 hover:border-indigo-500/50 transition-all"
+              className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-5 py-3 text-sm font-medium text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/15 hover:border-indigo-500/50 transition-all backdrop-blur-sm"
             >
               <Download className="h-4 w-4" />
               <span>Android App</span>
@@ -108,7 +120,7 @@ export default function HomePage() {
               href="https://github.com/sujitkr268/Achievable"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-5 py-3 text-sm font-medium text-foreground hover:border-indigo-500/40 hover:bg-surface-2 transition-all"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/90 px-5 py-3 text-sm font-medium text-foreground hover:border-indigo-500/40 hover:bg-surface-2 transition-all backdrop-blur-sm"
             >
               <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-white ring-1 ring-black/10">
                 <Image
@@ -122,6 +134,10 @@ export default function HomePage() {
               <span>Star on GitHub</span>
             </a>
           </div>
+
+          <p className="animate-hero-line-2 pt-1 text-xs text-faint">
+            Free for students · {RESOURCES.length}+ hand-reviewed picks · {SHELVES.length} shelves · PYQs &amp; SGPA tools
+          </p>
         </div>
 
         <div className="mt-12 grid items-stretch gap-8 lg:grid-cols-12 lg:gap-7">
