@@ -20,7 +20,7 @@ import { StackConstellationSection } from "@/components/StackConstellationSectio
 import { FaqSection } from "@/components/FaqSection";
 import { GuestUnlockBanner } from "@/components/GuestUnlockBanner";
 import { WelcomeLoginBanner } from "@/components/WelcomeLoginBanner";
-import { AppDownload } from "@/components/AppDownload";
+import { AppDownload, HeroPhoneCard } from "@/components/AppDownload";
 
 export default function HomePage() {
   const thisWeek = getThisWeekResources().slice(0, 4);
@@ -82,7 +82,14 @@ export default function HomePage() {
           </div>
         </div>
 
-        <HeroWorkspacePreview />
+        <div className="mt-12 grid items-center gap-8 lg:grid-cols-12 lg:gap-7">
+          <div className="lg:col-span-8 min-w-0">
+            <HeroWorkspacePreview className="mt-0" />
+          </div>
+          <div className="lg:col-span-4 min-w-0">
+            <HeroPhoneCard />
+          </div>
+        </div>
       </section>
 
       {/* Android app download + app-style preview diagram (visible at top for all users) */}

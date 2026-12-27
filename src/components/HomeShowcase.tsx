@@ -43,7 +43,11 @@ const WORKSPACE_STEPS = [
   },
 ] as const;
 
-export function HeroWorkspacePreview() {
+export function HeroWorkspacePreview({
+  className = "mt-14",
+}: {
+  className?: string;
+} = {}) {
   const [activeStep, setActiveStep] = useState(0);
   const [paused, setPaused] = useState(false);
   const [tilt, setTilt] = useState({ x: 0, y: 0, glowX: 50, glowY: 50 });
@@ -75,7 +79,7 @@ export function HeroWorkspacePreview() {
 
   return (
     <div
-      className="relative mx-auto mt-14 max-w-5xl"
+      className={`relative mx-auto max-w-5xl ${className}`}
       style={{ perspective: "1200px" }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => {

@@ -165,45 +165,61 @@ function DownloadButton({
   );
 }
 
-function PhonePreview({ version }: { version: string | null }) {
+function PhonePreview({
+  version,
+  hideSideCallouts = false,
+  animated = false,
+}: {
+  version: string | null;
+  hideSideCallouts?: boolean;
+  animated?: boolean;
+}) {
   return (
     <div
-      className="relative mx-auto w-[252px] sm:w-[282px]"
+      className={`relative mx-auto w-[240px] sm:w-[272px] transition-transform duration-500 hover:scale-[1.02] ${
+        animated ? "animate-levitate-a" : ""
+      }`}
       aria-label="CampusHive Android app preview"
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-10 rounded-full bg-indigo-500/20 blur-3xl"
+        className={`pointer-events-none absolute -inset-10 rounded-full bg-indigo-500/20 blur-3xl ${
+          animated ? "animate-pulse-aura" : ""
+        }`}
       />
 
       {/* Floating app-style callouts */}
-      <div className="animate-bob-1 pointer-events-none absolute -left-24 top-14 z-20 hidden items-center gap-2 rounded-2xl border border-indigo-500/35 bg-surface/95 px-3 py-2.5 shadow-[0_18px_36px_-10px_rgba(99,102,241,0.4)] backdrop-blur-xl sm:flex">
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 ring-1 ring-indigo-500/30 dark:text-indigo-300">
-          <ShieldCheck className="h-3.5 w-3.5" />
-        </span>
-        <div className="text-left">
-          <div className="text-[10.5px] font-semibold text-foreground">
-            Signed APK
+      {!hideSideCallouts && (
+        <>
+          <div className="animate-bob-1 pointer-events-none absolute -left-24 top-14 z-20 hidden items-center gap-2 rounded-2xl border border-indigo-500/35 bg-surface/95 px-3 py-2.5 shadow-[0_18px_36px_-10px_rgba(99,102,241,0.4)] backdrop-blur-xl sm:flex">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 ring-1 ring-indigo-500/30 dark:text-indigo-300">
+              <ShieldCheck className="h-3.5 w-3.5" />
+            </span>
+            <div className="text-left">
+              <div className="text-[10.5px] font-semibold text-foreground">
+                Signed APK
+              </div>
+              <div className="font-mono text-[9px] text-indigo-600 dark:text-indigo-300">
+                Latest release
+              </div>
+            </div>
           </div>
-          <div className="font-mono text-[9px] text-indigo-600 dark:text-indigo-300">
-            Latest release
-          </div>
-        </div>
-      </div>
 
-      <div className="animate-bob-2 pointer-events-none absolute -right-20 bottom-24 z-20 hidden items-center gap-2 rounded-2xl border border-emerald-500/35 bg-surface/95 px-3 py-2.5 shadow-[0_18px_36px_-10px_rgba(16,185,129,0.35)] backdrop-blur-xl sm:flex">
-        <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/30 dark:text-emerald-300">
-          <RefreshCw className="h-3.5 w-3.5" />
-        </span>
-        <div className="text-left">
-          <div className="text-[10.5px] font-semibold text-foreground">
-            Auto-update
+          <div className="animate-bob-2 pointer-events-none absolute -right-20 bottom-24 z-20 hidden items-center gap-2 rounded-2xl border border-emerald-500/35 bg-surface/95 px-3 py-2.5 shadow-[0_18px_36px_-10px_rgba(16,185,129,0.35)] backdrop-blur-xl sm:flex">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/30 dark:text-emerald-300">
+              <RefreshCw className="h-3.5 w-3.5" />
+            </span>
+            <div className="text-left">
+              <div className="text-[10.5px] font-semibold text-foreground">
+                Auto-update
+              </div>
+              <div className="font-mono text-[9px] text-emerald-600 dark:text-emerald-300">
+                every 48h
+              </div>
+            </div>
           </div>
-          <div className="font-mono text-[9px] text-emerald-600 dark:text-emerald-300">
-            every 48h
-          </div>
-        </div>
-      </div>
+        </>
+      )}
 
       {/* Phone frame */}
       <div className="relative rounded-[2.6rem] border border-line bg-surface-2/90 p-2.5 shadow-[0_36px_90px_-34px_rgba(15,23,42,0.65)]">
@@ -566,5 +582,41 @@ export function AppDownload({
         </div>
       </div>
     </section>
+  );
+}
+
+export function HeroPhoneCard() {
+  const release = useAndroidRelease();
+  const sizeLabel = formatBytes(release.sizeBytes);
+
+  return (
+    <div className="hero-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 text-center space-y-4">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/12 px-2.5 py-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
+          <Smartphone className="h-3.5 w-3.5" />
+          <span>Android App</span>
+        </span>
+        <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+          {release.version ? `${release.version} · ` : ""}
+          {sizeLabel}
+        </span>
+      </div>
+
+      <PhonePreview version={release.version} hideSideCallouts animated />
+
+      <div className="space-y-2.5 pt-1">
+        <DownloadButton release={release} fullWidth />
+        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+          <span>Signed APK · Android 8+</span>
+          <Link
+            href="/download"
+            className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
+          >
+            <span>App guide</span>
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
+      </div>
+    </div>
   );
 }
