@@ -12,6 +12,7 @@ import { ResourceCard } from "@/components/ResourceCard";
 import { ResourcePreviewSvg } from "@/components/ResourcePreviewSvg";
 import { CourseStudyTracker } from "@/components/CourseStudyTracker";
 import { LectureWorkspace } from "@/components/LectureWorkspace";
+import { PyqExplorer } from "@/components/PyqExplorer";
 
 export function generateStaticParams() {
   return RESOURCES.map((r) => ({ slug: r.slug }));
@@ -48,7 +49,9 @@ export default async function ResourceDetailPage({
   return (
     <div
       className={`mx-auto px-4 py-10 sm:px-6 space-y-12 ${
-        resource.embedPlaylistId ? "max-w-7xl" : "max-w-4xl"
+        resource.embedPlaylistId || resource.slug === "makaut-pyqs"
+          ? "max-w-7xl"
+          : "max-w-4xl"
       }`}
     >
       <div className="space-y-6">
@@ -102,7 +105,10 @@ export default async function ResourceDetailPage({
             <LectureWorkspace
               playlistId={resource.embedPlaylistId}
               title={resource.title}
+              playlists={resource.playlists}
             />
+          ) : resource.slug === "makaut-pyqs" ? (
+            <PyqExplorer />
           ) : (
             <ResourcePreviewSvg
               shelf={resource.shelf}

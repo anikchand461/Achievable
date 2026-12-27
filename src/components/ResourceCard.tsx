@@ -151,7 +151,7 @@ export function ResourceCard({
               <Eye className="h-3 w-3 text-indigo-500 dark:text-indigo-400" />
               <span>Preview</span>
             </button>
-            {resource.embedPlaylistId ? (
+            {resource.embedPlaylistId || resource.slug === "makaut-pyqs" ? (
               <Link
                 href={`/r/${resource.slug}`}
                 className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"

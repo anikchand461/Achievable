@@ -1,8 +1,18 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, FileText, Plus, RefreshCw } from "lucide-react";
+import {
+  ArrowUpRight,
+  Columns2,
+  FileText,
+  FolderOpen,
+  PenTool,
+  Plus,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import {
   DEPARTMENT_HUBS,
   HIT_BRANCHES,
@@ -12,13 +22,45 @@ import {
 } from "@/data/makaut";
 import { getResourceBySlug } from "@/data/resources";
 
+type GroupByMode = "subject" | "semester" | "year" | "flat";
+type SplitRatio = "65-35" | "75-25" | "50-50";
+
+interface ActiveDocument {
+  title: string;
+  subtitle: string;
+  url: string;
+  isLocal: boolean;
+}
+
+const RATIO_OPTIONS: { id: SplitRatio; label: string; docCols: string; noteCols: string }[] = [
+  { id: "65-35", label: "65 / 35", docCols: "lg:col-span-8", noteCols: "lg:col-span-4" },
+  { id: "75-25", label: "75 / 25", docCols: "lg:col-span-9", noteCols: "lg:col-span-3" },
+  { id: "50-50", label: "50 / 50", docCols: "lg:col-span-6", noteCols: "lg:col-span-6" },
+];
+
+function extractYearTokens(yearsText: string): string[] {
+  const matches = yearsText.match(/\b(19|20)\d{2}\b/g);
+  return matches ? Array.from(new Set(matches)) : [];
+}
+
 export function PyqExplorer() {
   const [papers, setPapers] = useState<PyqPaper[]>(HIT_PYQS);
   const [branch, setBranch] = useState<HitBranch | "All">("All");
   const [semester, setSemester] = useState<number | "All">("All");
+  const [yearFilter, setYearFilter] = useState<string>("All");
+  const [subjectFilter, setSubjectFilter] = useState<string>("All");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [groupBy, setGroupBy] = useState<GroupByMode>("subject");
+
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+
+  const [activeDoc, setActiveDoc] = useState<ActiveDocument | null>(null);
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [ratio, setRatio] = useState<SplitRatio>("65-35");
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const localObjectUrlRef = useRef<string | null>(null);
 
   const [code, setCode] = useState("");
   const [subject, setSubject] = useState("");
@@ -38,15 +80,104 @@ export function PyqExplorer() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (localObjectUrlRef.current) {
+        URL.revokeObjectURL(localObjectUrlRef.current);
+      }
+    };
+  }, []);
+
+  const availableYears = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of papers) {
+      for (const y of extractYearTokens(p.years)) {
+        set.add(y);
+      }
+    }
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [papers]);
+
+  const availableSubjects = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of papers) {
+      if (branch !== "All" && p.branch !== branch && p.branch !== "Common") continue;
+      if (semester !== "All" && p.semester !== semester) continue;
+      set.add(p.subject);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [papers, branch, semester]);
+
   const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return papers.filter((p) => {
       if (branch !== "All" && p.branch !== branch && p.branch !== "Common") {
         return false;
       }
       if (semester !== "All" && p.semester !== semester) return false;
+      if (yearFilter !== "All" && !p.years.includes(yearFilter)) return false;
+      if (subjectFilter !== "All" && p.subject !== subjectFilter) return false;
+      if (q) {
+        const hay = `${p.subject} ${p.code} ${p.branch} ${p.years} sem ${p.semester}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
-  }, [papers, branch, semester]);
+  }, [papers, branch, semester, yearFilter, subjectFilter, searchQuery]);
+
+  const grouped = useMemo(() => {
+    if (groupBy === "flat") {
+      return [{ key: "All PYQ Papers", items: filtered }];
+    }
+    const map = new Map<string, PyqPaper[]>();
+    for (const paper of filtered) {
+      const key =
+        groupBy === "subject"
+          ? paper.subject
+          : groupBy === "semester"
+          ? `Semester ${paper.semester}`
+          : paper.years;
+      const list = map.get(key) ?? [];
+      list.push(paper);
+      map.set(key, list);
+    }
+    const entries = Array.from(map.entries()).map(([key, items]) => ({ key, items }));
+    if (groupBy === "semester") {
+      entries.sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
+    } else if (groupBy === "year") {
+      entries.sort((a, b) => b.key.localeCompare(a.key));
+    } else {
+      entries.sort((a, b) => a.key.localeCompare(b.key));
+    }
+    return entries;
+  }, [filtered, groupBy]);
+
+  const handleLocalFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (localObjectUrlRef.current) {
+      URL.revokeObjectURL(localObjectUrlRef.current);
+    }
+    const objectUrl = URL.createObjectURL(file);
+    localObjectUrlRef.current = objectUrl;
+    setActiveDoc({
+      title: file.name,
+      subtitle: `Local Drive PDF · ${(file.size / (1024 * 1024)).toFixed(2)} MB`,
+      url: objectUrl,
+      isLocal: true,
+    });
+    setSplitOpen(true);
+    e.target.value = "";
+  };
+
+  const openRemotePaper = (paper: PyqPaper) => {
+    setActiveDoc({
+      title: `${paper.code} — ${paper.subject}`,
+      subtitle: `${paper.branch} · Sem ${paper.semester} · ${paper.years}`,
+      url: paper.url,
+      isLocal: false,
+    });
+  };
 
   const handleSync = async () => {
     setSyncing(true);
@@ -104,8 +235,21 @@ export function PyqExplorer() {
     }
   };
 
+  const activeRatio = RATIO_OPTIONS.find((r) => r.id === ratio) ?? RATIO_OPTIONS[0];
+
   return (
-    <div className="rounded-3xl bg-surface p-6 sm:p-8 shadow-[var(--shadow-card)] space-y-6">
+    <div
+      id="pyqs"
+      className="rounded-3xl bg-surface p-5 sm:p-8 shadow-[var(--shadow-card)] space-y-6"
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        onChange={handleLocalFileChange}
+        className="hidden"
+      />
+
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-text">
@@ -116,14 +260,28 @@ export function PyqExplorer() {
             Previous Year Question Papers (Sem 1–8)
           </h2>
           <p className="text-sm text-muted-foreground">
-            Direct PDFs from HIT Haldia&apos;s official departmental archive (
-            <span className="font-mono text-xs">hitcse.in</span> &amp;{" "}
-            <span className="font-mono text-xs">ecehithaldia.in</span>). Click{" "}
-            <strong>Check updates</strong> to pull newly uploaded PDFs.
+            Segregated by subject, semester, branch, and year. Open archive PDFs or pick a PDF from
+            your local drive with side-by-side Excalidraw notes.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-3.5 py-2 text-xs font-medium text-brand-text ring-1 ring-indigo-500/30 hover:bg-indigo-500/20 cursor-pointer"
+          >
+            <FolderOpen className="h-3.5 w-3.5" />
+            <span>Open Local PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSplitOpen((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:bg-background cursor-pointer"
+          >
+            <PenTool className="h-3.5 w-3.5 text-brand-text" />
+            <span>{splitOpen ? "Hide Excalidraw" : "Excalidraw Notes"}</span>
+          </button>
           <button
             type="button"
             onClick={handleSync}
@@ -150,10 +308,128 @@ export function PyqExplorer() {
         </div>
       )}
 
+      {(activeDoc || splitOpen) && (
+        <div className="rounded-2xl border border-indigo-500/30 bg-surface-2/60 p-3 sm:p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-xs font-semibold text-foreground">
+                {activeDoc ? activeDoc.title : "Excalidraw PYQ Scratchpad"}
+              </div>
+              <div className="truncate text-[11px] text-muted-foreground">
+                {activeDoc
+                  ? activeDoc.subtitle
+                  : "Open any PYQ or Local PDF to view it side-by-side with Excalidraw."}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {activeDoc && splitOpen && (
+                <div className="flex items-center gap-1 rounded-full border border-line bg-surface p-1">
+                  {RATIO_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setRatio(opt.id)}
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                        ratio === opt.id
+                          ? "bg-foreground text-background"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {activeDoc && (
+                <button
+                  type="button"
+                  onClick={() => setSplitOpen((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-95 cursor-pointer"
+                >
+                  {splitOpen ? <Columns2 className="h-3.5 w-3.5" /> : <PenTool className="h-3.5 w-3.5" />}
+                  <span>{splitOpen ? "Close Side Notes" : "Open Side-by-Side Notes"}</span>
+                </button>
+              )}
+
+              {activeDoc && (
+                <a
+                  href={activeDoc.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-brand-text hover:underline"
+                >
+                  <span>{activeDoc.isLocal ? "Open PDF Tab" : "Open Official Tab"}</span>
+                  <ArrowUpRight className="h-3 w-3" />
+                </a>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveDoc(null);
+                  setSplitOpen(false);
+                }}
+                aria-label="Close PYQ workspace"
+                className="rounded-full border border-line bg-surface p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className={activeDoc && splitOpen ? "grid grid-cols-1 gap-4 lg:grid-cols-12" : "block"}>
+            {activeDoc && (
+              <div
+                className={`min-w-0 overflow-hidden rounded-2xl border border-line bg-white dark:bg-black ${
+                  splitOpen ? activeRatio.docCols : ""
+                }`}
+              >
+                <iframe
+                  src={activeDoc.url}
+                  title={activeDoc.title}
+                  className="h-[55vh] sm:h-[70vh] w-full"
+                />
+              </div>
+            )}
+
+            {splitOpen && (
+              <div
+                className={`min-w-0 overflow-hidden rounded-2xl border border-line bg-surface ${
+                  activeDoc ? activeRatio.noteCols : "w-full"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-line bg-surface-2 px-3 py-2 text-[11px] text-muted-foreground">
+                  <span className="truncate font-medium text-foreground">
+                    Excalidraw Notes (auto-saved in your browser)
+                  </span>
+                  <a
+                    href="https://excalidraw.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 text-brand-text hover:underline"
+                  >
+                    <span>Full Excalidraw</span>
+                    <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </div>
+                <iframe
+                  src="https://excalidraw.com/"
+                  title="Excalidraw PYQ Notes"
+                  className="h-[55vh] sm:h-[70vh] w-full border-0"
+                  allow="clipboard-read; clipboard-write"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {showAdd && (
         <form
           onSubmit={handleAdd}
-          className="grid gap-3 rounded-2xl bg-surface-2 p-4 sm:grid-cols-3"
+          className="grid grid-cols-1 gap-3 rounded-2xl bg-surface-2 p-4 sm:grid-cols-3"
         >
           <input
             required
@@ -216,13 +492,71 @@ export function PyqExplorer() {
         </form>
       )}
 
+      {/* Search & Subject / Year / Group-by Controls */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search subject, code, year..."
+            className="h-9 w-full rounded-xl bg-surface-2 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
+          />
+        </div>
+
+        <select
+          value={subjectFilter}
+          onChange={(e) => setSubjectFilter(e.target.value)}
+          aria-label="Filter by subject"
+          className="h-9 w-full min-w-0 rounded-xl bg-surface-2 px-3 text-xs text-foreground shadow-[inset_0_0_0_1px_var(--line)]"
+        >
+          <option value="All">All Subjects ({availableSubjects.length})</option>
+          {availableSubjects.map((subj) => (
+            <option key={subj} value={subj}>
+              {subj}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={yearFilter}
+          onChange={(e) => setYearFilter(e.target.value)}
+          aria-label="Filter by year"
+          className="h-9 w-full min-w-0 rounded-xl bg-surface-2 px-3 text-xs text-foreground shadow-[inset_0_0_0_1px_var(--line)]"
+        >
+          <option value="All">All Years</option>
+          {availableYears.map((yr) => (
+            <option key={yr} value={yr}>
+              {yr}
+            </option>
+          ))}
+        </select>
+
+        <select
+          value={groupBy}
+          onChange={(e) => setGroupBy(e.target.value as GroupByMode)}
+          aria-label="Segregate PYQs by"
+          className="h-9 w-full min-w-0 rounded-xl bg-surface-2 px-3 text-xs text-foreground shadow-[inset_0_0_0_1px_var(--line)]"
+        >
+          <option value="subject">Group: By Subject</option>
+          <option value="semester">Group: By Semester</option>
+          <option value="year">Group: By Year</option>
+          <option value="flat">Group: All Together</option>
+        </select>
+      </div>
+
+      {/* Branch & Semester Pills */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           {(["All", ...HIT_BRANCHES] as const).map((b) => (
             <button
               key={b}
               type="button"
-              onClick={() => setBranch(b)}
+              onClick={() => {
+                setBranch(b);
+                setSubjectFilter("All");
+              }}
               className={`rounded-full px-3 py-1 text-xs font-medium cursor-pointer ${
                 branch === b
                   ? "bg-primary text-primary-foreground"
@@ -237,7 +571,10 @@ export function PyqExplorer() {
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
-            onClick={() => setSemester("All")}
+            onClick={() => {
+              setSemester("All");
+              setSubjectFilter("All");
+            }}
             className={`rounded-full px-2.5 py-1 text-xs font-medium cursor-pointer ${
               semester === "All"
                 ? "bg-primary text-primary-foreground"
@@ -250,7 +587,10 @@ export function PyqExplorer() {
             <button
               key={s}
               type="button"
-              onClick={() => setSemester(s)}
+              onClick={() => {
+                setSemester(s);
+                setSubjectFilter("All");
+              }}
               className={`rounded-full px-2.5 py-1 font-mono text-xs font-medium cursor-pointer ${
                 semester === s
                   ? "bg-primary text-primary-foreground"
@@ -287,7 +627,7 @@ export function PyqExplorer() {
 
           <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-line">
             <span className="text-[11px] font-medium text-faint mr-1">
-              Dept resources:
+              Dept playlists &amp; resources:
             </span>
             {DEPARTMENT_HUBS[branch].recommendedSlugs.map((slug) => {
               const res = getResourceBySlug(slug);
@@ -296,9 +636,14 @@ export function PyqExplorer() {
                 <Link
                   key={slug}
                   href={`/r/${res.slug}`}
-                  className="rounded-full bg-background px-2.5 py-0.5 text-[11.5px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-brand-text"
+                  className="inline-flex items-center gap-1 rounded-full bg-background px-2.5 py-0.5 text-[11.5px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-brand-text"
                 >
-                  {res.title}
+                  <span>{res.title}</span>
+                  {res.embedPlaylistId && (
+                    <span className="rounded-full bg-indigo-500/15 px-1.5 py-0.2 text-[10px] font-semibold text-brand-text">
+                      Playlist
+                    </span>
+                  )}
                 </Link>
               );
             })}
@@ -306,50 +651,84 @@ export function PyqExplorer() {
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        {filtered.map((paper) => (
-          <div
-            key={paper.id}
-            className="flex flex-col justify-between rounded-2xl bg-surface-2 p-4 space-y-3"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2 text-[11.5px]">
-                <span className="font-mono font-semibold text-brand-text">
-                  {paper.code} · Sem {paper.semester}
-                </span>
-                <span className="rounded-full bg-background px-2 py-0.5 text-muted-foreground">
-                  {paper.branch} · {paper.years}
-                </span>
-              </div>
-              <h3 className="mt-1.5 text-sm font-semibold text-foreground">
-                {paper.subject}
-              </h3>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-line pt-2.5 text-xs">
-              {paper.resourceSlug ? (
-                <Link
-                  href={`/r/${paper.resourceSlug}`}
-                  className="font-medium text-muted-foreground hover:text-foreground"
-                >
-                  Study guide →
-                </Link>
-              ) : (
-                <span className="text-faint">Updated {paper.updatedAt}</span>
+      {filtered.length === 0 ? (
+        <div className="rounded-2xl bg-surface-2 p-8 text-center text-xs text-muted-foreground">
+          No PYQ papers matched those filters. Try clearing the search, year, or subject filter—or open a PDF directly from your local drive.
+        </div>
+      ) : (
+        <div className="space-y-6">
+          {grouped.map((group) => (
+            <div key={group.key} className="space-y-3">
+              {groupBy !== "flat" && (
+                <div className="flex items-center justify-between border-b border-line pb-1.5">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                    {group.key}
+                  </h3>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {group.items.length} {group.items.length === 1 ? "paper" : "papers"}
+                  </span>
+                </div>
               )}
-              <a
-                href={paper.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
-              >
-                Open PYQ
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </a>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {group.items.map((paper) => (
+                  <div
+                    key={paper.id}
+                    className="flex min-w-0 flex-col justify-between rounded-2xl bg-surface-2 p-4 space-y-3"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                        <span className="font-mono font-semibold text-brand-text">
+                          {paper.code} · Sem {paper.semester}
+                        </span>
+                        <span className="rounded-full bg-background px-2 py-0.5 text-muted-foreground">
+                          {paper.branch} · {paper.years}
+                        </span>
+                      </div>
+                      <h4 className="mt-1.5 text-sm font-semibold text-foreground">
+                        {paper.subject}
+                      </h4>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">
+                      {paper.resourceSlug ? (
+                        <Link
+                          href={`/r/${paper.resourceSlug}`}
+                          className="font-medium text-muted-foreground hover:text-foreground"
+                        >
+                          Study guide →
+                        </Link>
+                      ) : (
+                        <span className="text-faint">Updated {paper.updatedAt}</span>
+                      )}
+
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => openRemotePaper(paper)}
+                          className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
+                        >
+                          <span>Open PYQ</span>
+                        </button>
+                        <a
+                          href={paper.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open ${paper.subject} PDF in new tab`}
+                          className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground"
+                        >
+                          <span>PDF</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

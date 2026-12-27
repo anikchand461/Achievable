@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Columns2, EyeOff, PenTool, Play } from "lucide-react";
+import { ArrowUpRight, Columns2, EyeOff, ListVideo, PenTool, Play } from "lucide-react";
+import type { PlaylistOption } from "@/data/resources";
 
 type SplitRatio = "65-35" | "75-25" | "50-50";
 
 interface LectureWorkspaceProps {
   playlistId: string;
   title: string;
+  playlists?: PlaylistOption[];
 }
 
 const RATIO_OPTIONS: { id: SplitRatio; label: string; videoCols: string; noteCols: string }[] = [
@@ -16,10 +18,13 @@ const RATIO_OPTIONS: { id: SplitRatio; label: string; videoCols: string; noteCol
   { id: "50-50", label: "50 / 50", videoCols: "lg:col-span-6", noteCols: "lg:col-span-6" },
 ];
 
-export function LectureWorkspace({ playlistId, title }: LectureWorkspaceProps) {
+export function LectureWorkspace({ playlistId, title, playlists }: LectureWorkspaceProps) {
   const [playerOpen, setPlayerOpen] = useState(true);
   const [splitOpen, setSplitOpen] = useState(false);
   const [ratio, setRatio] = useState<SplitRatio>("65-35");
+  const [activePlaylistId, setActivePlaylistId] = useState(
+    playlists?.[0]?.playlistId ?? playlistId
+  );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -110,29 +115,52 @@ export function LectureWorkspace({ playlistId, title }: LectureWorkspaceProps) {
         </div>
       </div>
 
-      <div className={splitOpen ? "grid gap-4 lg:grid-cols-12" : "block"}>
+      {playlists && playlists.length > 1 && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-line bg-surface-2/70 p-2">
+          <span className="inline-flex items-center gap-1 px-2 text-[11px] font-medium text-muted-foreground">
+            <ListVideo className="h-3.5 w-3.5 text-brand-text" />
+            <span>Subjects:</span>
+          </span>
+          {playlists.map((pl) => (
+            <button
+              key={pl.playlistId}
+              type="button"
+              onClick={() => setActivePlaylistId(pl.playlistId)}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                activePlaylistId === pl.playlistId
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-surface text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {pl.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className={splitOpen ? "grid grid-cols-1 gap-4 lg:grid-cols-12" : "block"}>
         <div
-          className={`overflow-hidden rounded-2xl border border-line bg-black ${
+          className={`min-w-0 overflow-hidden rounded-2xl border border-line bg-black ${
             splitOpen ? activeRatio.videoCols : ""
           }`}
         >
           <iframe
-            src={`https://www.youtube.com/embed/videoseries?list=${playlistId}`}
+            src={`https://www.youtube.com/embed/videoseries?list=${activePlaylistId}`}
             title={title}
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
             allowFullScreen
-            className="aspect-video w-full h-full min-h-[360px]"
+            className="aspect-video w-full h-full min-h-[220px] sm:min-h-[360px]"
           />
         </div>
 
         {splitOpen && (
           <div
-            className={`overflow-hidden rounded-2xl border border-line bg-white ${activeRatio.noteCols}`}
+            className={`min-w-0 overflow-hidden rounded-2xl border border-line bg-white ${activeRatio.noteCols}`}
           >
             <iframe
               src="https://excalidraw.com/"
               title="Excalidraw Digital Notes"
-              className="h-[440px] lg:h-full min-h-[420px] w-full"
+              className="h-[380px] sm:h-[440px] lg:h-full min-h-[360px] sm:min-h-[420px] w-full"
             />
           </div>
         )}

@@ -39,7 +39,14 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
     portalUrl: "https://hitcse.in/2025-26/",
     portalLabel: "hitcse.in (Direct PDFs)",
     notesNote: "Public Sem 3–8 PYQ PDFs + study materials hosted on hitcse.in.",
-    recommendedSlugs: ["striver-a2z-dsa-sheet", "ostep", "sqlbolt", "gate-smashers-cs"],
+    recommendedSlugs: [
+      "gate-smashers-cs",
+      "pw-semester-wallah",
+      "gajendra-purohit-maths",
+      "striver-a2z-dsa-sheet",
+      "ostep",
+      "sqlbolt",
+    ],
   },
   IT: {
     branch: "IT",
@@ -47,7 +54,14 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
     portalUrl: "https://www.hithaldia.ac.in",
     portalLabel: "hithaldia.ac.in · IT Dept",
     notesNote: "Core CS/IT subjects share Sem 3–7 bundles with CSE on hitcse.in; add IT-specific Drive links via + Add PYQ.",
-    recommendedSlugs: ["full-stack-open", "striver-a2z-dsa-sheet", "sqlbolt", "nptel-swayam-moocs"],
+    recommendedSlugs: [
+      "gate-smashers-cs",
+      "pw-semester-wallah",
+      "gajendra-purohit-maths",
+      "full-stack-open",
+      "striver-a2z-dsa-sheet",
+      "nptel-swayam-moocs",
+    ],
   },
   AIML: {
     branch: "AIML",
@@ -55,7 +69,14 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
     portalUrl: "https://hitcse.in/2025-26/",
     portalLabel: "hitcse.in (Shared CSE/AI)",
     notesNote: "Foundational CS papers align with CSE Sem 3–6; paired with AI/ML core tracks.",
-    recommendedSlugs: ["karpathy-neural-networks-zero-to-hero", "3blue1brown-neural-networks", "nptel-swayam-moocs"],
+    recommendedSlugs: [
+      "gate-smashers-cs",
+      "pw-semester-wallah",
+      "gajendra-purohit-maths",
+      "karpathy-neural-networks-zero-to-hero",
+      "3blue1brown-neural-networks",
+      "nptel-swayam-moocs",
+    ],
   },
   ECE: {
     branch: "ECE",
@@ -63,7 +84,14 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
     portalUrl: "https://ecehithaldia.in/",
     portalLabel: "ecehithaldia.in",
     notesNote: "Syllabus, lab manuals & demo question bank on ecehithaldia.in + shared 5th Sem paper on hitcse.in.",
-    recommendedSlugs: ["nand2tetris", "nptel-swayam-moocs", "gate-smashers-cs"],
+    recommendedSlugs: [
+      "neso-digital-ece",
+      "tikles-academy-core",
+      "gajendra-purohit-maths",
+      "gate-smashers-cs",
+      "nand2tetris",
+      "nptel-swayam-moocs",
+    ],
   },
   CHE: {
     branch: "CHE",
@@ -71,7 +99,12 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
     portalUrl: "https://hitche.in/study-material/",
     portalLabel: "hitche.in/study-material",
     notesNote: "Official faculty lecture videos & courseware on hitche.in; use + Add PYQ to attach Drive/PDF sets.",
-    recommendedSlugs: ["nptel-swayam-moocs", "makaut-pyq-archive"],
+    recommendedSlugs: [
+      "gajendra-purohit-maths",
+      "pw-semester-wallah",
+      "nptel-swayam-moocs",
+      "makaut-pyqs",
+    ],
   },
   EE: {
     branch: "EE",
@@ -79,7 +112,14 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
     portalUrl: "https://www.hithaldia.ac.in",
     portalLabel: "hithaldia.ac.in · EE Dept",
     notesNote: "NPTEL Electrical & Control Systems courses + MAKAUT syllabus archive.",
-    recommendedSlugs: ["nptel-swayam-moocs", "makaut-pyq-archive"],
+    recommendedSlugs: [
+      "tikles-academy-core",
+      "neso-digital-ece",
+      "gajendra-purohit-maths",
+      "pw-semester-wallah",
+      "nptel-swayam-moocs",
+      "makaut-pyqs",
+    ],
   },
   ME: {
     branch: "ME",
@@ -87,7 +127,13 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
     portalUrl: "https://www.hithaldia.ac.in",
     portalLabel: "hithaldia.ac.in · ME Dept",
     notesNote: "NPTEL Thermodynamics, Fluid & Design courses + MAKAUT syllabus archive.",
-    recommendedSlugs: ["nptel-swayam-moocs", "makaut-pyq-archive"],
+    recommendedSlugs: [
+      "tikles-academy-core",
+      "gajendra-purohit-maths",
+      "pw-semester-wallah",
+      "nptel-swayam-moocs",
+      "makaut-pyqs",
+    ],
   },
   CE: {
     branch: "CE",
@@ -95,7 +141,13 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
     portalUrl: "https://www.hithaldia.ac.in",
     portalLabel: "hithaldia.ac.in · CE Dept",
     notesNote: "NPTEL Structural & Geotechnical courses + MAKAUT syllabus archive.",
-    recommendedSlugs: ["nptel-swayam-moocs", "makaut-pyq-archive"],
+    recommendedSlugs: [
+      "jaipal-vishwakarma-maths",
+      "tikles-academy-core",
+      "gajendra-purohit-maths",
+      "nptel-swayam-moocs",
+      "makaut-pyqs",
+    ],
   },
 };
 

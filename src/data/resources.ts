@@ -2,6 +2,11 @@ export type ResourceType = "Course" | "Tool" | "Article" | "Book" | "Sheet";
 export type PricingTier = "Free" | "Freemium" | "Paid";
 export type ResourceLevel = "Beginner" | "Intermediate" | "Advanced";
 
+export interface PlaylistOption {
+  label: string;
+  playlistId: string;
+}
+
 export interface Resource {
   slug: string;
   title: string;
@@ -12,6 +17,7 @@ export interface Resource {
   pricing: PricingTier;
   level?: ResourceLevel;
   embedPlaylistId?: string;
+  playlists?: PlaylistOption[];
   totalLectures?: number;
   summary: string;
   review: string;
@@ -815,20 +821,134 @@ export const RESOURCES: Resource[] = [
   {
     slug: "gate-smashers-cs",
     title: "Gate Smashers Core CS Playlists",
-    url: "https://www.youtube.com/@GateSmashers",
+    url: "https://www.youtube.com/@GateSmashers/playlists",
     domain: "youtube.com",
     shelf: "hit-makaut",
     type: "Course",
     pricing: "Free",
     embedPlaylistId: "PLxCzCOWd7aiGz9donHRrE9I3Mwn6XdP8p",
+    playlists: [
+      { label: "Operating Systems", playlistId: "PLxCzCOWd7aiGz9donHRrE9I3Mwn6XdP8p" },
+      { label: "DBMS", playlistId: "PLxCzCOWd7aiFAN6I8CuViBuCdJgiOkT2Y" },
+      { label: "Computer Networks", playlistId: "PLxCzCOWd7aiGFBD2-2joCpWOLUrDLvVV_" },
+      { label: "TOC / FLAT", playlistId: "PLxCzCOWd7aiFM9Lj5G9G_76adtyb4ef7i" },
+      { label: "Compiler Design", playlistId: "PLxCzCOWd7aiEKtKSIHYusizkESC42diyc" },
+      { label: "DAA", playlistId: "PLxCzCOWd7aiHcmS4i14bI0VrMbZTUvlTa" },
+      { label: "COA", playlistId: "PLxCzCOWd7aiHMonh3G6QNKq53C6oNXGrX" },
+      { label: "Software Engineering", playlistId: "PLxCzCOWd7aiEed7SKZBnC6ypFDWYLRvB2" },
+      { label: "Discrete Mathematics", playlistId: "PLxCzCOWd7aiH2wwES9vPWsEL6ipTaUSl3" },
+    ],
     summary:
-      "Fast, exam-oriented video playlists for OS, DBMS, Computer Networks, TOC/FLAT, and Compiler Design.",
+      "Fast, exam-oriented video playlists for OS, DBMS, Computer Networks, TOC/FLAT, Compiler Design, COA, DAA, SE, and Discrete Math.",
     review:
       "Go-to revision resource for MAKAUT semester exams and placement technical rounds when you need concepts explained clearly in short videos.",
     score: 8,
     level: "Intermediate",
-    tags: ["OS", "DBMS", "CN", "FLAT", "MAKAUT"],
+    tags: ["OS", "DBMS", "CN", "FLAT", "COA", "DAA", "MAKAUT"],
     addedAt: "2026-12-16",
+  },
+  {
+    slug: "pw-semester-wallah",
+    title: "PW College & Semester Wallah",
+    url: "https://www.youtube.com/@BTech_bypw/playlists",
+    domain: "youtube.com",
+    shelf: "hit-makaut",
+    type: "Course",
+    pricing: "Free",
+    embedPlaylistId: "PLxgZQoSe9cg0df_GxVjz3DD_Gck5tMXAd",
+    playlists: [
+      { label: "C++ & DSA Foundation", playlistId: "PLxgZQoSe9cg0df_GxVjz3DD_Gck5tMXAd" },
+    ],
+    summary:
+      "Physics Wallah B.Tech & Semester Wallah playlists covering C++, DSA, Engineering Mathematics, Physics, and university exam one-shots.",
+    review:
+      "Great structured Hindi/Hinglish lectures for 1st–4th year semester exams and coding foundations alongside Excalidraw notes.",
+    score: 8,
+    level: "Beginner",
+    tags: ["PW", "Semester Wallah", "C++", "DSA", "MAKAUT"],
+    addedAt: "2026-12-27",
+  },
+  {
+    slug: "gajendra-purohit-maths",
+    title: "Dr. Gajendra Purohit — Engineering Maths",
+    url: "https://www.youtube.com/@gajendrapurohit/playlists",
+    domain: "youtube.com",
+    shelf: "hit-makaut",
+    type: "Course",
+    pricing: "Free",
+    summary:
+      "Complete Engineering Mathematics I, II & III, Linear Algebra, Calculus, Differential Equations, Probability, and Discrete Maths.",
+    review:
+      "One of the clearest university-exam and GATE mathematics channels for MAKAUT B.Tech Maths modules.",
+    score: 9,
+    level: "Beginner",
+    tags: ["Engineering Maths", "Linear Algebra", "Calculus", "GATE", "MAKAUT"],
+    addedAt: "2026-12-27",
+  },
+  {
+    slug: "jaipal-vishwakarma-maths",
+    title: "Jaipal & Bhagwan Singh Vishwakarma Maths",
+    url: "https://www.youtube.com/@BhagwanSinghVishwakarma/playlists",
+    domain: "youtube.com",
+    shelf: "hit-makaut",
+    type: "Course",
+    pricing: "Free",
+    embedPlaylistId: "PLbFCE9PA9MyRmHO8IKlgVjISXG6uHtNk3",
+    playlists: [
+      { label: "Surveying (CE)", playlistId: "PLbFCE9PA9MyRmHO8IKlgVjISXG6uHtNk3" },
+      { label: "Engineering Geology", playlistId: "PLdM-WZokR4tZoAqn1B6Py_cYYnQ78lQS3" },
+    ],
+    summary:
+      "Step-by-step university Engineering Mathematics & core subject playlists (Matrices, Calculus, Numerical Methods, Civil & Core).",
+    review:
+      "Helpful for semester-exam problem-solving walkthroughs with clear handwritten derivations.",
+    score: 8,
+    level: "Beginner",
+    tags: ["Engineering Maths", "Matrices", "Numerical Methods", "MAKAUT"],
+    addedAt: "2026-12-27",
+  },
+  {
+    slug: "neso-digital-ece",
+    title: "Neso Academy — Digital Electronics (ECE/EE)",
+    url: "https://www.youtube.com/playlist?list=PLBlnK6fEyqRjMH3mWf6kwqiTbT798eAOm",
+    domain: "youtube.com",
+    shelf: "hit-makaut",
+    type: "Course",
+    pricing: "Free",
+    embedPlaylistId: "PLBlnK6fEyqRjMH3mWf6kwqiTbT798eAOm",
+    playlists: [
+      { label: "Digital Electronics (202 Lectures)", playlistId: "PLBlnK6fEyqRjMH3mWf6kwqiTbT798eAOm" },
+    ],
+    summary:
+      "Complete Digital Logic Design & Digital Electronics lecture series for ECE, EE, and CSE semester exams and GATE.",
+    review:
+      "Gold-standard Indian engineering playlist for Boolean algebra, K-maps, combinational & sequential circuits.",
+    score: 9,
+    level: "Beginner",
+    tags: ["ECE", "EE", "Digital Electronics", "GATE", "MAKAUT"],
+    addedAt: "2026-12-27",
+  },
+  {
+    slug: "tikles-academy-core",
+    title: "Tikle's Academy — Mechanics & Basic Electrical",
+    url: "https://www.youtube.com/playlist?list=PLDN15nk5uLiAyM7MbRBF1eIFC8y5vMRxI",
+    domain: "youtube.com",
+    shelf: "hit-makaut",
+    type: "Course",
+    pricing: "Free",
+    embedPlaylistId: "PLDN15nk5uLiAyM7MbRBF1eIFC8y5vMRxI",
+    playlists: [
+      { label: "Engineering Mechanics (ME/CE)", playlistId: "PLDN15nk5uLiAyM7MbRBF1eIFC8y5vMRxI" },
+      { label: "Basic Electrical Engg (EE/ECE)", playlistId: "PLDN15nk5uLiCSOqr7-rUz6-GtdTAjlvul" },
+    ],
+    summary:
+      "Popular Indian B.Tech playlists for Engineering Mechanics, Basic Electrical Engineering, and 1st/2nd-year core subjects.",
+    review:
+      "Clear numerical problem-solving for ME, CE, EE, and first-year MAKAUT semester exams.",
+    score: 8,
+    level: "Beginner",
+    tags: ["ME", "CE", "EE", "Engineering Mechanics", "Basic Electrical", "MAKAUT"],
+    addedAt: "2026-12-27",
   },
   {
     slug: "codewithharry-foundations",
