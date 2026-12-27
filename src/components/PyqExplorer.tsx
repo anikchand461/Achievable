@@ -82,6 +82,7 @@ export function PyqExplorer({
   const [activeDoc, setActiveDoc] = useState<ActiveDocument | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
   const [ratio, setRatio] = useState<SplitRatio>("65-35");
+  const [isDraggingPdf, setIsDraggingPdf] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const localObjectUrlRef = useRef<string | null>(null);
 
@@ -181,9 +182,7 @@ export function PyqExplorer({
     return entries;
   }, [filtered, groupBy]);
 
-  const handleLocalFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const openLocalPdfFile = (file: File) => {
     if (localObjectUrlRef.current) {
       URL.revokeObjectURL(localObjectUrlRef.current);
     }
@@ -196,6 +195,12 @@ export function PyqExplorer({
       isLocal: true,
     });
     setSplitOpen(true);
+  };
+
+  const handleLocalFileChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    openLocalPdfFile(file);
     e.target.value = "";
   };
 
@@ -272,7 +277,28 @@ export function PyqExplorer({
   return (
     <div
       id="pyqs"
-      className="rounded-3xl bg-surface p-5 sm:p-8 shadow-[var(--shadow-card)] space-y-6"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          setIsDraggingPdf(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+          setIsDraggingPdf(false);
+        }
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDraggingPdf(false);
+        const file = e.dataTransfer.files?.[0];
+        if (file && (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) {
+          openLocalPdfFile(file);
+        }
+      }}
+      className={`rounded-3xl bg-surface p-5 sm:p-8 shadow-[var(--shadow-card)] space-y-6 transition-all ${
+        isDraggingPdf ? "ring-2 ring-indigo-500 bg-indigo-500/5" : ""
+      }`}
     >
       <input
         ref={fileInputRef}
@@ -373,6 +399,15 @@ export function PyqExplorer({
                   ))}
                 </div>
               )}
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-brand-text hover:bg-indigo-500/20 cursor-pointer"
+              >
+                <FolderOpen className="h-3.5 w-3.5" />
+                <span>Open Local PDF</span>
+              </button>
 
               {activeDoc && (
                 <button
