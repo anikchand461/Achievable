@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowUpRight, Gamepad2, Sparkles, X } from "lucide-react";
 
@@ -96,53 +97,56 @@ export default function FunZonePage() {
         ))}
       </div>
 
-      {activeApp && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setActiveApp(null)}
-        >
+      {activeApp &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            className="animate-pop-in flex h-[85vh] w-full max-w-5xl flex-col rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-lift)] space-y-4"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            onClick={() => setActiveApp(null)}
           >
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <div className="text-xs font-medium text-brand-text">
-                  {activeApp.badge} · Open Source
+            <div
+              className="animate-pop-in flex h-[85vh] w-full max-w-5xl flex-col rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-lift)] space-y-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="text-xs font-medium text-brand-text">
+                    {activeApp.badge} · Open Source
+                  </div>
+                  <h2 className="truncate text-lg font-semibold text-foreground">
+                    {activeApp.title}
+                  </h2>
                 </div>
-                <h2 className="truncate text-lg font-semibold text-foreground">
-                  {activeApp.title}
-                </h2>
+                <div className="flex items-center gap-2 shrink-0">
+                  <a
+                    href={activeApp.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground"
+                  >
+                    <span>Open Full Screen</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setActiveApp(null)}
+                    aria-label="Close app"
+                    className="rounded-full border border-line bg-surface-2 p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={activeApp.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground"
-                >
-                  <span>Open Full Screen</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setActiveApp(null)}
-                  aria-label="Close app"
-                  className="rounded-full border border-line bg-surface-2 p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
 
-            <iframe
-              src={activeApp.url}
-              title={activeApp.title}
-              className="w-full flex-1 rounded-2xl border border-line bg-black"
-            />
-          </div>
-        </div>
-      )}
+              <iframe
+                src={activeApp.url}
+                title={activeApp.title}
+                className="w-full flex-1 rounded-2xl border border-line bg-black"
+              />
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

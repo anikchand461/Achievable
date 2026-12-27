@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Check, Copy, Search, X } from "lucide-react";
 
@@ -323,11 +324,13 @@ export default function CheatSheetsPage() {
         ))}
       </div>
 
-      {selected && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={() => setSelected(null)}
-        >
+      {selected &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            onClick={() => setSelected(null)}
+          >
           <div
             className="animate-pop-in w-full max-w-2xl rounded-3xl border border-line bg-surface p-6 shadow-[var(--shadow-lift)] space-y-5"
             onClick={(e) => e.stopPropagation()}
@@ -391,8 +394,9 @@ export default function CheatSheetsPage() {
               </a>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

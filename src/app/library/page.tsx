@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Library, Search, X } from "lucide-react";
 
@@ -484,11 +485,13 @@ export default function LibraryPage() {
         </div>
       )}
 
-      {activeBook && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setActiveBook(null)}
-        >
+      {activeBook &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+            onClick={() => setActiveBook(null)}
+          >
           <div
             className="animate-pop-in flex h-[85vh] w-full max-w-4xl flex-col rounded-3xl border border-line bg-surface p-5 shadow-[var(--shadow-lift)] space-y-4"
             onClick={(e) => e.stopPropagation()}
@@ -542,8 +545,9 @@ export default function LibraryPage() {
               </div>
             )}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }
