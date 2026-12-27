@@ -4,6 +4,10 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Check, Copy, Search, X } from "lucide-react";
+import { useSession } from "@/components/AuthProvider";
+import { UnlockMoreCard } from "@/components/UnlockMoreCard";
+
+const GUEST_SHEET_LIMIT = 3;
 
 type Category =
   | "All"
@@ -212,6 +216,8 @@ const CHEAT_SHEETS: CheatSheet[] = [
 
 export default function CheatSheetsPage() {
   const [category, setCategory] = useState<Category>("All");
+  const { status } = useSession();
+  const isAuthenticated = status === "authenticated";
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<CheatSheet | null>(null);
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
@@ -228,6 +234,11 @@ export default function CheatSheetsPage() {
       );
     });
   }, [category, query]);
+
+  const visibleSheets = isAuthenticated
+    ? filtered
+    : filtered.slice(0, GUEST_SHEET_LIMIT);
+  const hiddenCount = Math.max(0, filtered.length - visibleSheets.length);
 
   const copySnippet = (idx: number, code: string) => {
     navigator.clipboard?.writeText(code).catch(() => {});
@@ -293,7 +304,7 @@ export default function CheatSheetsPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((item) => (
+        {visibleSheets.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -323,6 +334,14 @@ export default function CheatSheetsPage() {
           </button>
         ))}
       </div>
+
+      {!isAuthenticated && hiddenCount > 0 && (
+        <UnlockMoreCard
+          title={`+${hiddenCount} more cheat sheets`}
+          description={`Previewing ${GUEST_SHEET_LIMIT} cheat sheets. Sign in with Google to unlock all ${CHEAT_SHEETS.length}+ quick references, SQL, React, Git, Docker, and System Design sheets.`}
+          nextPath="/cheatsheets"
+        />
+      )}
 
       {selected &&
         typeof document !== "undefined" &&

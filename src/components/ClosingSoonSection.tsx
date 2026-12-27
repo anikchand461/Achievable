@@ -5,13 +5,16 @@ import Link from "next/link";
 import { CalendarClock } from "lucide-react";
 import { HACKATHONS, Hackathon, getHackathonStatus } from "@/data/events";
 import { useSession } from "@/components/AuthProvider";
+import { UnlockMoreCard } from "@/components/UnlockMoreCard";
 
 export function ClosingSoonSection() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  const isAuthenticated = status === "authenticated";
   const [now, setNow] = useState<Date | null>(null);
   const [liveHackathons, setLiveHackathons] = useState<Hackathon[]>([]);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     const id = window.requestAnimationFrame(() => setNow(new Date()));
     fetch("/api/hackathons")
       .then((r) => (r.ok ? r.json() : null))
@@ -22,7 +25,7 @@ export function ClosingSoonSection() {
       })
       .catch(() => {});
     return () => window.cancelAnimationFrame(id);
-  }, []);
+  }, [isAuthenticated]);
 
   const refDate = now ?? new Date("2026-12-25T12:00:00Z");
   const pool = liveHackathons.length > 0 ? liveHackathons : HACKATHONS;
@@ -42,7 +45,10 @@ export function ClosingSoonSection() {
           </p>
         </div>
         <div className="flex items-center gap-4 text-sm font-medium">
-          <Link href="/hackathons" className="text-brand-text hover:underline">
+          <Link
+            href={isAuthenticated ? "/hackathons" : "/login?next=%2Fhackathons"}
+            className="text-brand-text hover:underline"
+          >
             Hackathons →
           </Link>
           {session?.user?.isOwner && (
@@ -53,7 +59,14 @@ export function ClosingSoonSection() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      {!isAuthenticated ? (
+        <UnlockMoreCard
+          title="Live Hackathons & Closing-Soon Alerts"
+          description="Hackathon listings, deadlines, and registration links are reserved for signed-in CampusHive students."
+          nextPath="/hackathons"
+        />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-3">
         {closingSoon.map((hack) => {
           const status = getHackathonStatus(hack.deadlineIso, refDate);
           return (
@@ -91,7 +104,8 @@ export function ClosingSoonSection() {
             </a>
           );
         })}
-      </div>
+        </div>
+      )}
     </section>
   );
 }

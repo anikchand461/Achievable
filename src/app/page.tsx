@@ -3,8 +3,8 @@ import { ArrowRight, Compass, GraduationCap } from "lucide-react";
 import { SHELVES } from "@/data/shelves";
 import { RESOURCES, getThisWeekResources } from "@/data/resources";
 import { HACKATHONS } from "@/data/events";
-import { ResourceCard } from "@/components/ResourceCard";
 import { ClosingSoonSection } from "@/components/ClosingSoonSection";
+import { JustAddedSection } from "@/components/JustAddedSection";
 import { ShelfExplorer } from "@/components/ShelfExplorer";
 import { ScrollReveal } from "@/components/ScrollReveal";
 import {
@@ -205,30 +205,7 @@ export default function HomePage() {
       </section>
 
       {/* Just added */}
-      <section className="space-y-6">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
-              Just added
-            </h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Fresh picks reviewed and shelved this week.
-            </p>
-          </div>
-          <Link
-            href="/this-week"
-            className="text-sm font-medium text-brand-text hover:underline shrink-0"
-          >
-            This week →
-          </Link>
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          {thisWeek.map((resource) => (
-            <ResourceCard key={resource.slug} resource={resource} />
-          ))}
-        </div>
-      </section>
+      <JustAddedSection resources={thisWeek} />
 
       {/* Closing soon */}
       <ClosingSoonSection />

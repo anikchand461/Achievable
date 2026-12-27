@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useSession } from "@/components/AuthProvider";
+import { UnlockMoreCard } from "@/components/UnlockMoreCard";
 import {
   Bot,
   Brain,
@@ -80,11 +82,19 @@ const CARD_THEMES = [
   "bg-[#1e1b2e] text-indigo-50 border-indigo-400/25",
 ];
 
+const GUEST_SHELF_LIMIT = 3;
+
 export function ShelfExplorer({ shelves }: { shelves: ShelfWithCount[] }) {
   const [group, setGroup] = useState<"All" | Shelf["group"]>("All");
+  const { status } = useSession();
+  const isAuthenticated = status === "authenticated";
 
-  const visible =
+  const filtered =
     group === "All" ? shelves : shelves.filter((s) => s.group === group);
+  const visible = isAuthenticated
+    ? filtered
+    : filtered.slice(0, GUEST_SHELF_LIMIT);
+  const hiddenCount = Math.max(0, filtered.length - visible.length);
 
   return (
     <div className="space-y-5">
@@ -185,6 +195,14 @@ export function ShelfExplorer({ shelves }: { shelves: ShelfWithCount[] }) {
             </Link>
           );
         })}
+
+        {!isAuthenticated && hiddenCount > 0 && (
+          <UnlockMoreCard
+            title={`+${hiddenCount} more topic shelves`}
+            description={`Sign in with Google to unlock all ${shelves.length} shelves across Foundations, Build, and Career.`}
+            nextPath="/explore"
+          />
+        )}
       </div>
     </div>
   );
