@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useSession } from "@/components/AuthProvider";
+import { UnlockMoreCard } from "@/components/UnlockMoreCard";
 import {
   Bot,
   Brain,
@@ -80,14 +82,50 @@ const CARD_THEMES = [
   "bg-[#1e1b2e] text-indigo-50 border-indigo-400/25",
 ];
 
-export function ShelfExplorer({ shelves }: { shelves: ShelfWithCount[] }) {
-  const [group, setGroup] = useState<"All" | Shelf["group"]>("All");
+const GUEST_SHELF_LIMIT = 3;
 
-  const visible =
+export function ShelfExplorer({
+  shelves,
+  totalResources,
+}: {
+  shelves: ShelfWithCount[];
+  totalResources: number;
+}) {
+  const [group, setGroup] = useState<"All" | Shelf["group"]>("All");
+  const { status } = useSession();
+  const isAuthenticated = status === "authenticated";
+
+  const filtered =
     group === "All" ? shelves : shelves.filter((s) => s.group === group);
+  const visible = isAuthenticated
+    ? filtered
+    : filtered.slice(0, GUEST_SHELF_LIMIT);
+  const hiddenCount = Math.max(0, filtered.length - visible.length);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      <div className="flex items-end justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
+            Pick a shelf
+          </h2>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            {isAuthenticated
+              ? `${shelves.length} topic shelves across foundations, build, and career.`
+              : `Preview ${GUEST_SHELF_LIMIT} of ${shelves.length} topic shelves — sign in to unlock all ${totalResources} picks.`}
+          </p>
+        </div>
+        <Link
+          href={isAuthenticated ? "/explore" : "/login?next=%2Fexplore"}
+          className="text-sm font-medium text-brand-text hover:underline shrink-0"
+        >
+          {isAuthenticated
+            ? `All ${totalResources} →`
+            : `Unlock all ${totalResources} →`}
+        </Link>
+      </div>
+
+      <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         {GROUPS.map((g) => {
           const active = group === g;
@@ -185,6 +223,15 @@ export function ShelfExplorer({ shelves }: { shelves: ShelfWithCount[] }) {
             </Link>
           );
         })}
+
+        {!isAuthenticated && hiddenCount > 0 && (
+          <UnlockMoreCard
+            title={`+${hiddenCount} more topic shelves`}
+            description={`Sign in with Google to unlock all ${shelves.length} shelves across Foundations, Build, and Career.`}
+            nextPath="/explore"
+          />
+        )}
+      </div>
       </div>
     </div>
   );

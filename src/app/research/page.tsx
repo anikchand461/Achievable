@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, Circle, FlaskConical, GraduationCap, Search } from "lucide-react";
+import { useSession } from "@/components/AuthProvider";
+import { UnlockMoreCard } from "@/components/UnlockMoreCard";
+
+const GUEST_RESEARCH_LIMIT = 2;
 
 type Tab = "faculty" | "drdo" | "roadmap";
 
@@ -196,6 +200,8 @@ const ROADMAP_STEPS: RoadmapStep[] = [
 const STORAGE_KEY = "campushive-research-roadmap";
 
 export default function ResearchDeskPage() {
+  const { status } = useSession();
+  const isAuthenticated = status === "authenticated";
   const [tab, setTab] = useState<Tab>("faculty");
   const [query, setQuery] = useState("");
   const [doneIds, setDoneIds] = useState<string[]>([]);
@@ -247,6 +253,16 @@ export default function ResearchDeskPage() {
       ),
     [q]
   );
+
+  const visibleFaculty = isAuthenticated
+    ? filteredFaculty
+    : filteredFaculty.slice(0, GUEST_RESEARCH_LIMIT);
+  const visibleDrdo = isAuthenticated
+    ? filteredDrdo
+    : filteredDrdo.slice(0, GUEST_RESEARCH_LIMIT);
+  const visibleRoadmap = isAuthenticated
+    ? ROADMAP_STEPS
+    : ROADMAP_STEPS.slice(0, GUEST_RESEARCH_LIMIT);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-8">
@@ -316,8 +332,9 @@ export default function ResearchDeskPage() {
       </div>
 
       {tab === "faculty" && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredFaculty.map((f) => (
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleFaculty.map((f) => (
             <a
               key={f.id}
               href={f.portalUrl}
@@ -342,13 +359,22 @@ export default function ResearchDeskPage() {
                 Open Official Faculty Directory →
               </div>
             </a>
-          ))}
+            ))}
+          </div>
+          {!isAuthenticated && filteredFaculty.length > visibleFaculty.length && (
+            <UnlockMoreCard
+              title={`+${filteredFaculty.length - visibleFaculty.length} more IIT / IISc / NIT directories`}
+              description="Sign in with Google to unlock all official faculty directories, DRDO labs, and the full research roadmap."
+              nextPath="/research"
+            />
+          )}
         </div>
       )}
 
       {tab === "drdo" && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredDrdo.map((d) => (
+        <div className="space-y-5">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleDrdo.map((d) => (
             <a
               key={d.id}
               href={d.url}
@@ -372,15 +398,33 @@ export default function ResearchDeskPage() {
                 View Official DRDO Lab &amp; Director Page →
               </div>
             </a>
-          ))}
+            ))}
+          </div>
+          {!isAuthenticated && filteredDrdo.length > visibleDrdo.length && (
+            <UnlockMoreCard
+              title={`+${filteredDrdo.length - visibleDrdo.length} more DRDO labs & directorates`}
+              description="Sign in with Google to access the complete DRDO lab directory and research preparation roadmap."
+              nextPath="/research"
+            />
+          )}
         </div>
       )}
 
       {tab === "roadmap" && (
         <div className="space-y-4">
-          {ROADMAP_STEPS.map((step) => {
+          {visibleRoadmap.map((step) => {
             const done = doneIds.includes(step.id);
-            return (
+            const visibleFaculty = isAuthenticated
+    ? filteredFaculty
+    : filteredFaculty.slice(0, GUEST_RESEARCH_LIMIT);
+  const visibleDrdo = isAuthenticated
+    ? filteredDrdo
+    : filteredDrdo.slice(0, GUEST_RESEARCH_LIMIT);
+  const visibleRoadmap = isAuthenticated
+    ? ROADMAP_STEPS
+    : ROADMAP_STEPS.slice(0, GUEST_RESEARCH_LIMIT);
+
+  return (
               <div
                 key={step.id}
                 className={`flex flex-col justify-between gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center transition-colors ${
@@ -421,6 +465,13 @@ export default function ResearchDeskPage() {
               </div>
             );
           })}
+          {!isAuthenticated && ROADMAP_STEPS.length > visibleRoadmap.length && (
+            <UnlockMoreCard
+              title={`+${ROADMAP_STEPS.length - visibleRoadmap.length} more research roadmap steps`}
+              description="Sign in with Google to unlock the full step-by-step research internship and paper-reading roadmap."
+              nextPath="/research"
+            />
+          )}
         </div>
       )}
     </div>

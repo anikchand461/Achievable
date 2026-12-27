@@ -18,6 +18,12 @@ const NEXT_CONTEXT_MAP: Record<
   string,
   { badge: string; title: string; subtitle: string }
 > = {
+  "/explore": {
+    badge: "Explore Library",
+    title: "Unlock all curated courses & tools",
+    subtitle:
+      "Sign in with Google to search, filter, and explore all hand-reviewed courses, sheets, and developer tools.",
+  },
   "/campus": {
     badge: "Campus Hub",
     title: "Unlock your Campus Hub",
