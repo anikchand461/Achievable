@@ -22,10 +22,10 @@ import { ScrollReveal } from "./ScrollReveal";
 const WORKSPACE_STEPS = [
   {
     num: "01",
-    label: "Check In Once",
-    title: "Google OAuth + Campus Check-In",
+    label: "Sign In Once",
+    title: "1-Click Google OAuth Sync",
     summary:
-      "Sign in with Google and set your university, college, and branch once to unlock your synced workspace.",
+      "Sign in with Google once to sync your saved courses, learning paths, and campus tools across Web and Android.",
   },
   {
     num: "02",
@@ -176,27 +176,27 @@ export function HeroWorkspacePreview({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-medium text-foreground">
                     <Lock className="h-4 w-4 text-indigo-500 dark:text-indigo-400" />
-                    <span>Campus Identity Check</span>
+                    <span>Workspace Cloud Sync</span>
                   </div>
                   <span className="rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                    5-Attempt Shield
+                    1-Click OAuth
                   </span>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 text-left">
                   <div className="rounded-xl border border-line bg-surface p-3">
-                    <div className="text-[11px] text-faint">University</div>
-                    <div className="mt-0.5 text-xs font-medium text-foreground">Your University</div>
+                    <div className="text-[11px] text-faint">Account</div>
+                    <div className="mt-0.5 text-xs font-medium text-foreground">Google Sign-In</div>
                   </div>
                   <div className="rounded-xl border border-line bg-surface p-3">
-                    <div className="text-[11px] text-faint">College</div>
-                    <div className="mt-0.5 text-xs font-medium text-foreground">Engineering Dept</div>
+                    <div className="text-[11px] text-faint">Devices</div>
+                    <div className="mt-0.5 text-xs font-medium text-foreground">Web + Android App</div>
                   </div>
                 </div>
                 <div className="flex items-center justify-between rounded-xl border border-indigo-500/30 bg-indigo-500/10 px-4 py-3 text-xs">
-                  <span className="font-mono text-foreground">25010412016</span>
+                  <span className="font-mono text-foreground">Bookmarks · SGPA · PYQs</span>
                   <span className="inline-flex items-center gap-1 font-medium text-indigo-600 dark:text-indigo-300">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Unique &amp; Verified
+                    Synced &amp; Ready
                   </span>
                 </div>
               </div>
