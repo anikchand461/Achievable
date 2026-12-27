@@ -900,26 +900,6 @@ export const RESOURCES: Resource[] = [
         playlistId: "PLxgZQoSe9cg0df_GxVjz3DD_Gck5tMXAd",
         branches: ["CSE", "IT", "AIML"],
       },
-      {
-        label: "Engineering Mathematics (Semester Revision)",
-        url: "https://www.youtube.com/@BTech_bypw/search?query=Engineering+Mathematics",
-        branches: ["CSE", "IT", "AIML", "ECE", "EE", "ME", "CE", "CHE"],
-      },
-      {
-        label: "Fundamentals of Electronics Engineering",
-        url: "https://www.youtube.com/@BTech_bypw/search?query=Electronics",
-        branches: ["ECE", "EE", "CSE", "IT"],
-      },
-      {
-        label: "Engineering Physics & Electrical Basics",
-        url: "https://www.youtube.com/@BTech_bypw/search?query=Physics",
-        branches: ["EE", "ECE", "ME", "CE", "CHE"],
-      },
-      {
-        label: "Programming Languages One-Shot",
-        url: "https://www.youtube.com/@BTech_bypw/search?query=Programming",
-        branches: ["CSE", "IT", "AIML", "ECE"],
-      },
     ],
     summary:
       "Physics Wallah B.Tech & Semester Wallah playlists covering C++, DSA, Engineering Mathematics, Physics, and university exam one-shots.",
@@ -938,26 +918,12 @@ export const RESOURCES: Resource[] = [
     shelf: "hit-makaut",
     type: "Course",
     pricing: "Free",
+    embedPlaylistId: "PLU6SqdYcYsfJ27O0dvuMwafS3X8CecqUg",
     playlists: [
       {
-        label: "Engineering Mathematics I, II & III",
-        url: "https://www.youtube.com/@gajendrapurohit/search?query=Engineering+Mathematics",
-        branches: ["CSE", "IT", "AIML", "ECE", "EE", "ME", "CE", "CHE"],
-      },
-      {
-        label: "Linear Algebra & Matrices",
-        url: "https://www.youtube.com/@gajendrapurohit/search?query=Linear+Algebra",
-        branches: ["CSE", "IT", "AIML", "ECE", "EE", "ME", "CE"],
-      },
-      {
         label: "Discrete Mathematics",
-        url: "https://www.youtube.com/@gajendrapurohit/search?query=Discrete+Mathematics",
-        branches: ["CSE", "IT", "AIML"],
-      },
-      {
-        label: "Probability & Statistics",
-        url: "https://www.youtube.com/@gajendrapurohit/search?query=Probability+and+Statistics",
-        branches: ["CSE", "IT", "AIML", "ECE", "EE", "CHE"],
+        playlistId: "PLU6SqdYcYsfJ27O0dvuMwafS3X8CecqUg",
+        branches: ["CSE", "IT", "AIML", "ECE", "EE"],
       },
     ],
     summary:
@@ -988,11 +954,6 @@ export const RESOURCES: Resource[] = [
         label: "Engineering Geology",
         playlistId: "PLdM-WZokR4tZoAqn1B6Py_cYYnQ78lQS3",
         branches: ["CE"],
-      },
-      {
-        label: "Engineering Mathematics & Matrices",
-        url: "https://www.youtube.com/@BhagwanSinghVishwakarma/playlists",
-        branches: ["CSE", "IT", "AIML", "ECE", "EE", "ME", "CE", "CHE"],
       },
     ],
     summary:
