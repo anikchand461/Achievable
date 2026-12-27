@@ -22,10 +22,10 @@ import { ScrollReveal } from "./ScrollReveal";
 const WORKSPACE_STEPS = [
   {
     num: "01",
-    label: "Verify Once",
-    title: "Google OAuth + University Roll Lock",
+    label: "Check In Once",
+    title: "Google OAuth + Campus Check-In",
     summary:
-      "Sign in with Google and bind your unique university roll number once—protected against duplicates and brute-force attempts.",
+      "Sign in with Google and set your university, college, and branch once to unlock your synced workspace.",
   },
   {
     num: "02",

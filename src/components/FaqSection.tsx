@@ -13,8 +13,8 @@ const FAQS = [
     a: "Most picks are 100% free or open source. When a paid book or platform genuinely earns its keep, we label it clearly as Freemium or Paid right on the card.",
   },
   {
-    q: "Why do I sign in with Google and enter a university roll?",
-    a: "Signing in keeps your saved picks and progress synced. Inside Campus Hub, your numeric university roll is verified once and locked to one account to prevent duplicate claims.",
+    q: "Why do I sign in with Google to use Campus Hub?",
+    a: "Signing in keeps your saved picks and progress synced. Inside Campus Hub, you just select your university, college, and branch once to unlock semester PYQs, MAR tracker, and SGPA tools.",
   },
   {
     q: "How can I recommend a resource or study guide?",

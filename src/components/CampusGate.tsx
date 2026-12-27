@@ -16,7 +16,6 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
   const [programType, setProgramType] =
     useState<HitProgramType>("B.Tech (MAKAUT)");
   const [branch, setBranch] = useState<string>("CSE");
-  const [rollNumber, setRollNumber] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -42,16 +41,16 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ university, college, programType, branch, rollNumber }),
+        body: JSON.stringify({ university, college, programType, branch }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.detail ?? data.error ?? "Could not verify roll number.");
+        setError(data.detail ?? data.error ?? "Could not complete campus check-in.");
       } else {
         setProfile(data.user);
       }
     } catch {
-      setError("Network error while verifying roll number.");
+      setError("Network error while checking in.");
     } finally {
       setSubmitting(false);
     }
@@ -77,8 +76,8 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
               Campus Student Hub
             </h1>
             <p className="text-sm text-muted-foreground">
-              Sign in with Google and enter your university roll number to
-              access PYQs, activity tracker, and SGPA tools.
+              Sign in with Google to access PYQs, activity tracker, and SGPA
+              tools.
             </p>
           </div>
           <button
@@ -125,12 +124,12 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
               <span>Campus Check-In</span>
             </div>
             <h1 className="text-2xl font-semibold tracking-tight">
-              Verify your University Roll Number
+              Complete your Campus Profile
             </h1>
             <p className="text-sm text-muted-foreground">
               Signed in as{" "}
               <strong className="text-foreground">{session.user.email}</strong>.
-              Enter your university roll number once to unlock Campus Hub.
+              Enter your college and branch details once to unlock Campus Hub.
             </p>
           </div>
 
@@ -206,31 +205,12 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="rollNumber" className="text-xs font-medium">
-              University Roll Number
-            </label>
-            <input
-              id="rollNumber"
-              required
-              value={rollNumber}
-              onChange={(e) => setRollNumber(e.target.value)}
-              placeholder="Enter your university roll number"
-              inputMode="numeric"
-              maxLength={16}
-              className="h-10 w-full rounded-xl bg-background px-3.5 font-mono text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none focus:ring-2 focus:ring-brand/40"
-            />
-            <p className="text-[11px] text-faint">
-              Official numeric university roll number. Unique per university.
-            </p>
-          </div>
-
           <button
             type="submit"
             disabled={submitting}
             className="btn-hive w-full py-2.5 text-sm cursor-pointer disabled:opacity-60"
           >
-            {submitting ? "Verifying..." : "Check in & open Campus Hub"}
+            {submitting ? "Saving..." : "Check in & open Campus Hub"}
           </button>
         </form>
       </div>
@@ -244,8 +224,8 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
           <CheckCircle2 className="h-3.5 w-3.5" />
           <span>
             Verified · {profile.university ?? "University"} ·{" "}
-            {profile.college ?? "College"} · {profile.rollNumber} ·{" "}
-            {profile.branch} ({profile.programType})
+            {profile.college ?? "College"} · {profile.branch} (
+            {profile.programType})
           </span>
         </div>
       </div>

@@ -69,7 +69,7 @@ export const HACKATHONS: Hackathon[] = [
     region: "India",
     deadlineIso: "2026-12-25T23:59:00+05:30",
     deadlineLabel: "Fri, 25 Dec 2026, 11:59 pm IST",
-    url: "https://devfolio.co",
+    url: "https://www.beachhack.in",
     tags: ["In-person", "24h", "Students"],
   },
   {
@@ -80,7 +80,7 @@ export const HACKATHONS: Hackathon[] = [
     region: "Online",
     deadlineIso: "2026-12-26T03:30:00+05:30",
     deadlineLabel: "Sat, 26 Dec 2026, 3:30 am IST",
-    url: "https://devpost.com",
+    url: "https://slayy-hacks.devpost.com/",
     tags: ["Online", "Global", "AI"],
   },
   {
@@ -91,7 +91,7 @@ export const HACKATHONS: Hackathon[] = [
     region: "India",
     deadlineIso: "2026-12-27T23:59:00+05:30",
     deadlineLabel: "Sun, 27 Dec 2026, 11:59 pm IST",
-    url: "https://unstop.com",
+    url: "https://www.esummit.in/",
     tags: ["Data & ML", "Campus", "Prizes"],
   },
   {
@@ -135,7 +135,7 @@ export const HACKATHONS: Hackathon[] = [
     region: "India",
     deadlineIso: "2027-01-25T23:59:00+05:30",
     deadlineLabel: "Mon, 25 Jan 2027, 11:59 pm IST",
-    url: "https://unstop.com",
+    url: "https://www.srijanju.in",
     tags: ["Kolkata", "West Bengal", "Students"],
   },
   {
@@ -157,7 +157,7 @@ export const HACKATHONS: Hackathon[] = [
     region: "Online",
     deadlineIso: "2027-01-15T23:59:00Z",
     deadlineLabel: "Fri, 15 Jan 2027, 11:59 pm UTC",
-    url: "https://ethglobal.com",
+    url: "https://ethglobal.com/events",
     tags: ["Online", "Agents", "Web3"],
   },
   {

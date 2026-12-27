@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { authOptions, isOwnerEmail } from "@/lib/auth";
 import {
   getUserByEmail,
   HitProgramType,
@@ -21,6 +21,14 @@ export async function GET(request: Request) {
     return NextResponse.json({ user });
   }
 
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.email) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isOwnerEmail(session.user.email)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const users = (await readTrackedUsers()).sort((a, b) =>
     b.lastLoginAt.localeCompare(a.lastLoginAt)
   );
@@ -38,15 +46,17 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
+    const university = String(body.university ?? "").trim() || "MAKAUT";
+    const college = String(body.college ?? "").trim() || "HIT Haldia";
     const programType = (body.programType ?? "B.Tech (MAKAUT)") as HitProgramType;
     const branch = String(body.branch ?? "CSE").trim();
-    const rollNumber = String(body.rollNumber ?? "").trim();
 
     const result = await verifyHitStudent({
       email: session.user.email,
+      university,
+      college,
       programType,
       branch,
-      rollNumber,
     });
 
     if (!result.ok) {
@@ -63,6 +73,14 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.email) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isOwnerEmail(session.user.email)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const id = String(body.id ?? "").trim();

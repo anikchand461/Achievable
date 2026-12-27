@@ -159,27 +159,6 @@ def health():
 
 # ---------- Users ----------
 
-def _validate_university_roll(
-    university: str, college: str, roll_number: str
-) -> tuple[bool, str, str | None]:
-    normalized = roll_number.strip().upper()
-    if not normalized:
-        return False, normalized, "Incorrect Credential"
-
-    is_makaut = "makaut" in university.lower()
-    is_hit = "hit" in college.lower() or "haldia institute" in college.lower()
-    if not (is_makaut and is_hit):
-        return (
-            False,
-            normalized,
-            "Your college is not yet registered. Request it in the Feedback section!",
-        )
-
-    if not re.match(r"^103\d{8}$", normalized):
-        return False, normalized, "Incorrect Credential"
-
-    return True, normalized, None
-
 
 @app.get("/api/users")
 def list_or_me_users(me: str | None = Query(default=None), current_user: dict | None = Depends(get_current_user)):
@@ -207,41 +186,12 @@ def list_or_me_users(me: str | None = Query(default=None), current_user: dict | 
     return {"users": [_row_to_user(r) for r in rows]}
 
 
-MAX_ROLL_ATTEMPTS = 5
-ROLL_LOCKOUT_SECONDS = 120
-
-
 def _is_safe_http_url(url: str) -> bool:
     try:
         parsed = urlparse(url.strip())
         return parsed.scheme in ("http", "https") and bool(parsed.netloc)
     except Exception:
         return False
-
-
-def _record_failed_roll_attempt(conn, existing_row, now: datetime) -> None:
-    attempts = int(existing_row["failed_roll_attempts"] or 0) + 1
-    if attempts >= MAX_ROLL_ATTEMPTS:
-        locked_until = (now + timedelta(seconds=ROLL_LOCKOUT_SECONDS)).isoformat()
-        conn.execute(
-            """
-            UPDATE users
-            SET failed_roll_attempts = ?, roll_locked_until = ?
-            WHERE id = ?
-            """,
-            (attempts, locked_until, existing_row["id"]),
-        )
-        conn.commit()
-        raise HTTPException(
-            status_code=429,
-            detail="Too many failed attempts. Blocked for 2 minutes.",
-        )
-
-    conn.execute(
-        "UPDATE users SET failed_roll_attempts = ? WHERE id = ?",
-        (attempts, existing_row["id"]),
-    )
-    conn.commit()
 
 
 @app.post("/api/users")
@@ -252,8 +202,6 @@ def verify_student(payload: VerifyHitRequest, current_user: dict = Depends(requi
         raise HTTPException(
             status_code=400, detail="University name and college name are required."
         )
-
-    now = datetime.now(timezone.utc)
 
     with get_connection() as conn:
         existing = conn.execute(
@@ -270,54 +218,7 @@ def verify_student(payload: VerifyHitRequest, current_user: dict = Depends(requi
             )
         if existing["verification_status"] == "verified":
             raise HTTPException(
-                status_code=400, detail="Your roll number is already verified."
-            )
-
-        locked_until_raw = existing["roll_locked_until"]
-        if locked_until_raw:
-            try:
-                locked_until = datetime.fromisoformat(locked_until_raw)
-                if locked_until.tzinfo is None:
-                    locked_until = locked_until.replace(tzinfo=timezone.utc)
-                if now < locked_until:
-                    remaining = max(1, int((locked_until - now).total_seconds()))
-                    raise HTTPException(
-                        status_code=429,
-                        detail=f"Too many failed attempts. Try again in {remaining}s.",
-                    )
-                conn.execute(
-                    "UPDATE users SET failed_roll_attempts = 0, roll_locked_until = NULL WHERE id = ?",
-                    (existing["id"],),
-                )
-                existing = conn.execute(
-                    "SELECT * FROM users WHERE id = ?", (existing["id"],)
-                ).fetchone()
-            except HTTPException:
-                raise
-            except ValueError:
-                pass
-
-        valid, normalized, err = _validate_university_roll(
-            university, college, payload.rollNumber
-        )
-        if not valid:
-            _record_failed_roll_attempt(conn, existing, now)
-            raise HTTPException(status_code=400, detail=err)
-
-        duplicate = conn.execute(
-            """
-            SELECT id FROM users
-            WHERE LOWER(COALESCE(university, 'MAKAUT')) = LOWER(?)
-              AND UPPER(roll_number) = ?
-              AND LOWER(email) != LOWER(?)
-            """,
-            (university, normalized, current_user["email"]),
-        ).fetchone()
-        if duplicate:
-            _record_failed_roll_attempt(conn, existing, now)
-            raise HTTPException(
-                status_code=400,
-                detail=f"This university roll number is already registered under {university}.",
+                status_code=400, detail="Your campus profile is already verified."
             )
 
         conn.execute(
@@ -327,7 +228,6 @@ def verify_student(payload: VerifyHitRequest, current_user: dict = Depends(requi
                 college = ?,
                 program_type = ?,
                 branch = ?,
-                roll_number = ?,
                 verification_status = 'verified',
                 failed_roll_attempts = 0,
                 roll_locked_until = NULL
@@ -338,7 +238,6 @@ def verify_student(payload: VerifyHitRequest, current_user: dict = Depends(requi
                 college,
                 payload.programType.strip()[:40],
                 (payload.branch.strip() or "CSE")[:40],
-                normalized,
                 existing["id"],
             ),
         )

@@ -184,66 +184,20 @@ export async function recordUserLogin(input: {
   return created;
 }
 
-export function validateHitRollNumber(
-  programType: HitProgramType,
-  rollNumber: string
-): { valid: boolean; normalized: string; error?: string } {
-  const normalized = rollNumber.trim().toUpperCase();
-  if (!normalized) {
-    return { valid: false, normalized, error: "Roll number is required." };
-  }
-
-  if (programType === "B.Tech (MAKAUT)") {
-    const isMakaut11 = /^103\d{8}$/.test(normalized);
-    const isHitAuton = /^\d{2}\/[A-Z]{2,6}\/\d{2,4}$/.test(normalized);
-    if (!isMakaut11 && !isHitAuton) {
-      return {
-        valid: false,
-        normalized,
-        error:
-          "Enter a valid 11-digit MAKAUT roll starting with 103 (e.g. 10300123045) or HIT format (e.g. 23/CSE/045).",
-      };
-    }
-    return { valid: true, normalized };
-  }
-
-  if (!/^(103\d{8}|[A-Z0-9/-]{6,16})$/.test(normalized)) {
-    return {
-      valid: false,
-      normalized,
-      error: "Enter a valid university roll number (6–16 characters).",
-    };
-  }
-
-  return { valid: true, normalized };
-}
-
 export async function verifyHitStudent(input: {
   email: string;
+  university?: string;
+  college?: string;
   programType: HitProgramType;
   branch: string;
-  rollNumber: string;
 }): Promise<{ ok: boolean; user?: TrackedUser; error?: string }> {
-  const check = validateHitRollNumber(input.programType, input.rollNumber);
-  if (!check.valid) {
-    return { ok: false, error: check.error };
-  }
-
   const emailLower = input.email.toLowerCase();
+  const university = (input.university ?? "").trim() || "MAKAUT";
+  const college = (input.college ?? "").trim() || "HIT Haldia";
 
   if (isNeonConfigured) {
     await ensureNeonSchema();
     const sql = getSql();
-    const dupes = (await sql`
-      select * from achievable_users where roll_number = ${check.normalized} limit 1
-    `) as DbUserRow[];
-    if (dupes[0] && dupes[0].email.toLowerCase() !== emailLower) {
-      return {
-        ok: false,
-        error: "This roll number is already linked to another Google account.",
-      };
-    }
-
     const current = await getUserByEmail(emailLower);
     if (!current) {
       return { ok: false, error: "User record not found. Please sign in again." };
@@ -254,11 +208,10 @@ export async function verifyHitStudent(input: {
 
     const updated = (await sql`
       update achievable_users
-      set college = 'HIT Haldia',
-          university = 'MAKAUT',
+      set college = ${college},
+          university = ${university},
           program_type = ${input.programType},
           branch = ${input.branch},
-          roll_number = ${check.normalized},
           verification_status = 'verified'
       where id = ${current.id}
       returning *
@@ -268,18 +221,6 @@ export async function verifyHitStudent(input: {
 
   ensureUsersDb();
   const users = readLocalUsers();
-  const duplicate = users.find(
-    (u) =>
-      u.rollNumber?.toUpperCase() === check.normalized &&
-      u.email.toLowerCase() !== emailLower
-  );
-  if (duplicate) {
-    return {
-      ok: false,
-      error: "This roll number is already linked to another Google account.",
-    };
-  }
-
   const idx = users.findIndex((u) => u.email.toLowerCase() === emailLower);
   if (idx === -1) {
     return { ok: false, error: "User record not found. Please sign in again." };
@@ -290,11 +231,10 @@ export async function verifyHitStudent(input: {
 
   users[idx] = {
     ...users[idx],
-    college: "HIT Haldia",
-    university: "MAKAUT",
+    college,
+    university,
     programType: input.programType,
     branch: input.branch,
-    rollNumber: check.normalized,
     verificationStatus: "verified",
   };
 

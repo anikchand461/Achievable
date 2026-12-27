@@ -64,8 +64,8 @@ const FEED_ROWS = [
     time: "09:12",
   },
   {
-    title: "Verified university roll uniqueness lock",
-    sub: "Auth · 5-attempt shield",
+    title: "Verified Google OAuth campus check-in",
+    sub: "Auth · College & branch sync",
     status: "Active",
     tone: "indigo",
     time: "09:18",
@@ -272,7 +272,7 @@ export function ThreeStepGuideStrip() {
     {
       num: "3",
       title: "Unlock Campus Hub",
-      desc: "Enter your university roll once for PYQs, activity credits, and SGPA tools.",
+      desc: "Complete your campus profile once for PYQs, activity credits, and SGPA tools.",
       badge: "Verified access",
     },
   ];

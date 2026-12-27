@@ -97,7 +97,7 @@ export function AdminClient() {
   };
 
   const deleteUser = async (id: string, email: string) => {
-    if (!window.confirm(`Delete user ${email}? This removes their login and roll number.`)) {
+    if (!window.confirm(`Delete user ${email}? This removes their login and profile.`)) {
       return;
     }
     const res = await fetch(`/api/users?id=${encodeURIComponent(id)}`, {
@@ -117,8 +117,9 @@ export function AdminClient() {
         (u) =>
           u.name.toLowerCase().includes(q) ||
           u.email.toLowerCase().includes(q) ||
-          (u.rollNumber ?? "").toLowerCase().includes(q) ||
-          (u.college ?? "").toLowerCase().includes(q)
+          (u.college ?? "").toLowerCase().includes(q) ||
+          (u.university ?? "").toLowerCase().includes(q) ||
+          (u.branch ?? "").toLowerCase().includes(q)
       )
     : users;
 
@@ -281,7 +282,7 @@ export function AdminClient() {
             <input
               value={userQuery}
               onChange={(e) => setUserQuery(e.target.value)}
-              placeholder="Filter by name, email, or roll..."
+              placeholder="Filter by name, email, or college..."
               className="h-9 w-full rounded-full bg-surface pl-8 pr-3 text-xs shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none focus:ring-2 focus:ring-brand/40"
             />
           </div>
@@ -308,7 +309,7 @@ export function AdminClient() {
                 <tr>
                   <th className="px-4 py-3 font-medium">Name</th>
                   <th className="px-4 py-3 font-medium">Email</th>
-                  <th className="px-4 py-3 font-medium">Roll No &amp; Dept</th>
+                  <th className="px-4 py-3 font-medium">College &amp; Dept</th>
                   <th className="px-4 py-3 font-medium">Status</th>
                   <th className="px-4 py-3 font-medium">Logins</th>
                   <th className="px-4 py-3 font-medium">Time Spent</th>
@@ -326,15 +327,15 @@ export function AdminClient() {
                       {u.email}
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      {u.rollNumber ? (
+                      {u.branch || u.college ? (
                         <div>
-                          <span className="font-mono font-semibold text-foreground">
-                            {u.rollNumber}
+                          <span className="font-medium text-foreground">
+                            {u.branch ?? "Branch"}
                           </span>
                           <span className="text-muted-foreground">
                             {" "}
-                            · {u.branch} ({u.university ?? "MAKAUT"} ·{" "}
-                            {u.college ?? "HIT Haldia"})
+                            · {u.university ?? "MAKAUT"} ·{" "}
+                            {u.college ?? "HIT Haldia"}
                           </span>
                         </div>
                       ) : (

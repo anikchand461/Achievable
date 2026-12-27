@@ -34,7 +34,7 @@ const BASE_TOUR_STEPS: TourStep[] = [
     mobileTarget: "nav-menu",
     title: "Campus Hub & PYQ tools",
     description:
-      "Verify your university roll number once to unlock semester PYQ sync, the 100-point MAR tracker, and the SGPA calculator.",
+      "Complete your campus check-in once to unlock semester PYQ sync, the 100-point MAR tracker, and the SGPA calculator.",
   },
   {
     id: "hackathons",
