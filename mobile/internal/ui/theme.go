@@ -160,10 +160,11 @@ var ThemeModes = []ThemeMode{
 }
 
 type Theme struct {
-	Mat    *material.Theme
-	P      Palette
-	Preset string
-	Dark   bool
+	Mat      *material.Theme
+	P        Palette
+	Preset   string
+	Dark     bool
+	OnScroll func(delta int)
 }
 
 func NewTheme(dark bool) *Theme {
@@ -557,7 +558,20 @@ func (t *Theme) List(gtx layout.Context, l *widget.List, count int, elem layout.
 	ls.ScrollbarStyle.Indicator.MinorWidth = unit.Dp(3.5)
 	ls.ScrollbarStyle.Indicator.CornerRadius = unit.Dp(2)
 	ls.ScrollbarStyle.Indicator.HoverColor = t.P.Muted
-	return ls.Layout(gtx, count, elem)
+	prevFirst, prevOff := l.Position.First, l.Position.Offset
+	dims := ls.Layout(gtx, count, elem)
+	if t.OnScroll != nil {
+		if l.Position.First == 0 && l.Position.Offset <= 4 {
+			t.OnScroll(-100)
+		} else if l.Position.First > prevFirst {
+			t.OnScroll(24)
+		} else if l.Position.First < prevFirst {
+			t.OnScroll(-24)
+		} else if d := l.Position.Offset - prevOff; d != 0 {
+			t.OnScroll(d)
+		}
+	}
+	return dims
 }
 
 // ChevronRight draws a crisp vector right-facing chevron.
@@ -721,6 +735,17 @@ func (t *Theme) RowIcon(gtx layout.Context, kind string, c color.NRGBA, dp unit.
 		p.LineTo(f32.Pt(4*s, 16*s))
 		p.Close()
 		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "hacks":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(13*s, 3*s))
+		p.LineTo(f32.Pt(6*s, 13*s))
+		p.LineTo(f32.Pt(12*s, 13*s))
+		p.LineTo(f32.Pt(11*s, 21*s))
+		p.LineTo(f32.Pt(18*s, 11*s))
+		p.LineTo(f32.Pt(12*s, 11*s))
+		p.Close()
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
 	case "logout":
 		var p clip.Path
 		p.Begin(gtx.Ops)
@@ -842,7 +867,20 @@ func (t *Theme) NavIcon(gtx layout.Context, idx int, c color.NRGBA, dp unit.Dp) 
 		p.LineTo(f32.Pt(15*s, 14*s))
 		p.LineTo(f32.Pt(19*s, 6*s))
 		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
-	case 2: // Campus (graduation cap)
+	case 2: // Search (magnifying glass)
+		r := int(math.Round(float64(6.5 * s)))
+		cx := int(math.Round(float64(10.5 * s)))
+		cy := int(math.Round(float64(10.5 * s)))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{
+			Path:  clip.Ellipse{Min: image.Pt(cx-r, cy-r), Max: image.Pt(cx+r, cy+r)}.Path(gtx.Ops),
+			Width: sw,
+		}.Op())
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		p.MoveTo(f32.Pt(15.2*s, 15.2*s))
+		p.LineTo(f32.Pt(20*s, 20*s))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case 3: // Campus (graduation cap)
 		var p clip.Path
 		p.Begin(gtx.Ops)
 		p.MoveTo(f32.Pt(12*s, 5*s))
@@ -859,17 +897,6 @@ func (t *Theme) NavIcon(gtx layout.Context, idx int, c color.NRGBA, dp unit.Dp) 
 		base.LineTo(f32.Pt(17*s, 17*s))
 		base.LineTo(f32.Pt(17*s, 12.5*s))
 		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: base.End(), Width: sw}.Op())
-	case 3: // Hacks (bolt / trophy)
-		var p clip.Path
-		p.Begin(gtx.Ops)
-		p.MoveTo(f32.Pt(13*s, 3*s))
-		p.LineTo(f32.Pt(6*s, 13*s))
-		p.LineTo(f32.Pt(12*s, 13*s))
-		p.LineTo(f32.Pt(11*s, 21*s))
-		p.LineTo(f32.Pt(18*s, 11*s))
-		p.LineTo(f32.Pt(12*s, 11*s))
-		p.Close()
-		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
 	default: // More (2x2 grid)
 		box := int(math.Round(float64(6.5 * s)))
 		for _, pt := range []image.Point{

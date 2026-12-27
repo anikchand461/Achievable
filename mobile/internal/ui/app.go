@@ -35,8 +35,8 @@ type Tab int
 const (
 	TabExplore Tab = iota
 	TabPaths
+	TabSearch
 	TabCampus
-	TabHackathons
 	TabMore
 )
 
@@ -59,6 +59,7 @@ const (
 	SubCheatSheets
 	SubTimer
 	SubFun
+	SubHackathons
 	SubWebView
 )
 
@@ -98,8 +99,13 @@ type App struct {
 	webLastB   int
 	lastInsets app.Insets
 	history   []navEntry
-	animStart time.Time
-	animDir   int // 1 = forward/right, -1 = back/left
+	animStart     time.Time
+	animDir       int // 1 = forward/right, -1 = back/left
+	dockAnimStart  time.Time
+	dockPrevTab    Tab
+	dockHidden     bool
+	dockSlideStart time.Time
+	scrollAccum    int
 
 	navBtns   [5]widget.Clickable
 	backBtn   widget.Clickable
@@ -113,6 +119,7 @@ type App struct {
 	login      *LoginScreen
 	explore    *ExploreScreen
 	paths      *PathsScreen
+	search     *SearchScreen
 	campus     *CampusScreen
 	hackathons *HackathonsScreen
 	more       *MoreScreen
@@ -149,12 +156,14 @@ func NewApp(w *app.Window) *App {
 	a.login = NewLoginScreen(a)
 	a.explore = NewExploreScreen(a)
 	a.paths = NewPathsScreen(a)
+	a.search = NewSearchScreen(a)
 	a.campus = NewCampusScreen(a)
 	a.hackathons = NewHackathonsScreen(a)
 	a.more = NewMoreScreen(a)
 	a.admin = NewAdminScreen(a)
 	a.extras = NewExtrasScreen(a)
 	a.updater = updater.New(st, a.Invalidate)
+	a.th.OnScroll = a.onListScroll
 
 	a.checkSession()
 	a.updater.StartChecks()
@@ -165,8 +174,51 @@ func (a *App) SetTheme(m ThemeMode) {
 	a.store.SetThemePreset(m.Preset)
 	a.store.SetDarkMode(m.Dark)
 	a.th = NewThemeFromPreset(m.Preset, m.Dark)
+	a.th.OnScroll = a.onListScroll
 	a.barsSynced = false
 	a.Toast("Theme: " + m.Label)
+}
+
+func (a *App) onListScroll(delta int) {
+	if a.sub == SubWebView {
+		return
+	}
+	if delta <= -100 {
+		if a.dockHidden {
+			a.dockHidden = false
+			a.dockSlideStart = time.Now()
+			a.Invalidate()
+		}
+		a.scrollAccum = 0
+		return
+	}
+	if (delta > 0 && a.scrollAccum < 0) || (delta < 0 && a.scrollAccum > 0) {
+		a.scrollAccum = 0
+	}
+	a.scrollAccum += delta
+	if a.scrollAccum > 20 {
+		a.scrollAccum = 0
+		if !a.dockHidden {
+			a.dockHidden = true
+			a.dockSlideStart = time.Now()
+			a.Invalidate()
+		}
+	} else if a.scrollAccum < -12 {
+		a.scrollAccum = 0
+		if a.dockHidden {
+			a.dockHidden = false
+			a.dockSlideStart = time.Now()
+			a.Invalidate()
+		}
+	}
+}
+
+func (a *App) showDock() {
+	a.scrollAccum = 0
+	if a.dockHidden {
+		a.dockHidden = false
+		a.dockSlideStart = time.Now()
+	}
 }
 
 func (a *App) CycleTheme() {
@@ -297,6 +349,7 @@ func (a *App) SignOut() {
 func (a *App) triggerAnim(dir int) {
 	a.animStart = time.Now()
 	a.animDir = dir
+	a.showDock()
 }
 
 func (a *App) pushHistory() {
@@ -458,6 +511,8 @@ func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimension
 			newTab := Tab(i)
 			if newTab != a.tab {
 				a.pushHistory()
+				a.dockPrevTab = a.tab
+				a.dockAnimStart = gtx.Now
 				a.tabSub[a.tab] = a.sub
 				dir := 1
 				if newTab < a.tab {
@@ -468,6 +523,8 @@ func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimension
 				a.triggerAnim(dir)
 			} else if a.sub != SubNone {
 				a.pushHistory()
+				a.dockPrevTab = a.tab
+				a.dockAnimStart = gtx.Now
 				a.sub = SubNone
 				a.tabSub[a.tab] = SubNone
 				a.triggerAnim(-1)
@@ -681,6 +738,8 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 								title = "Study Timer"
 							case SubFun:
 								title = "Break Zone"
+							case SubHackathons:
+								title = "Hackathons"
 							case SubWebView:
 								if hdr := platform.WebViewHeader(); hdr != "" {
 									a.webTitle = hdr
@@ -779,6 +838,8 @@ func (a *App) layoutBody(gtx layout.Context) layout.Dimensions {
 		return a.extras.LayoutTimer(gtx)
 	case SubFun:
 		return a.extras.LayoutFun(gtx)
+	case SubHackathons:
+		return a.hackathons.Layout(gtx)
 	case SubWebView:
 		if !a.bottomSheetOpen() {
 			left := gtx.Dp(a.lastInsets.Left) + gtx.Dp(10)
@@ -803,92 +864,160 @@ func (a *App) layoutBody(gtx layout.Context) layout.Dimensions {
 		return a.explore.Layout(gtx)
 	case TabPaths:
 		return a.paths.Layout(gtx)
+	case TabSearch:
+		return a.search.Layout(gtx)
 	case TabCampus:
 		return a.campus.Layout(gtx)
-	case TabHackathons:
-		return a.hackathons.Layout(gtx)
 	case TabMore:
 		return a.more.LayoutHub(gtx)
 	}
 	return layout.Dimensions{}
 }
 
+func easeOutBack(t float32) float32 {
+	const c1 = 1.25
+	const c3 = c1 + 1
+	u := t - 1
+	return 1 + c3*u*u*u + c1*u*u
+}
+
 func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
-	labels := [5]string{"Explore", "Paths", "Campus", "Hacks", "More"}
+	labels := [5]string{"Explore", "Paths", "Search", "Campus", "More"}
+	const dockDur = 260 * time.Millisecond
+	springP := float32(1.0)
+	if !a.dockAnimStart.IsZero() {
+		elapsed := gtx.Now.Sub(a.dockAnimStart)
+		if elapsed < dockDur {
+			springP = easeOutBack(float32(elapsed) / float32(dockDur))
+			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(16 * time.Millisecond)})
+		}
+	}
+
+	const slideDur = 240 * time.Millisecond
+	slideFrac := float32(0.0)
+	if a.dockHidden {
+		slideFrac = 1.0
+	}
+	if !a.dockSlideStart.IsZero() {
+		elapsed := gtx.Now.Sub(a.dockSlideStart)
+		if elapsed < slideDur {
+			t := float32(elapsed) / float32(slideDur)
+			if a.dockHidden {
+				slideFrac = easeOutCubic(t)
+			} else {
+				slideFrac = 1.0 - easeOutBack(t)
+			}
+			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(16 * time.Millisecond)})
+		}
+	}
+	if slideFrac >= 0.99 && a.dockHidden {
+		return layout.Dimensions{}
+	}
+	slideOffset := op.Offset(image.Pt(0, int(float32(gtx.Dp(96))*slideFrac))).Push(gtx.Ops)
+	defer slideOffset.Pop()
+
 	return layout.Inset{Bottom: 14, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
-				fillBox(gtx, gtx.Constraints.Min, 28, a.th.P.Surface)
-				dockBorder := a.th.P.Line
-				dockBorder.A = 150
-				strokeBox(gtx, gtx.Constraints.Min, 28, dockBorder, 1)
-				return layout.Dimensions{Size: gtx.Constraints.Min}
+				sz := gtx.Constraints.Min
+				glow := a.th.P.Brand
+				glow.A = 40
+				strokeBox(gtx, sz, 28, glow, 3)
+				glass := a.th.P.Bg
+				glass.A = 246
+				fillBox(gtx, sz, 28, glass)
+				border := a.th.P.Line
+				border.A = 180
+				strokeBox(gtx, sz, 28, border, 1)
+				return layout.Dimensions{Size: sz}
 			},
 			func(gtx layout.Context) layout.Dimensions {
 				return layout.Inset{Top: 6, Bottom: 6, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					totalW := gtx.Constraints.Max.X
+					slotW := float32(totalW) / 5.0
+
+					// Sliding Liquid BrandSoft Pill behind the active tab
+					if a.sub == SubNone {
+						fromIdx := float32(a.dockPrevTab)
+						toIdx := float32(a.tab)
+						curIdx := fromIdx + (toIdx-fromIdx)*springP
+						pillW := int(slotW) - gtx.Dp(4)
+						if pillW < gtx.Dp(40) {
+							pillW = gtx.Dp(40)
+						}
+						pillH := gtx.Dp(44)
+						pillX := int(curIdx*slotW + (slotW-float32(pillW))/2)
+						if pillX < 0 {
+							pillX = 0
+						}
+						if pillX+pillW > totalW {
+							pillX = totalW - pillW
+						}
+						off := op.Offset(image.Pt(pillX, 0)).Push(gtx.Ops)
+						fillBox(gtx, image.Pt(pillW, pillH), 22, a.th.P.BrandSoft)
+						pillBorder := a.th.P.Brand
+						pillBorder.A = 80
+						strokeBox(gtx, image.Pt(pillW, pillH), 22, pillBorder, 1)
+						off.Pop()
+					}
+
 					children := make([]layout.FlexChild, 5)
 					for i := range 5 {
 						idx := i
 						active := a.sub == SubNone && a.tab == Tab(idx)
-						weight := float32(0.85)
-						if active {
-							weight = 1.6
-						}
-						children[idx] = layout.Flexed(weight, func(gtx layout.Context) layout.Dimensions {
+						children[idx] = layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 							return a.navBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								bg := color.NRGBA{}
 								fg := a.th.P.Muted
 								if active {
-									bg = a.th.P.BrandSoft
 									fg = a.th.P.BrandText
 								}
-								return layout.Background{}.Layout(gtx,
-									func(gtx layout.Context) layout.Dimensions {
-										if bg.A > 0 {
-											fillBox(gtx, gtx.Constraints.Min, 22, bg)
+								return layout.Inset{Top: 6, Bottom: 6, Left: 2, Right: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										hasUpdateDot := idx == int(TabMore) && a.updater.State().Status == updater.StatusReady
+										drawIconWithDot := func(gtx layout.Context, sz unit.Dp) layout.Dimensions {
+											if !hasUpdateDot {
+												return a.th.NavIcon(gtx, idx, fg, sz)
+											}
+											return layout.Stack{Alignment: layout.NE}.Layout(gtx,
+												layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+													return a.th.NavIcon(gtx, idx, fg, sz)
+												}),
+												layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+													d := gtx.Dp(7)
+													paint.FillShape(gtx.Ops, a.th.P.Success, clip.Ellipse{Max: image.Pt(d, d)}.Op(gtx.Ops))
+													return layout.Dimensions{Size: image.Pt(d, d)}
+												}),
+											)
 										}
-										return layout.Dimensions{Size: gtx.Constraints.Min}
-									},
-									func(gtx layout.Context) layout.Dimensions {
-										return layout.Inset{Top: 8, Bottom: 8, Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-											return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-												hasUpdateDot := idx == int(TabMore) && a.updater.State().Status == updater.StatusReady
-												drawIconWithDot := func(gtx layout.Context, sz unit.Dp) layout.Dimensions {
-													if !hasUpdateDot {
-														return a.th.NavIcon(gtx, idx, fg, sz)
-													}
-													return layout.Stack{Alignment: layout.NE}.Layout(gtx,
-														layout.Stacked(func(gtx layout.Context) layout.Dimensions {
-															return a.th.NavIcon(gtx, idx, fg, sz)
-														}),
-														layout.Stacked(func(gtx layout.Context) layout.Dimensions {
-															d := gtx.Dp(7)
-															paint.FillShape(gtx.Ops, a.th.P.Success, clip.Ellipse{Max: image.Pt(d, d)}.Op(gtx.Ops))
-															return layout.Dimensions{Size: image.Pt(d, d)}
-														}),
-													)
-												}
+										lift := 0
+										if active {
+											clampedP := springP
+											if clampedP > 1.15 {
+												clampedP = 1.15
+											}
+											lift = -int(float32(gtx.Dp(2)) * clampedP)
+										}
+										tr := op.Offset(image.Pt(0, lift)).Push(gtx.Ops)
+										dims := layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return drawIconWithDot(gtx, 19)
+											}),
+											layout.Rigid(layout.Spacer{Height: 2}.Layout),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												l := material.Label(a.th.Mat, unit.Sp(10), labels[idx])
+												l.Color = fg
 												if active {
-													return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-															return drawIconWithDot(gtx, 18)
-														}),
-														layout.Rigid(layout.Spacer{Width: 5}.Layout),
-														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-															l := material.Caption(a.th.Mat, labels[idx])
-															l.Color = fg
-															l.Font.Weight = font.SemiBold
-															l.MaxLines = 1
-															return l.Layout(gtx)
-														}),
-													)
+													l.Font.Weight = font.SemiBold
 												}
-												return drawIconWithDot(gtx, 20)
-											})
-										})
-									},
-								)
+												l.MaxLines = 1
+												return l.Layout(gtx)
+											}),
+										)
+										tr.Pop()
+										return dims
+									})
+								})
 							})
 						})
 					}
