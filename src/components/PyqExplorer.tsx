@@ -18,11 +18,13 @@ import {
   HIT_BRANCHES,
   HIT_PYQS,
   HitBranch,
+  MAKAUT_PYQS,
   PyqPaper,
 } from "@/data/makaut";
 import { getResourceBySlug } from "@/data/resources";
 
 type GroupByMode = "subject" | "semester" | "year" | "flat";
+type ScopeMode = "all" | "hit" | "makaut";
 type SplitRatio = "65-35" | "75-25" | "50-50";
 
 interface ActiveDocument {
@@ -43,8 +45,16 @@ function extractYearTokens(yearsText: string): string[] {
   return matches ? Array.from(new Set(matches)) : [];
 }
 
-export function PyqExplorer() {
-  const [papers, setPapers] = useState<PyqPaper[]>(HIT_PYQS);
+export function PyqExplorer({
+  defaultScope = "all",
+}: {
+  defaultScope?: ScopeMode;
+}) {
+  const [papers, setPapers] = useState<PyqPaper[]>(() => [
+    ...MAKAUT_PYQS,
+    ...HIT_PYQS,
+  ]);
+  const [scope, setScope] = useState<ScopeMode>(defaultScope);
   const [branch, setBranch] = useState<HitBranch | "All">("All");
   const [semester, setSemester] = useState<number | "All">("All");
   const [yearFilter, setYearFilter] = useState<string>("All");
@@ -74,7 +84,7 @@ export function PyqExplorer() {
       .then((r) => r.json())
       .then((d) => {
         if (Array.isArray(d.papers) && d.papers.length > 0) {
-          setPapers(d.papers);
+          setPapers([...MAKAUT_PYQS, ...d.papers]);
         }
       })
       .catch(() => {});
@@ -91,26 +101,32 @@ export function PyqExplorer() {
   const availableYears = useMemo(() => {
     const set = new Set<string>();
     for (const p of papers) {
+      const pScope = p.scope ?? "hit";
+      if (scope !== "all" && pScope !== scope) continue;
       for (const y of extractYearTokens(p.years)) {
         set.add(y);
       }
     }
     return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [papers]);
+  }, [papers, scope]);
 
   const availableSubjects = useMemo(() => {
     const set = new Set<string>();
     for (const p of papers) {
+      const pScope = p.scope ?? "hit";
+      if (scope !== "all" && pScope !== scope) continue;
       if (branch !== "All" && p.branch !== branch && p.branch !== "Common") continue;
       if (semester !== "All" && p.semester !== semester) continue;
       set.add(p.subject);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [papers, branch, semester]);
+  }, [papers, scope, branch, semester]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return papers.filter((p) => {
+      const pScope = p.scope ?? "hit";
+      if (scope !== "all" && pScope !== scope) return false;
       if (branch !== "All" && p.branch !== branch && p.branch !== "Common") {
         return false;
       }
@@ -123,7 +139,7 @@ export function PyqExplorer() {
       }
       return true;
     });
-  }, [papers, branch, semester, yearFilter, subjectFilter, searchQuery]);
+  }, [papers, scope, branch, semester, yearFilter, subjectFilter, searchQuery]);
 
   const grouped = useMemo(() => {
     if (groupBy === "flat") {
@@ -194,7 +210,7 @@ export function PyqExplorer() {
         return;
       }
       if (Array.isArray(data.papers)) {
-        setPapers(data.papers);
+        setPapers([...MAKAUT_PYQS, ...data.papers]);
       }
       setSyncMessage(
         data.hitReachable
@@ -491,6 +507,33 @@ export function PyqExplorer() {
           </div>
         </form>
       )}
+
+      {/* Archive Scope Toggle */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            { id: "makaut", label: "MAKAUT University PYQs" },
+            { id: "hit", label: "HIT Autonomous PYQs" },
+            { id: "all", label: "All PYQs" },
+          ] as const
+        ).map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => {
+              setScope(item.id);
+              setSubjectFilter("All");
+            }}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              scope === item.id
+                ? "bg-indigo-500/15 text-brand-text ring-1 ring-indigo-500/40"
+                : "bg-surface-2 text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
       {/* Search & Subject / Year / Group-by Controls */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">

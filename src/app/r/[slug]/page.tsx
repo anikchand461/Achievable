@@ -110,7 +110,7 @@ export default async function ResourceDetailPage({
               playlists={resource.playlists}
             />
           ) : resource.slug === "makaut-pyq-archive" ? (
-            <PyqExplorer />
+            <PyqExplorer defaultScope="makaut" />
           ) : (
             <ResourcePreviewSvg
               shelf={resource.shelf}

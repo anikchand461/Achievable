@@ -10,6 +10,7 @@ export interface PyqPaper {
   url: string;
   resourceSlug?: string;
   updatedAt: string;
+  scope?: "hit" | "makaut";
 }
 
 export interface DepartmentHub {
@@ -150,6 +151,124 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
     ],
   },
 };
+
+export const MAKAUT_PYQS: PyqPaper[] = [
+  {
+    id: "makaut-syllabus-official",
+    code: "MAKAUT-SYL",
+    subject: "MAKAUT Official B.Tech Syllabus & Curriculum (AICTE / NEP)",
+    branch: "Common",
+    semester: 1,
+    years: "2020 – 2026",
+    url: "https://makautexam.net/",
+    updatedAt: "2026-12-20",
+    scope: "makaut",
+  },
+  {
+    id: "makaut-pyq-1st-year",
+    code: "BS / ES-101-201",
+    subject: "MAKAUT 1st Year Common PYQs (Maths, Physics, Chemistry, BEE)",
+    branch: "Common",
+    semester: 1,
+    years: "2019 – 2025",
+    url: "https://makaut.online/",
+    updatedAt: "2026-12-20",
+    scope: "makaut",
+  },
+  {
+    id: "makaut-pyq-cse-core",
+    code: "PCC-CS301-602",
+    subject: "MAKAUT CSE University PYQ Archive (DSA, OS, DBMS, CN, FLAT)",
+    branch: "CSE",
+    semester: 4,
+    years: "2019 – 2025",
+    url: "https://makautpyq.in/",
+    resourceSlug: "gate-smashers-cs",
+    updatedAt: "2026-12-20",
+    scope: "makaut",
+  },
+  {
+    id: "makaut-pyq-it-core",
+    code: "PCC-IT301-602",
+    subject: "MAKAUT IT University PYQ Archive (Sem 3–8)",
+    branch: "IT",
+    semester: 5,
+    years: "2019 – 2025",
+    url: "https://makautpyq.in/",
+    updatedAt: "2026-12-20",
+    scope: "makaut",
+  },
+  {
+    id: "makaut-pyq-aiml-core",
+    code: "PCC-AIML301-602",
+    subject: "MAKAUT CSE (AIML) University PYQ Archive",
+    branch: "AIML",
+    semester: 5,
+    years: "2021 – 2025",
+    url: "https://makaut.online/",
+    updatedAt: "2026-12-20",
+    scope: "makaut",
+  },
+  {
+    id: "makaut-pyq-ece-core",
+    code: "EC301-602",
+    subject: "MAKAUT ECE University PYQ Archive (Digital, Signals, Analog)",
+    branch: "ECE",
+    semester: 4,
+    years: "2019 – 2025",
+    url: "https://makautpyq.in/",
+    resourceSlug: "neso-digital-ece",
+    updatedAt: "2026-12-20",
+    scope: "makaut",
+  },
+  {
+    id: "makaut-pyq-ee-core",
+    code: "EE301-602",
+    subject: "MAKAUT EE University PYQ Archive (Machines, Power, Control)",
+    branch: "EE",
+    semester: 4,
+    years: "2019 – 2025",
+    url: "https://makaut.online/",
+    resourceSlug: "tikles-academy-core",
+    updatedAt: "2026-12-20",
+    scope: "makaut",
+  },
+  {
+    id: "makaut-pyq-me-core",
+    code: "ME301-602",
+    subject: "MAKAUT ME University PYQ Archive (Thermo, Fluid, Mechanics)",
+    branch: "ME",
+    semester: 4,
+    years: "2019 – 2025",
+    url: "https://makaut.online/",
+    resourceSlug: "tikles-academy-core",
+    updatedAt: "2026-12-20",
+    scope: "makaut",
+  },
+  {
+    id: "makaut-pyq-ce-core",
+    code: "CE301-602",
+    subject: "MAKAUT CE University PYQ Archive (Structures, Surveying, Geotech)",
+    branch: "CE",
+    semester: 4,
+    years: "2019 – 2025",
+    url: "https://makaut.online/",
+    resourceSlug: "jaipal-vishwakarma-maths",
+    updatedAt: "2026-12-20",
+    scope: "makaut",
+  },
+  {
+    id: "makaut-pyq-che-core",
+    code: "CHE301-602",
+    subject: "MAKAUT CHE University PYQ Archive (Process, Thermo, Transport)",
+    branch: "CHE",
+    semester: 4,
+    years: "2019 – 2025",
+    url: "https://makaut.online/",
+    updatedAt: "2026-12-20",
+    scope: "makaut",
+  },
+];
 
 export const HIT_PYQS: PyqPaper[] = [
   {
