@@ -154,6 +154,17 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
 
 export const MAKAUT_PYQS: PyqPaper[] = [
   {
+    id: "makaut-com-archive",
+    code: "MAKAUT-COM",
+    subject: "MAKAUT.com B.Tech Past Question Papers Archive (3+ Years)",
+    branch: "Common",
+    semester: 3,
+    years: "2018 – 2025",
+    url: "https://www.makaut.com/",
+    updatedAt: "2026-12-27",
+    scope: "makaut",
+  },
+  {
     id: "makaut-syllabus-official",
     code: "MAKAUT-SYL",
     subject: "MAKAUT Official B.Tech Syllabus PDFs (AICTE / NEP)",

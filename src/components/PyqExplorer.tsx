@@ -45,6 +45,17 @@ function extractYearTokens(yearsText: string): string[] {
   return matches ? Array.from(new Set(matches)) : [];
 }
 
+function mergePapers(base: PyqPaper[], remote: PyqPaper[]): PyqPaper[] {
+  const seen = new Set<string>();
+  const merged: PyqPaper[] = [];
+  for (const p of [...remote, ...base]) {
+    if (seen.has(p.url)) continue;
+    seen.add(p.url);
+    merged.push(p);
+  }
+  return merged;
+}
+
 export function PyqExplorer({
   defaultScope = "all",
 }: {
@@ -84,7 +95,7 @@ export function PyqExplorer({
       .then((r) => r.json())
       .then((d) => {
         if (Array.isArray(d.papers) && d.papers.length > 0) {
-          setPapers([...MAKAUT_PYQS, ...d.papers]);
+          setPapers(mergePapers(MAKAUT_PYQS, d.papers));
         }
       })
       .catch(() => {});
@@ -210,7 +221,7 @@ export function PyqExplorer({
         return;
       }
       if (Array.isArray(data.papers)) {
-        setPapers([...MAKAUT_PYQS, ...data.papers]);
+        setPapers(mergePapers(MAKAUT_PYQS, data.papers));
       }
       setSyncMessage(
         data.hitReachable

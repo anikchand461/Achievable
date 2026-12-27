@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions, isOwnerEmail } from "@/lib/auth";
 import { PyqPaper } from "@/data/makaut";
 import { insertPyqs, readPyqs } from "@/lib/pyqs-store";
 
@@ -7,6 +9,18 @@ const HIT_SOURCE_PAGES = [
   { url: "https://hitcse.in/2024-25/", years: "2024 – 2025" },
   { url: "https://hitcse.in/2023-24/", years: "2023 – 2024" },
 ];
+
+function inferBranchFromText(text: string): PyqPaper["branch"] {
+  if (/\bece\b|\bec\d{3}/i.test(text)) return "ECE";
+  if (/\bee\b|\bee\d{3}/i.test(text)) return "EE";
+  if (/\bme\b|\bme\d{3}/i.test(text)) return "ME";
+  if (/\bce\b|\bce\d{3}/i.test(text)) return "CE";
+  if (/\bche\b|\bche\d{3}/i.test(text)) return "CHE";
+  if (/\bit\b|\bit\d{3}/i.test(text)) return "IT";
+  if (/\baiml\b/i.test(text)) return "AIML";
+  if (/\bcse\b|\bcs\d{3}/i.test(text)) return "CSE";
+  return "Common";
+}
 
 function inferSemester(filename: string): number {
   const m = filename.match(
@@ -29,6 +43,14 @@ export async function GET() {
 
 // POST /api/pyqs — add a new PYQ link or sync directly from hitcse.in
 export async function POST(request: Request) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.email) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isOwnerEmail(session.user.email)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const body = await request.json();
     const papers = await readPyqs();
@@ -38,42 +60,90 @@ export async function POST(request: Request) {
       const discovered: PyqPaper[] = [];
       let reachable = false;
 
-      for (const source of HIT_SOURCE_PAGES) {
-        try {
-          const res = await fetch(source.url, {
-            signal: AbortSignal.timeout(6000),
-          });
-          if (!res.ok) continue;
-          reachable = true;
-          const html = await res.text();
-          const matches = html.matchAll(
-            /href="(https:\/\/hitcse\.in\/wp-content\/uploads\/[^"]+\.pdf)"/gi
+      const pageResults = await Promise.all(
+        HIT_SOURCE_PAGES.map(async (source) => {
+          try {
+            const res = await fetch(source.url, {
+              signal: AbortSignal.timeout(6000),
+            });
+            if (!res.ok) return { source, html: null };
+            return { source, html: await res.text() };
+          } catch {
+            return { source, html: null };
+          }
+        })
+      );
+
+      for (const { source, html } of pageResults) {
+        if (!html) continue;
+        reachable = true;
+        const matches = html.matchAll(
+          /href="(https:\/\/hitcse\.in\/wp-content\/uploads\/[^"]+\.pdf)"/gi
+        );
+        for (const match of matches) {
+          const pdfUrl = match[1];
+          if (existingUrls.has(pdfUrl) || /m\.?tech/i.test(pdfUrl)) continue;
+          existingUrls.add(pdfUrl);
+          const filename = decodeURIComponent(
+            pdfUrl.split("/").pop() ?? "HIT-PYQ.pdf"
           );
-          for (const match of matches) {
-            const pdfUrl = match[1];
-            if (existingUrls.has(pdfUrl) || /m\.?tech/i.test(pdfUrl)) continue;
+          const cleanName = filename
+            .replace(/\.pdf$/i, "")
+            .replace(/[-_]+/g, " ");
+          const sem = inferSemester(filename);
+          discovered.push({
+            id: `hit-sync-${Date.now()}-${discovered.length}`,
+            code: `HIT-SEM${sem}`,
+            subject: `${cleanName} (${source.years})`,
+            branch: /ece/i.test(filename) ? "ECE" : "CSE",
+            semester: sem,
+            years: source.years,
+            url: pdfUrl,
+            updatedAt: new Date().toISOString().slice(0, 10),
+          });
+        }
+      }
+
+      // Also check makaut.com for direct MAKAUT university PDF links
+      try {
+        const makautRes = await fetch("https://www.makaut.com/", {
+          signal: AbortSignal.timeout(6000),
+        });
+        if (makautRes.ok) {
+          const makautHtml = await makautRes.text();
+          const makautMatches = makautHtml.matchAll(
+            /href="((?:https?:\/\/(?:www\.)?makaut\.com)?\/[^"]+\.pdf)"/gi
+          );
+          for (const match of makautMatches) {
+            const rawHref = match[1];
+            const pdfUrl = rawHref.startsWith("http")
+              ? rawHref
+              : `https://www.makaut.com${rawHref}`;
+            if (existingUrls.has(pdfUrl)) continue;
             existingUrls.add(pdfUrl);
             const filename = decodeURIComponent(
-              pdfUrl.split("/").pop() ?? "HIT-PYQ.pdf"
+              pdfUrl.split("/").pop() ?? "MAKAUT-PYQ.pdf"
             );
             const cleanName = filename
               .replace(/\.pdf$/i, "")
               .replace(/[-_]+/g, " ");
             const sem = inferSemester(filename);
+            const yrMatch = filename.match(/\b(201\d|202\d)\b/);
             discovered.push({
-              id: `hit-sync-${Date.now()}-${discovered.length}`,
-              code: `HIT-SEM${sem}`,
-              subject: `${cleanName} (${source.years})`,
-              branch: /ece/i.test(filename) ? "ECE" : "CSE",
+              id: `makaut-sync-${Date.now()}-${discovered.length}`,
+              code: `MAKAUT-S${sem}`,
+              subject: cleanName,
+              branch: inferBranchFromText(filename),
               semester: sem,
-              years: source.years,
+              years: yrMatch ? yrMatch[1] : "2019 – 2025",
               url: pdfUrl,
               updatedAt: new Date().toISOString().slice(0, 10),
+              scope: "makaut",
             });
           }
-        } catch {
-          // continue checking remaining year pages
         }
+      } catch {
+        // ignore makaut.com timeout/unreachable
       }
 
       if (discovered.length > 0) {
