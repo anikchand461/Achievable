@@ -8,9 +8,9 @@ import { BrandMark } from "./BrandMark";
 export function SiteFooter() {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const isAuthed = Boolean(session?.user) && pathname !== "/login";
+  const showFullFooter = pathname !== "/login";
 
-  if (!isAuthed) {
+  if (!showFullFooter) {
     return (
       <footer className="mt-16 border-t border-line bg-surface/50">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 py-6 text-xs text-faint sm:flex-row sm:items-center sm:px-6">

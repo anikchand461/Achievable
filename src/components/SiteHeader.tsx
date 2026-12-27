@@ -63,7 +63,7 @@ export function SiteHeader() {
   const moreRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
 
-  const isAuthed = Boolean(session?.user) && pathname !== "/login";
+  const showNav = pathname !== "/login";
 
   useEffect(() => {
     const email = session?.user?.email?.toLowerCase();
@@ -82,7 +82,7 @@ export function SiteHeader() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        if (!isAuthed) return;
+        if (!showNav) return;
         e.preventDefault();
         setPaletteOpen((v) => !v);
       }
@@ -105,7 +105,7 @@ export function SiteHeader() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("mousedown", onClickOutside);
     };
-  }, [isAuthed]);
+  }, [showNav]);
 
   const moreActive = MORE_LINKS.some(
     (item) => pathname === item.href || pathname.startsWith(item.href)
@@ -122,15 +122,15 @@ export function SiteHeader() {
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 sm:gap-3 lg:gap-4 rounded-2xl border border-line bg-surface/80 px-3.5 sm:px-5 backdrop-blur-md shadow-[var(--shadow-card)]">
           {/* Left: Brand */}
           <Link
-            href={session?.user ? "/" : "/login"}
+            href="/"
             className="flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-foreground shrink-0"
           >
             <BrandMark className="h-7 w-7" />
             <span>CampusHive</span>
           </Link>
 
-          {/* Center: Spacious Nav Links (authenticated users only) */}
-          {isAuthed && (
+          {/* Center: Spacious Nav Links */}
+          {showNav && (
             <nav className="hidden min-w-0 items-center gap-0.5 xl:gap-1 lg:flex" aria-label="Primary">
               {PRIMARY_LINKS.map((item) => {
                 const active =
@@ -200,7 +200,7 @@ export function SiteHeader() {
 
           {/* Right: Search, Saved, Glowing CTA, Avatar Menu */}
           <div className="flex items-center gap-2.5 shrink-0">
-            {isAuthed && (
+            {showNav && (
               <>
                 <button
                   type="button"
@@ -421,7 +421,7 @@ export function SiteHeader() {
               </div>
             )}
 
-            {isAuthed && (
+            {showNav && (
               <button
                 type="button"
                 data-tour="nav-menu"
@@ -439,7 +439,7 @@ export function SiteHeader() {
           </div>
         </div>
 
-        {isAuthed && mobileOpen && (
+        {showNav && mobileOpen && (
           <div className="mx-auto mt-2 max-h-[calc(100dvh-6.5rem)] max-w-7xl overflow-y-auto rounded-2xl border border-line bg-surface/95 px-4 py-4 pb-6 backdrop-blur-xl shadow-[var(--shadow-lift)] lg:hidden">
             <button
               type="button"
@@ -567,7 +567,7 @@ export function SiteHeader() {
         )}
       </header>
 
-      {isAuthed && (
+      {showNav && (
         <>
           <CommandPalette
             open={paletteOpen}
