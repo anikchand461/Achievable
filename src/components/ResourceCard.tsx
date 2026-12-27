@@ -7,6 +7,7 @@ import { ArrowRight, ArrowUpRight, Bookmark, Eye, Globe, Star, X } from "lucide-
 import { Resource } from "@/data/resources";
 import { getShelfBySlug } from "@/data/shelves";
 import { useSaved } from "./SavedProvider";
+import { useSession } from "./AuthProvider";
 import { ResourcePreviewSvg } from "./ResourcePreviewSvg";
 import { InAppViewerModal } from "./InAppViewerModal";
 
@@ -24,8 +25,20 @@ export function ResourceCard({
   openInsideByDefault?: boolean;
 }) {
   const { isSaved, toggleSave } = useSaved();
+  const { data: session } = useSession();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
+
+  const requireAuth = () => {
+    if (session?.user) return true;
+    const nextPath = `${window.location.pathname}${window.location.search}`;
+    const loginUrl = new URL("/login", window.location.origin);
+    if (nextPath && nextPath !== "/login") {
+      loginUrl.searchParams.set("next", nextPath);
+    }
+    window.location.assign(loginUrl.toString());
+    return false;
+  };
 
   useEffect(() => {
     if (!previewOpen) return;
@@ -49,7 +62,9 @@ export function ResourceCard({
         <div className="min-w-0">
           <button
             type="button"
-            onClick={() => setPreviewOpen(true)}
+            onClick={() => {
+              if (requireAuth()) setPreviewOpen(true);
+            }}
             aria-label={`Open preview for ${resource.title}`}
             className="relative mb-4 block w-full text-left cursor-pointer"
           >
@@ -73,6 +88,9 @@ export function ResourceCard({
               href={resource.url}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(e) => {
+                if (!requireAuth()) e.preventDefault();
+              }}
               className="inline-flex min-w-0 items-center gap-2 font-mono truncate hover:text-foreground transition-colors"
             >
               <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-2 font-sans text-[10px] font-semibold text-muted-foreground ring-1 ring-line">
@@ -92,7 +110,9 @@ export function ResourceCard({
               </span>
               <button
                 type="button"
-                onClick={() => toggleSave(resource.slug)}
+                onClick={() => {
+                  if (requireAuth()) toggleSave(resource.slug);
+                }}
                 aria-label={saved ? `Remove ${resource.title} from saved` : `Save ${resource.title}`}
                 className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-all cursor-pointer ${
                   saved
@@ -145,7 +165,9 @@ export function ResourceCard({
           <div className="flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setPreviewOpen(true)}
+              onClick={() => {
+                if (requireAuth()) setPreviewOpen(true);
+              }}
               className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-foreground hover:border-indigo-500/40 transition-colors cursor-pointer"
             >
               <Eye className="h-3 w-3 text-indigo-500 dark:text-indigo-400" />
@@ -164,7 +186,9 @@ export function ResourceCard({
             ) : openInsideByDefault ? (
               <button
                 type="button"
-                onClick={() => setViewerOpen(true)}
+                onClick={() => {
+                  if (requireAuth()) setViewerOpen(true);
+                }}
                 className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
               >
                 <span>Open</span>
@@ -175,6 +199,9 @@ export function ResourceCard({
                 href={resource.url}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={(e) => {
+                  if (!requireAuth()) e.preventDefault();
+                }}
                 className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
               >
                 <span>Open</span>

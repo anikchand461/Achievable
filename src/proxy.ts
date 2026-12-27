@@ -9,6 +9,8 @@ const OWNER_ONLY_PATHS = ["/student-deals", "/programs"];
 
 const PUBLIC_PATHS = new Set([
   "/",
+  "/explore",
+  "/paths",
   "/login",
   "/cheatsheets",
   "/research",

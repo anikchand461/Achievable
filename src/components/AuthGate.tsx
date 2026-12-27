@@ -13,6 +13,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const { status } = useSession();
   const isPublicPage =
     pathname === "/" ||
+    pathname === "/explore" ||
+    pathname === "/paths" ||
     pathname === "/login" ||
     pathname === "/download" ||
     pathname === "/cheatsheets" ||
