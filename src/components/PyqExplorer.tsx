@@ -71,7 +71,9 @@ export function PyqExplorer({
   const [yearFilter, setYearFilter] = useState<string>("All");
   const [subjectFilter, setSubjectFilter] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
-  const [groupBy, setGroupBy] = useState<GroupByMode>("subject");
+  const [groupBy, setGroupBy] = useState<GroupByMode>(
+    defaultScope === "makaut" ? "flat" : "subject"
+  );
 
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
@@ -534,6 +536,7 @@ export function PyqExplorer({
             onClick={() => {
               setScope(item.id);
               setSubjectFilter("All");
+              setGroupBy(item.id === "makaut" ? "flat" : "subject");
             }}
             className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
               scope === item.id
