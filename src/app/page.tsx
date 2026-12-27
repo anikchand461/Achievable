@@ -1,6 +1,17 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Compass, Download, GraduationCap } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Calculator,
+  Compass,
+  Download,
+  FileCode2,
+  FlaskConical,
+  GraduationCap,
+  Map,
+  Trophy,
+} from "lucide-react";
 import { SHELVES } from "@/data/shelves";
 import { RESOURCES, getThisWeekResources } from "@/data/resources";
 import { HACKATHONS } from "@/data/events";
@@ -178,6 +189,125 @@ export default function HomePage() {
               <div className="text-xs text-muted-foreground">{stat.label}</div>
             </div>
           ))}
+        </section>
+      </ScrollReveal>
+
+      {/* Everything Inside CampusHive — Core Application Pillars */}
+      <ScrollReveal>
+        <section className="space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-2 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                Complete Student Toolkit
+              </div>
+              <h2 className="text-2xl font-bold tracking-[-0.025em] text-foreground sm:text-3xl">
+                Everything you need, in one workspace.
+              </h2>
+              <p className="max-w-2xl text-sm text-muted-foreground">
+                From curated CS fundamentals and interactive coding labs to university PYQs, research directories, and native Android access.
+              </p>
+            </div>
+            <Link
+              href="/explore"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-text hover:underline"
+            >
+              <span>Explore full library</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              {
+                icon: Compass,
+                title: "Curated Resource Library",
+                tag: `${RESOURCES.length}+ Picks · ${SHELVES.length} Shelves`,
+                desc: "Hand-reviewed courses, tools, and papers scored on a 9-point rubric with level & pricing filters.",
+                href: "/explore",
+              },
+              {
+                icon: Map,
+                title: "Learning Paths",
+                tag: "Interactive Checklists",
+                desc: "Sequenced roadmaps from CS Foundations to Full-Stack and AI Engineering with progress tracking.",
+                href: "/paths",
+              },
+              {
+                icon: BookOpen,
+                title: "Books & Tech Labs",
+                tag: "AICTE · IIT Virtual Labs",
+                desc: "Open-access engineering textbooks plus browser sandboxes like SQLite, Hoppscotch, Godbolt & WebVM.",
+                href: "/library",
+              },
+              {
+                icon: FileCode2,
+                title: "Cheat Sheets & Primer",
+                tag: "Quick References",
+                desc: "Instant syntax, Big-O, Git, Docker, SQL, and System Design quick views without leaving the app.",
+                href: "/cheatsheets",
+              },
+              {
+                icon: Calculator,
+                title: "SGPA & 75% Attendance",
+                tag: "Universal Calculator",
+                desc: "Calculate semester SGPA, plan target CGPA, and track exactly how many classes you can bunk or need.",
+                href: "/sgpa",
+              },
+              {
+                icon: GraduationCap,
+                title: "HIT & MAKAUT Campus Hub",
+                tag: "PYQs · MAR 100",
+                desc: "Branch-wise semester question papers, MAKAUT syllabus PDFs, MAR tracker, and placement tracks.",
+                href: "/campus",
+              },
+              {
+                icon: FlaskConical,
+                title: "Research & DRDO Desk",
+                tag: "IITs · IISc · DRDO",
+                desc: "Direct IIT/IISc/NIT faculty directories, DRDO labs, and a 4-phase research internship roadmap.",
+                href: "/research",
+              },
+              {
+                icon: Trophy,
+                title: "Hackathons & Android App",
+                tag: "Live Radar · APK",
+                desc: "Live Devfolio, Unstop & Devpost events plus a native Go + Gio Android app with in-app WebView.",
+                href: "/hackathons",
+              },
+            ].map((feat) => {
+              const Icon = feat.icon;
+              return (
+                <Link
+                  key={feat.title}
+                  href={feat.href}
+                  className="shimmer-card group flex flex-col justify-between rounded-2xl border border-line bg-surface/75 p-5 transition-all hover:-translate-y-0.5 hover:border-indigo-500/45 hover:bg-surface-2"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/12 text-indigo-600 ring-1 ring-indigo-500/25 dark:text-indigo-300">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[10.5px] font-medium text-muted-foreground ring-1 ring-line">
+                        {feat.tag}
+                      </span>
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground group-hover:text-brand-text transition-colors">
+                        {feat.title}
+                      </h3>
+                      <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
+                        {feat.desc}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-4 inline-flex items-center gap-1 text-[11px] font-medium text-brand-text">
+                    <span>Open</span>
+                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
         </section>
       </ScrollReveal>
 

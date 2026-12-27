@@ -9,14 +9,7 @@ const OWNER_ONLY_PATHS = ["/student-deals", "/programs"];
 
 const PUBLIC_PATHS = new Set([
   "/",
-  "/explore",
-  "/paths",
   "/login",
-  "/cheatsheets",
-  "/research",
-  "/sgpa",
-  "/library",
-  "/fun",
   "/favicon.ico",
   "/icon.png",
   "/apple-icon.png",
@@ -24,7 +17,7 @@ const PUBLIC_PATHS = new Set([
   "/opengraph-image",
 ]);
 
-const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health", "/api/library"];
+const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health"];
 
 function isPublicApi(pathname: string) {
   return PUBLIC_API_PREFIXES.some(
@@ -36,8 +29,7 @@ function isPublicPath(pathname: string) {
   return (
     PUBLIC_PATHS.has(pathname) ||
     pathname === "/download" ||
-    pathname.startsWith("/download/") ||
-    pathname.startsWith("/s/")
+    pathname.startsWith("/download/")
   );
 }
 

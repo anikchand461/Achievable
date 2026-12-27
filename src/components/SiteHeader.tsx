@@ -63,7 +63,7 @@ export function SiteHeader() {
   const moreRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
 
-  const showNav = pathname !== "/login";
+  const showNav = pathname !== "/login" && Boolean(session?.user);
 
   useEffect(() => {
     const email = session?.user?.email?.toLowerCase();
@@ -385,14 +385,13 @@ export function SiteHeader() {
               </div>
             ) : (
               <div className="flex items-center gap-1.5 sm:gap-2">
-                <a
-                  href="/download/android"
-                  title="Download latest Android APK"
-                  aria-label="Download latest Android APK"
-                  className="hidden sm:inline-flex md:hidden h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-muted-foreground transition-all hover:border-indigo-500/40 hover:text-foreground"
+                <Link
+                  href="/download"
+                  className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-background/60 px-3 text-xs font-medium text-muted-foreground transition-all hover:border-indigo-500/40 hover:text-foreground"
                 >
                   <Download className="h-3.5 w-3.5" />
-                </a>
+                  <span>Android App</span>
+                </Link>
                 <button
                   type="button"
                   onClick={toggleTheme}
