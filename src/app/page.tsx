@@ -49,7 +49,7 @@ export default function HomePage() {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 -top-10 h-64 w-[min(92vw,680px)] -translate-x-1/2 rounded-full bg-gradient-to-tr from-indigo-500/18 via-violet-500/12 to-fuchsia-500/12 blur-3xl"
+          className="animate-pulse-aura pointer-events-none absolute left-1/2 -top-10 h-64 w-[min(92vw,680px)] -translate-x-1/2 rounded-full bg-gradient-to-tr from-indigo-500/18 via-violet-500/12 to-fuchsia-500/12 blur-3xl"
         />
 
         <div className="relative mx-auto max-w-3xl space-y-6">
@@ -92,12 +92,12 @@ export default function HomePage() {
             </span>
           </h1>
 
-          <p className="animate-hero-line-2 mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
+          <p className="animate-hero-sub mx-auto max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-lg">
             Courses, sheets, system design primers, and campus tools —
             reviewed by hand, scored out of 9, and sorted into clear shelves.
           </p>
 
-          <div className="animate-hero-line-2 flex flex-wrap items-center justify-center gap-2.5 pt-2 sm:gap-3.5">
+          <div className="animate-hero-sub flex flex-wrap items-center justify-center gap-2.5 pt-2 sm:gap-3.5">
             <Link href="/explore" className="btn-hive px-6 py-3 text-sm">
               <span>Explore {RESOURCES.length} picks</span>
               <ArrowRight className="h-4 w-4" />
@@ -135,7 +135,7 @@ export default function HomePage() {
             </a>
           </div>
 
-          <p className="animate-hero-line-2 pt-1 text-xs text-faint">
+          <p className="animate-hero-sub pt-1 text-xs text-faint">
             Free for students · {RESOURCES.length}+ hand-reviewed picks · {SHELVES.length} shelves · PYQs &amp; SGPA tools
           </p>
         </div>

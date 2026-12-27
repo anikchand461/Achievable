@@ -425,23 +425,28 @@ body {
 }
 
 @keyframes draw-ink {
-  from {
+  0% {
     stroke-dashoffset: 320;
+    opacity: 0.25;
   }
-  to {
+  20% {
+    opacity: 1;
+  }
+  100% {
     stroke-dashoffset: 0;
+    opacity: 1;
   }
 }
 
 @keyframes hero-rise {
   0% {
     opacity: 0;
-    transform: translateY(14px);
-    filter: blur(4px);
+    transform: translateY(22px) scale(0.985);
+    filter: blur(6px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
     filter: blur(0);
   }
 }
@@ -461,20 +466,24 @@ body {
 .animate-draw-ink {
   stroke-dasharray: 320;
   stroke-dashoffset: 320;
-  animation: draw-ink 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards;
+  animation: draw-ink 2.2s cubic-bezier(0.22, 1, 0.36, 1) 1.15s forwards;
 }
 
 .animate-hero-line-1 {
-  animation: hero-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: hero-rise 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
 }
 
 .animate-hero-line-2 {
-  animation: hero-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+  animation: hero-rise 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.7s both;
+}
+
+.animate-hero-sub {
+  animation: hero-rise 1.4s cubic-bezier(0.16, 1, 0.3, 1) 1.15s both;
 }
 
 .animate-gradient-flow {
-  background-size: 200% auto;
-  animation: shimmer-sweep 6s ease-in-out infinite;
+  background-size: 240% auto;
+  animation: shimmer-sweep 10s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -484,6 +493,7 @@ body {
   }
   .animate-hero-line-1,
   .animate-hero-line-2,
+  .animate-hero-sub,
   .animate-gradient-flow {
     animation: none;
     filter: none;
