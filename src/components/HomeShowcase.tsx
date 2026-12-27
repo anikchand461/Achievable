@@ -88,31 +88,10 @@ export function HeroWorkspacePreview({
       }}
       onMouseMove={handleMouseMove}
     >
-      {/* Floating 3D Knowledge Tokens (inspired by levitating coins in video) */}
-      <div className="animate-levitate-a pointer-events-none absolute left-3 -top-5 z-20 hidden xl:flex items-center gap-2.5 rounded-2xl border border-indigo-500/35 bg-surface/95 px-3.5 py-2 shadow-[0_18px_36px_-10px_rgba(99,102,241,0.35)] backdrop-blur-xl">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 ring-1 ring-indigo-500/30">
-          <Code2 className="h-4 w-4" />
-        </span>
-        <div className="text-left">
-          <div className="text-[11.5px] font-semibold text-foreground">DSA &amp; Sheets</div>
-          <div className="font-mono text-[10px] text-indigo-600 dark:text-indigo-300">9/9 Verified</div>
-        </div>
-      </div>
-
-      <div className="animate-levitate-b pointer-events-none absolute right-3 -top-5 z-20 hidden xl:flex items-center gap-2.5 rounded-2xl border border-indigo-500/35 bg-surface/95 px-3.5 py-2 shadow-[0_18px_36px_-10px_rgba(99,102,241,0.35)] backdrop-blur-xl">
-        <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 ring-1 ring-emerald-500/30">
-          <Network className="h-4 w-4" />
-        </span>
-        <div className="text-left">
-          <div className="text-[11.5px] font-semibold text-foreground">System Design</div>
-          <div className="font-mono text-[10px] text-emerald-600 dark:text-emerald-300">18 Deep Dives</div>
-        </div>
-      </div>
-
       {/* Subtle static Indigo radial glow behind preview */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-x-10 -top-12 h-72 rounded-full bg-indigo-500/15 blur-3xl"
+        className="pointer-events-none absolute inset-0 rounded-3xl bg-indigo-500/12 blur-2xl"
       />
 
       <div
@@ -279,6 +258,24 @@ export function HeroWorkspacePreview({
               </div>
             )}
           </div>
+        </div>
+
+        {/* Clean Workspace Footer Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line bg-surface-2/60 px-5 py-3 text-[11.5px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/25 bg-indigo-500/10 px-2.5 py-1 font-medium text-indigo-600 dark:text-indigo-300">
+              <Code2 className="h-3.5 w-3.5" />
+              <span>DSA &amp; Sheets · 9/9 Verified</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 font-medium text-emerald-600 dark:text-emerald-300">
+              <Network className="h-3.5 w-3.5" />
+              <span>System Design · 18 Deep Dives</span>
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span>PYQs &amp; SGPA Synced</span>
+          </span>
         </div>
       </div>
     </div>
