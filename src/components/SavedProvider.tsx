@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
+import { useSession } from "./AuthProvider";
 
 export interface UserSubmission {
   id: string;
@@ -32,6 +33,7 @@ const SavedContext = createContext<SavedContextValue>({
 });
 
 export function SavedProvider({ children }: { children: React.ReactNode }) {
+  const { data: session } = useSession();
   const [savedSlugs, setSavedSlugs] = useState<string[]>([]);
   const [submissions, setSubmissions] = useState<UserSubmission[]>([]);
 
@@ -51,6 +53,15 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleSave = (slug: string) => {
+    if (!session?.user) {
+      const nextPath = `${window.location.pathname}${window.location.search}`;
+      const loginUrl = new URL("/login", window.location.origin);
+      if (nextPath && nextPath !== "/login") {
+        loginUrl.searchParams.set("next", nextPath);
+      }
+      window.location.assign(loginUrl.toString());
+      return;
+    }
     setSavedSlugs((prev) => {
       const next = prev.includes(slug) ? prev.filter((s) => s !== slug) : [slug, ...prev];
       try {
