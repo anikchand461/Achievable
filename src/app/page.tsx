@@ -82,7 +82,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div className="mt-12 grid items-center gap-8 lg:grid-cols-12 lg:gap-7">
+        <div className="mt-12 grid items-stretch gap-8 lg:grid-cols-12 lg:gap-7">
           <div className="lg:col-span-8 min-w-0">
             <HeroWorkspacePreview className="mt-0" />
           </div>

@@ -176,7 +176,11 @@ function PhonePreview({
 }) {
   return (
     <div
-      className={`relative mx-auto w-[240px] sm:w-[272px] transition-transform duration-500 hover:scale-[1.02] ${
+      className={`relative mx-auto w-full ${
+        hideSideCallouts
+          ? "max-w-[240px] sm:max-w-[260px] lg:max-w-[240px] xl:max-w-[268px]"
+          : "max-w-[252px] sm:max-w-[272px]"
+      } transition-transform duration-500 hover:scale-[1.02] ${
         animated ? "animate-levitate-a" : ""
       }`}
       aria-label="CampusHive Android app preview"
@@ -590,7 +594,7 @@ export function HeroPhoneCard() {
   const sizeLabel = formatBytes(release.sizeBytes);
 
   return (
-    <div className="hero-surface relative overflow-hidden rounded-3xl p-5 sm:p-6 text-center space-y-4">
+    <div className="hero-surface relative mx-auto flex h-full max-w-md lg:max-w-none flex-col justify-between overflow-hidden rounded-3xl p-5 sm:p-6 text-center space-y-4">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/12 px-2.5 py-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300">
           <Smartphone className="h-3.5 w-3.5" />
