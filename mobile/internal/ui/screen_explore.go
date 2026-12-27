@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"sort"
 	"strings"
 	"sync"
@@ -36,6 +37,7 @@ type ExploreScreen struct {
 	savedStat   widget.Clickable
 	marStat     widget.Clickable
 	weekStat    widget.Clickable
+	quickBtns   [5]widget.Clickable
 	shelfBtns   []widget.Clickable
 	typeBtns    []widget.Clickable
 	pricingBtns []widget.Clickable
@@ -189,7 +191,14 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 		e.app.pushHistory()
 		e.app.tab = TabCampus
 		e.app.sub = SubNone
+		e.app.tabSub[TabCampus] = SubNone
 		e.app.triggerAnim(1)
+	}
+	quickDests := [5]SubScreen{SubSGPA, SubTimer, SubLibrary, SubCheatSheets, SubResearch}
+	for i := range e.quickBtns {
+		if e.quickBtns[i].Clicked(gtx) {
+			e.app.OpenSub(quickDests[i])
+		}
 	}
 	if e.shelfBtns[0].Clicked(gtx) {
 		e.selectedShelf = "all"
@@ -248,8 +257,31 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 
 	base := th.List(gtx, &e.list, len(items)+1, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
+			greeting := "Welcome back"
+			if u := e.app.User(); u != nil && strings.TrimSpace(u.Name) != "" {
+				first := strings.Fields(u.Name)[0]
+				greeting = "Hey, " + first
+			}
 			return layout.Inset{Top: 12, Bottom: 6, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.H2(gtx, greeting)
+									}),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.Caption(gtx, "Your curated engineering workspace")
+									}),
+								)
+							}),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Badge(gtx, fmt.Sprintf("%d picks", len(data.Resources)), th.P.BrandSoft, th.P.BrandText)
+							}),
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 12}.Layout),
 					// 2x2 Asymmetric Bento Grid Dashboard
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						bentoH := gtx.Dp(126)
@@ -260,7 +292,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 								return e.marStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 									gtx.Constraints.Min.Y = bentoH
 									gtx.Constraints.Max.Y = bentoH
-									return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+									return th.AccentCard(gtx, 12, th.P.Brand, func(gtx layout.Context) layout.Dimensions {
 										return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 												return th.CircularGauge(gtx, float32(marPts)/100.0, 58, th.P.Brand, fmt.Sprintf("%d", marPts))
@@ -340,7 +372,104 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							}),
 						)
 					}),
-					layout.Rigid(layout.Spacer{Height: 12}.Layout),
+					layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					// Pastel Bento Command Tiles (Lavender, Mint, Peach, Rose)
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						type bentoTile struct {
+							icon, title, sub string
+						}
+						tiles := [5]bentoTile{
+							{"sgpa", "SGPA & 75%", "Calc & attendance"},
+							{"timer", "Study Timer", "25m focus sprint"},
+							{"library", "Books & Labs", "AICTE · SQL · Git"},
+							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
+							{"research", "Research & DRDO Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap"},
+						}
+						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
+							if th.Dark {
+								switch idx % 4 {
+								case 0: // Mint
+									return color.NRGBA{R: 20, G: 38, B: 34, A: 255}, color.NRGBA{R: 45, G: 110, B: 92, A: 140}, color.NRGBA{R: 16, G: 185, B: 129, A: 40}, th.P.Success
+								case 1: // Peach / Amber
+									return color.NRGBA{R: 42, G: 32, B: 22, A: 255}, color.NRGBA{R: 140, G: 98, B: 45, A: 140}, color.NRGBA{R: 245, G: 158, B: 11, A: 40}, th.P.Warn
+								case 2: // Lavender
+									return color.NRGBA{R: 29, G: 28, B: 50, A: 255}, color.NRGBA{R: 99, G: 102, B: 241, A: 140}, th.P.BrandSoft, th.P.BrandText
+								default: // Rose
+									return color.NRGBA{R: 44, G: 26, B: 36, A: 255}, color.NRGBA{R: 160, G: 72, B: 112, A: 140}, color.NRGBA{R: 244, G: 63, B: 94, A: 40}, color.NRGBA{R: 251, G: 113, B: 133, A: 255}
+								}
+							}
+							switch idx % 4 {
+							case 0: // Soft Mint
+								return color.NRGBA{R: 224, G: 245, B: 238, A: 255}, color.NRGBA{R: 167, G: 224, B: 204, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 5, G: 150, B: 105, A: 255}
+							case 1: // Soft Peach
+								return color.NRGBA{R: 255, G: 240, B: 221, A: 255}, color.NRGBA{R: 245, G: 210, B: 168, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 217, G: 119, B: 6, A: 255}
+							case 2: // Soft Lavender
+								return color.NRGBA{R: 233, G: 231, B: 255, A: 255}, color.NRGBA{R: 196, G: 193, B: 252, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, th.P.BrandText
+							default: // Soft Rose
+								return color.NRGBA{R: 252, G: 231, B: 240, A: 255}, color.NRGBA{R: 244, G: 192, B: 215, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 225, G: 29, B: 72, A: 255}
+							}
+						}
+						renderTile := func(gtx layout.Context, idx int) layout.Dimensions {
+							t := tiles[idx]
+							bg, border, iconBg, iconFg := pastelFor(idx)
+							return e.quickBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return th.CardBg(gtx, 13, bg, border, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											sz := gtx.Dp(32)
+											return layout.Stack{Alignment: layout.Center}.Layout(
+												layout.Context{Ops: gtx.Ops, Now: gtx.Now, Metric: gtx.Metric, Constraints: layout.Exact(image.Pt(sz, sz))},
+												layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+													fillBox(gtx, image.Pt(sz, sz), 16, iconBg)
+													return layout.Dimensions{Size: image.Pt(sz, sz)}
+												}),
+												layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+													return th.RowIcon(gtx, t.icon, iconFg, 16)
+												}),
+											)
+										}),
+										layout.Rigid(layout.Spacer{Height: 10}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(13.5), t.title)
+											l.Color = th.P.Text
+											l.Font.Weight = font.Bold
+											l.MaxLines = 1
+											return l.Layout(gtx)
+										}),
+										layout.Rigid(layout.Spacer{Height: 2}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(11), t.sub)
+											l.Color = th.P.Muted
+											l.MaxLines = 1
+											return l.Layout(gtx)
+										}),
+									)
+								})
+							})
+						}
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 0) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 1) }),
+								)
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 2) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 3) }),
+								)
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return renderTile(gtx, 4)
+							}),
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 14}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -461,7 +590,104 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							return th.Chip(gtx, &e.typeBtns[i], exploreTypes[i], e.selectedType == exploreTypes[i])
 						})
 					}),
-					layout.Rigid(layout.Spacer{Height: 12}.Layout),
+					layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					// Pastel Bento Command Tiles (Lavender, Mint, Peach, Rose)
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						type bentoTile struct {
+							icon, title, sub string
+						}
+						tiles := [5]bentoTile{
+							{"sgpa", "SGPA & 75%", "Calc & attendance"},
+							{"timer", "Study Timer", "25m focus sprint"},
+							{"library", "Books & Labs", "AICTE · SQL · Git"},
+							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
+							{"research", "Research & DRDO Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap"},
+						}
+						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
+							if th.Dark {
+								switch idx % 4 {
+								case 0: // Mint
+									return color.NRGBA{R: 20, G: 38, B: 34, A: 255}, color.NRGBA{R: 45, G: 110, B: 92, A: 140}, color.NRGBA{R: 16, G: 185, B: 129, A: 40}, th.P.Success
+								case 1: // Peach / Amber
+									return color.NRGBA{R: 42, G: 32, B: 22, A: 255}, color.NRGBA{R: 140, G: 98, B: 45, A: 140}, color.NRGBA{R: 245, G: 158, B: 11, A: 40}, th.P.Warn
+								case 2: // Lavender
+									return color.NRGBA{R: 29, G: 28, B: 50, A: 255}, color.NRGBA{R: 99, G: 102, B: 241, A: 140}, th.P.BrandSoft, th.P.BrandText
+								default: // Rose
+									return color.NRGBA{R: 44, G: 26, B: 36, A: 255}, color.NRGBA{R: 160, G: 72, B: 112, A: 140}, color.NRGBA{R: 244, G: 63, B: 94, A: 40}, color.NRGBA{R: 251, G: 113, B: 133, A: 255}
+								}
+							}
+							switch idx % 4 {
+							case 0: // Soft Mint
+								return color.NRGBA{R: 224, G: 245, B: 238, A: 255}, color.NRGBA{R: 167, G: 224, B: 204, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 5, G: 150, B: 105, A: 255}
+							case 1: // Soft Peach
+								return color.NRGBA{R: 255, G: 240, B: 221, A: 255}, color.NRGBA{R: 245, G: 210, B: 168, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 217, G: 119, B: 6, A: 255}
+							case 2: // Soft Lavender
+								return color.NRGBA{R: 233, G: 231, B: 255, A: 255}, color.NRGBA{R: 196, G: 193, B: 252, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, th.P.BrandText
+							default: // Soft Rose
+								return color.NRGBA{R: 252, G: 231, B: 240, A: 255}, color.NRGBA{R: 244, G: 192, B: 215, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 225, G: 29, B: 72, A: 255}
+							}
+						}
+						renderTile := func(gtx layout.Context, idx int) layout.Dimensions {
+							t := tiles[idx]
+							bg, border, iconBg, iconFg := pastelFor(idx)
+							return e.quickBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return th.CardBg(gtx, 13, bg, border, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											sz := gtx.Dp(32)
+											return layout.Stack{Alignment: layout.Center}.Layout(
+												layout.Context{Ops: gtx.Ops, Now: gtx.Now, Metric: gtx.Metric, Constraints: layout.Exact(image.Pt(sz, sz))},
+												layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+													fillBox(gtx, image.Pt(sz, sz), 16, iconBg)
+													return layout.Dimensions{Size: image.Pt(sz, sz)}
+												}),
+												layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+													return th.RowIcon(gtx, t.icon, iconFg, 16)
+												}),
+											)
+										}),
+										layout.Rigid(layout.Spacer{Height: 10}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(13.5), t.title)
+											l.Color = th.P.Text
+											l.Font.Weight = font.Bold
+											l.MaxLines = 1
+											return l.Layout(gtx)
+										}),
+										layout.Rigid(layout.Spacer{Height: 2}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(11), t.sub)
+											l.Color = th.P.Muted
+											l.MaxLines = 1
+											return l.Layout(gtx)
+										}),
+									)
+								})
+							})
+						}
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 0) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 1) }),
+								)
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 2) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 3) }),
+								)
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return renderTile(gtx, 4)
+							}),
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 14}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Pricing") }),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -469,7 +695,104 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							return th.Chip(gtx, &e.pricingBtns[i], explorePricing[i], e.selectedPricing == explorePricing[i])
 						})
 					}),
-					layout.Rigid(layout.Spacer{Height: 12}.Layout),
+					layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					// Pastel Bento Command Tiles (Lavender, Mint, Peach, Rose)
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						type bentoTile struct {
+							icon, title, sub string
+						}
+						tiles := [5]bentoTile{
+							{"sgpa", "SGPA & 75%", "Calc & attendance"},
+							{"timer", "Study Timer", "25m focus sprint"},
+							{"library", "Books & Labs", "AICTE · SQL · Git"},
+							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
+							{"research", "Research & DRDO Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap"},
+						}
+						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
+							if th.Dark {
+								switch idx % 4 {
+								case 0: // Mint
+									return color.NRGBA{R: 20, G: 38, B: 34, A: 255}, color.NRGBA{R: 45, G: 110, B: 92, A: 140}, color.NRGBA{R: 16, G: 185, B: 129, A: 40}, th.P.Success
+								case 1: // Peach / Amber
+									return color.NRGBA{R: 42, G: 32, B: 22, A: 255}, color.NRGBA{R: 140, G: 98, B: 45, A: 140}, color.NRGBA{R: 245, G: 158, B: 11, A: 40}, th.P.Warn
+								case 2: // Lavender
+									return color.NRGBA{R: 29, G: 28, B: 50, A: 255}, color.NRGBA{R: 99, G: 102, B: 241, A: 140}, th.P.BrandSoft, th.P.BrandText
+								default: // Rose
+									return color.NRGBA{R: 44, G: 26, B: 36, A: 255}, color.NRGBA{R: 160, G: 72, B: 112, A: 140}, color.NRGBA{R: 244, G: 63, B: 94, A: 40}, color.NRGBA{R: 251, G: 113, B: 133, A: 255}
+								}
+							}
+							switch idx % 4 {
+							case 0: // Soft Mint
+								return color.NRGBA{R: 224, G: 245, B: 238, A: 255}, color.NRGBA{R: 167, G: 224, B: 204, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 5, G: 150, B: 105, A: 255}
+							case 1: // Soft Peach
+								return color.NRGBA{R: 255, G: 240, B: 221, A: 255}, color.NRGBA{R: 245, G: 210, B: 168, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 217, G: 119, B: 6, A: 255}
+							case 2: // Soft Lavender
+								return color.NRGBA{R: 233, G: 231, B: 255, A: 255}, color.NRGBA{R: 196, G: 193, B: 252, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, th.P.BrandText
+							default: // Soft Rose
+								return color.NRGBA{R: 252, G: 231, B: 240, A: 255}, color.NRGBA{R: 244, G: 192, B: 215, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 225, G: 29, B: 72, A: 255}
+							}
+						}
+						renderTile := func(gtx layout.Context, idx int) layout.Dimensions {
+							t := tiles[idx]
+							bg, border, iconBg, iconFg := pastelFor(idx)
+							return e.quickBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return th.CardBg(gtx, 13, bg, border, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											sz := gtx.Dp(32)
+											return layout.Stack{Alignment: layout.Center}.Layout(
+												layout.Context{Ops: gtx.Ops, Now: gtx.Now, Metric: gtx.Metric, Constraints: layout.Exact(image.Pt(sz, sz))},
+												layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+													fillBox(gtx, image.Pt(sz, sz), 16, iconBg)
+													return layout.Dimensions{Size: image.Pt(sz, sz)}
+												}),
+												layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+													return th.RowIcon(gtx, t.icon, iconFg, 16)
+												}),
+											)
+										}),
+										layout.Rigid(layout.Spacer{Height: 10}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(13.5), t.title)
+											l.Color = th.P.Text
+											l.Font.Weight = font.Bold
+											l.MaxLines = 1
+											return l.Layout(gtx)
+										}),
+										layout.Rigid(layout.Spacer{Height: 2}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(11), t.sub)
+											l.Color = th.P.Muted
+											l.MaxLines = 1
+											return l.Layout(gtx)
+										}),
+									)
+								})
+							})
+						}
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 0) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 1) }),
+								)
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 2) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 3) }),
+								)
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return renderTile(gtx, 4)
+							}),
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 14}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Level") }),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -477,7 +800,104 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							return th.Chip(gtx, &e.levelBtns[i], exploreLevels[i], e.selectedLevel == exploreLevels[i])
 						})
 					}),
-					layout.Rigid(layout.Spacer{Height: 12}.Layout),
+					layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					// Pastel Bento Command Tiles (Lavender, Mint, Peach, Rose)
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						type bentoTile struct {
+							icon, title, sub string
+						}
+						tiles := [5]bentoTile{
+							{"sgpa", "SGPA & 75%", "Calc & attendance"},
+							{"timer", "Study Timer", "25m focus sprint"},
+							{"library", "Books & Labs", "AICTE · SQL · Git"},
+							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
+							{"research", "Research & DRDO Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap"},
+						}
+						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
+							if th.Dark {
+								switch idx % 4 {
+								case 0: // Mint
+									return color.NRGBA{R: 20, G: 38, B: 34, A: 255}, color.NRGBA{R: 45, G: 110, B: 92, A: 140}, color.NRGBA{R: 16, G: 185, B: 129, A: 40}, th.P.Success
+								case 1: // Peach / Amber
+									return color.NRGBA{R: 42, G: 32, B: 22, A: 255}, color.NRGBA{R: 140, G: 98, B: 45, A: 140}, color.NRGBA{R: 245, G: 158, B: 11, A: 40}, th.P.Warn
+								case 2: // Lavender
+									return color.NRGBA{R: 29, G: 28, B: 50, A: 255}, color.NRGBA{R: 99, G: 102, B: 241, A: 140}, th.P.BrandSoft, th.P.BrandText
+								default: // Rose
+									return color.NRGBA{R: 44, G: 26, B: 36, A: 255}, color.NRGBA{R: 160, G: 72, B: 112, A: 140}, color.NRGBA{R: 244, G: 63, B: 94, A: 40}, color.NRGBA{R: 251, G: 113, B: 133, A: 255}
+								}
+							}
+							switch idx % 4 {
+							case 0: // Soft Mint
+								return color.NRGBA{R: 224, G: 245, B: 238, A: 255}, color.NRGBA{R: 167, G: 224, B: 204, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 5, G: 150, B: 105, A: 255}
+							case 1: // Soft Peach
+								return color.NRGBA{R: 255, G: 240, B: 221, A: 255}, color.NRGBA{R: 245, G: 210, B: 168, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 217, G: 119, B: 6, A: 255}
+							case 2: // Soft Lavender
+								return color.NRGBA{R: 233, G: 231, B: 255, A: 255}, color.NRGBA{R: 196, G: 193, B: 252, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, th.P.BrandText
+							default: // Soft Rose
+								return color.NRGBA{R: 252, G: 231, B: 240, A: 255}, color.NRGBA{R: 244, G: 192, B: 215, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 225, G: 29, B: 72, A: 255}
+							}
+						}
+						renderTile := func(gtx layout.Context, idx int) layout.Dimensions {
+							t := tiles[idx]
+							bg, border, iconBg, iconFg := pastelFor(idx)
+							return e.quickBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return th.CardBg(gtx, 13, bg, border, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											sz := gtx.Dp(32)
+											return layout.Stack{Alignment: layout.Center}.Layout(
+												layout.Context{Ops: gtx.Ops, Now: gtx.Now, Metric: gtx.Metric, Constraints: layout.Exact(image.Pt(sz, sz))},
+												layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+													fillBox(gtx, image.Pt(sz, sz), 16, iconBg)
+													return layout.Dimensions{Size: image.Pt(sz, sz)}
+												}),
+												layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+													return th.RowIcon(gtx, t.icon, iconFg, 16)
+												}),
+											)
+										}),
+										layout.Rigid(layout.Spacer{Height: 10}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(13.5), t.title)
+											l.Color = th.P.Text
+											l.Font.Weight = font.Bold
+											l.MaxLines = 1
+											return l.Layout(gtx)
+										}),
+										layout.Rigid(layout.Spacer{Height: 2}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(11), t.sub)
+											l.Color = th.P.Muted
+											l.MaxLines = 1
+											return l.Layout(gtx)
+										}),
+									)
+								})
+							})
+						}
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 0) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 1) }),
+								)
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 2) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 3) }),
+								)
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return renderTile(gtx, 4)
+							}),
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 14}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Sort By") }),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {

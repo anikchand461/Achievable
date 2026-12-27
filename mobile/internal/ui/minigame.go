@@ -3,38 +3,41 @@ package ui
 import (
 	"fmt"
 	"image"
-	"image/color"
 	"math/rand"
 	"time"
 
 	"gioui.org/font"
 	"gioui.org/io/event"
+	"gioui.org/io/key"
 	"gioui.org/io/pointer"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
-	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget/material"
 )
 
-type orb struct {
-	x, y   float32 // normalized [0.1 .. 0.9]
-	vx, vy float32
-	r      float32 // dp
-	gold   bool
+type cactus struct {
+	x      float32 // normalized [0..1.3]
+	w      float32 // normalized width
+	h      float32 // normalized height
+	double bool
 }
 
-// MiniGame is a lightweight 60fps tap-the-orb game shown while the backend wakes up.
+// MiniGame is a 60fps Chrome-Dinosaur-style endless runner shown during
+// backend cold starts and in the Break Zone.
 type MiniGame struct {
-	orbs      []orb
-	score     int
-	best      int
-	combo     int
-	lastTick  time.Time
-	rng       *rand.Rand
-	hitFlash  time.Time
-	hitX, hitY float32
+	dinoY    float32 // height above ground (0 = on ground, >0 = in air)
+	velY     float32
+	cacti    []cactus
+	groundX  float32
+	score    int
+	distAcc  float32
+	best     int
+	started  bool
+	gameOver bool
+	lastTick time.Time
+	rng      *rand.Rand
 }
 
 func NewMiniGame() *MiniGame {
@@ -43,32 +46,36 @@ func NewMiniGame() *MiniGame {
 		rng:      rng,
 		lastTick: time.Now(),
 	}
-	for i := 0; i < 4; i++ {
-		g.orbs = append(g.orbs, g.spawnOrb(i == 0))
-	}
+	g.reset(false)
 	return g
 }
 
-func (g *MiniGame) spawnOrb(gold bool) orb {
-	vx := (g.rng.Float32()*2 - 1) * 0.35
-	vy := (g.rng.Float32()*2 - 1) * 0.35
-	if vx > -0.1 && vx < 0.1 {
-		vx = 0.22
+func (g *MiniGame) reset(startNow bool) {
+	g.dinoY = 0
+	g.velY = 0
+	if startNow {
+		g.velY = 1.65
 	}
-	if vy > -0.1 && vy < 0.1 {
-		vy = -0.22
+	g.score = 0
+	g.distAcc = 0
+	g.started = startNow
+	g.gameOver = false
+	g.cacti = []cactus{
+		{x: 0.92, w: 0.045, h: 0.19, double: false},
+		{x: 1.48, w: 0.068, h: 0.16, double: true},
 	}
-	r := float32(22)
-	if gold {
-		r = 17
+}
+
+func (g *MiniGame) jump() {
+	if g.gameOver {
+		g.reset(true)
+		return
 	}
-	return orb{
-		x:    0.15 + g.rng.Float32()*0.7,
-		y:    0.15 + g.rng.Float32()*0.7,
-		vx:   vx,
-		vy:   vy,
-		r:    r,
-		gold: gold,
+	if !g.started {
+		g.started = true
+	}
+	if g.dinoY <= 0.005 {
+		g.velY = 1.72
 	}
 }
 
@@ -78,25 +85,78 @@ func (g *MiniGame) step(now time.Time) {
 		dt = 0.05
 	}
 	g.lastTick = now
-	for i := range g.orbs {
-		o := &g.orbs[i]
-		o.x += o.vx * dt
-		o.y += o.vy * dt
-		if o.x < 0.1 {
-			o.x = 0.1
-			o.vx = -o.vx
-		} else if o.x > 0.9 {
-			o.x = 0.9
-			o.vx = -o.vx
-		}
-		if o.y < 0.12 {
-			o.y = 0.12
-			o.vy = -o.vy
-		} else if o.y > 0.88 {
-			o.y = 0.88
-			o.vy = -o.vy
+	if !g.started || g.gameOver {
+		return
+	}
+
+	const gravity = 5.4
+	speed := float32(0.55) + float32(minInt(g.score, 500))*0.0005
+
+	g.dinoY += g.velY * dt
+	g.velY -= gravity * dt
+	if g.dinoY <= 0 {
+		g.dinoY = 0
+		g.velY = 0
+	}
+
+	g.groundX += speed * dt
+	if g.groundX > 1 {
+		g.groundX -= 1
+	}
+
+	g.distAcc += speed * dt * 26
+	if g.distAcc >= 1 {
+		pts := int(g.distAcc)
+		g.score += pts
+		g.distAcc -= float32(pts)
+		if g.score > g.best {
+			g.best = g.score
 		}
 	}
+
+	const dinoX = float32(0.16)
+	const dinoW = float32(0.075)
+	const dinoH = float32(0.20)
+
+	for i := range g.cacti {
+		c := &g.cacti[i]
+		c.x -= speed * dt
+
+		// Forgiving AABB collision
+		if dinoX+dinoW*0.78 > c.x && dinoX+dinoW*0.18 < c.x+c.w {
+			if g.dinoY < c.h*0.85 {
+				g.gameOver = true
+				return
+			}
+		}
+
+		if c.x < -0.15 {
+			maxX := float32(0.85)
+			for _, other := range g.cacti {
+				if other.x > maxX {
+					maxX = other.x
+				}
+			}
+			dbl := g.rng.Float32() > 0.55
+			cw := float32(0.045)
+			ch := float32(0.17) + g.rng.Float32()*0.06
+			if dbl {
+				cw = 0.072
+				ch = 0.15 + g.rng.Float32()*0.05
+			}
+			c.x = maxX + 0.48 + g.rng.Float32()*0.28
+			c.w = cw
+			c.h = ch
+			c.double = dbl
+		}
+	}
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 func (g *MiniGame) Layout(gtx layout.Context, th *Theme) layout.Dimensions {
@@ -108,115 +168,198 @@ func (g *MiniGame) Layout(gtx layout.Context, th *Theme) layout.Dimensions {
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						l := material.Body2(th.Mat, fmt.Sprintf("Hive Tap · Score: %d", g.score))
+						l := material.Body2(th.Mat, fmt.Sprintf("Dino Run · %04d", g.score))
 						l.Color = th.P.Text
 						l.Font.Weight = font.Bold
 						return l.Layout(gtx)
 					}),
 					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{} }),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						if g.combo > 1 {
-							return th.Badge(gtx, fmt.Sprintf("x%d", g.combo), th.P.WarnSoft, th.P.Warn)
-						}
-						return th.Caption(gtx, fmt.Sprintf("Best: %d", g.best))
+						return th.Badge(gtx, fmt.Sprintf("HI %04d", g.best), th.P.BrandSoft, th.P.BrandText)
 					}),
 				)
 			}),
 			layout.Rigid(layout.Spacer{Height: 10}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				w := gtx.Constraints.Max.X
-				h := gtx.Dp(220)
+				h := gtx.Dp(200)
 				arena := image.Pt(w, h)
 
 				fillBox(gtx, arena, 12, th.P.Surface2)
 				strokeBox(gtx, arena, 12, th.P.Line, 1)
 
-				// Pointer hit detection inside arena
-				area := clip.Rect{Max: arena}.Push(gtx.Ops)
+				cl := clip.RRect{Rect: image.Rectangle{Max: arena}, NE: 12, NW: 12, SE: 12, SW: 12}.Push(gtx.Ops)
 				event.Op(gtx.Ops, g)
 				for {
-					ev, ok := gtx.Event(pointer.Filter{Target: g, Kinds: pointer.Press})
+					ev, ok := gtx.Event(
+						pointer.Filter{Target: g, Kinds: pointer.Press},
+						key.Filter{Name: key.NameSpace},
+						key.Filter{Name: key.NameUpArrow},
+					)
 					if !ok {
 						break
 					}
-					if pe, ok := ev.(pointer.Event); ok && pe.Kind == pointer.Press {
-						hit := false
-						for i := range g.orbs {
-							o := &g.orbs[i]
-							ox := o.x * float32(w)
-							oy := o.y * float32(h)
-							rad := float32(gtx.Dp(unit.Dp(o.r + 12))) // generous touch target
-							dx := pe.Position.X - ox
-							dy := pe.Position.Y - oy
-							if dx*dx+dy*dy <= rad*rad {
-								hit = true
-								g.combo++
-								pts := 1
-								if o.gold {
-									pts = 3
-								}
-								g.score += pts * g.combo
-								if g.score > g.best {
-									g.best = g.score
-								}
-								g.hitX, g.hitY = ox, oy
-								g.hitFlash = gtx.Now
-								g.orbs[i] = g.spawnOrb(g.rng.Intn(4) == 0)
-								break
-							}
+					switch e := ev.(type) {
+					case pointer.Event:
+						if e.Kind == pointer.Press {
+							g.jump()
 						}
-						if !hit {
-							g.combo = 0
+					case key.Event:
+						if e.State == key.Press {
+							g.jump()
 						}
 					}
 				}
 
-				// Draw hit ripple
-				if age := gtx.Now.Sub(g.hitFlash); age < 220*time.Millisecond {
-					p := float32(age) / float32(220*time.Millisecond)
-					rr := int(float32(gtx.Dp(34)) * p)
-					cx, cy := int(g.hitX), int(g.hitY)
-					ringCol := th.P.Success
-					ringCol.A = uint8(200 * (1 - p))
-					paint.FillShape(gtx.Ops, ringCol, clip.Stroke{
-						Path:  clip.Ellipse{Min: image.Pt(cx-rr, cy-rr), Max: image.Pt(cx+rr, cy+rr)}.Path(gtx.Ops),
-						Width: 2.5,
-					}.Op())
-				}
+				groundY := int(0.80 * float32(h))
 
-				// Draw orbs
-				for _, o := range g.orbs {
-					cx := int(o.x * float32(w))
-					cy := int(o.y * float32(h))
-					r := gtx.Dp(unit.Dp(o.r))
-					fillCol := th.P.Brand
-					glowCol := th.P.BrandSoft
-					if o.gold {
-						fillCol = th.P.Warn
-						glowCol = th.P.WarnSoft
+				// Scrolling clouds
+				cloudCol := th.P.Line
+				cloudCol.A = 120
+				for ci := 0; ci < 3; ci++ {
+					cx := int(((1.2 - g.groundX*0.35 + float32(ci)*0.38) * float32(w))) % (w + gtx.Dp(60))
+					if cx < -gtx.Dp(40) {
+						cx += w + gtx.Dp(60)
 					}
-					gr := r + gtx.Dp(5)
-					paint.FillShape(gtx.Ops, glowCol, clip.Ellipse{
-						Min: image.Pt(cx-gr, cy-gr),
-						Max: image.Pt(cx+gr, cy+gr),
-					}.Op(gtx.Ops))
-					paint.FillShape(gtx.Ops, fillCol, clip.Ellipse{
-						Min: image.Pt(cx-r, cy-r),
-						Max: image.Pt(cx+r, cy+r),
-					}.Op(gtx.Ops))
-					ir := r / 3
-					paint.FillShape(gtx.Ops, color.NRGBA{R: 255, G: 255, B: 255, A: 140}, clip.Ellipse{
-						Min: image.Pt(cx-ir, cy-ir),
-						Max: image.Pt(cx+ir, cy+ir),
-					}.Op(gtx.Ops))
+					cy := gtx.Dp(unit.Dp(24 + ci*18))
+					off := op.Offset(image.Pt(cx, cy)).Push(gtx.Ops)
+					fillBox(gtx, image.Pt(gtx.Dp(34), gtx.Dp(10)), 5, cloudCol)
+					off.Pop()
 				}
 
-				area.Pop()
+				// Ground line + scrolling pebbles
+				offG := op.Offset(image.Pt(0, groundY)).Push(gtx.Ops)
+				fillBox(gtx, image.Pt(w, gtx.Dp(1.5)), 0, th.P.Muted)
+				offG.Pop()
+
+				for pi := 0; pi < 10; pi++ {
+					px := int(((float32(pi)*0.12 - g.groundX) * float32(w))) % w
+					if px < 0 {
+						px += w
+					}
+					py := groundY + gtx.Dp(unit.Dp(5+(pi%3)*4))
+					offP := op.Offset(image.Pt(px, py)).Push(gtx.Ops)
+					fillBox(gtx, image.Pt(gtx.Dp(unit.Dp(6+(pi%2)*5)), gtx.Dp(2)), 1, th.P.Faint)
+					offP.Pop()
+				}
+
+				// Draw cacti obstacles
+				for _, c := range g.cacti {
+					cx := int(c.x * float32(w))
+					cw := int(c.w * float32(w))
+					ch := int(c.h * float32(h))
+					cy := groundY - ch
+					drawCactus := func(x, y, bw, bh int) {
+						stemW := bw * 45 / 100
+						if stemW < gtx.Dp(6) {
+							stemW = gtx.Dp(6)
+						}
+						stemX := x + (bw-stemW)/2
+						off := op.Offset(image.Pt(stemX, y)).Push(gtx.Ops)
+						fillBox(gtx, image.Pt(stemW, bh), 3, th.P.Success)
+						off.Pop()
+						// Left & right cactus arms
+						armW := stemW * 65 / 100
+						if armW < gtx.Dp(3) {
+							armW = gtx.Dp(3)
+						}
+						offL := op.Offset(image.Pt(x, y+bh*30/100)).Push(gtx.Ops)
+						fillBox(gtx, image.Pt(bw/2, armW), 2, th.P.Success)
+						offL.Pop()
+						offR := op.Offset(image.Pt(stemX, y+bh*45/100)).Push(gtx.Ops)
+						fillBox(gtx, image.Pt(bw/2, armW), 2, th.P.Success)
+						offR.Pop()
+					}
+					if c.double {
+						half := cw / 2
+						drawCactus(cx, cy, half, ch)
+						drawCactus(cx+half+gtx.Dp(2), cy+ch/6, half, ch*5/6)
+					} else {
+						drawCactus(cx, cy, cw, ch)
+					}
+				}
+
+				// Draw pixel-style Dino
+				dx := int(0.16 * float32(w))
+				dinoHpx := int(0.20 * float32(h))
+				dinoWpx := int(0.075 * float32(w))
+				if dinoWpx < gtx.Dp(22) {
+					dinoWpx = gtx.Dp(22)
+				}
+				dy := groundY - dinoHpx - int(g.dinoY*float32(h))
+				dinoCol := th.P.Text
+				if g.gameOver {
+					dinoCol = th.P.Danger
+				}
+
+				// Head
+				offHead := op.Offset(image.Pt(dx+dinoWpx*35/100, dy)).Push(gtx.Ops)
+				fillBox(gtx, image.Pt(dinoWpx*65/100, dinoHpx*36/100), 3, dinoCol)
+				offHead.Pop()
+				// Eye
+				offEye := op.Offset(image.Pt(dx+dinoWpx*54/100, dy+dinoHpx*10/100)).Push(gtx.Ops)
+				fillBox(gtx, image.Pt(gtx.Dp(3), gtx.Dp(3)), 1, th.P.Surface2)
+				offEye.Pop()
+				// Torso + Tail
+				offBody := op.Offset(image.Pt(dx+dinoWpx*12/100, dy+dinoHpx*34/100)).Push(gtx.Ops)
+				fillBox(gtx, image.Pt(dinoWpx*58/100, dinoHpx*42/100), 3, dinoCol)
+				offBody.Pop()
+				offTail := op.Offset(image.Pt(dx, dy+dinoHpx*42/100)).Push(gtx.Ops)
+				fillBox(gtx, image.Pt(dinoWpx*22/100, dinoHpx*22/100), 2, dinoCol)
+				offTail.Pop()
+
+				// Alternating running legs
+				legStep := g.started && !g.gameOver && g.dinoY <= 0.01 && (g.score/2)%2 == 0
+				l1H, l2H := dinoHpx*24/100, dinoHpx*24/100
+				if legStep {
+					l2H = dinoHpx * 14 / 100
+				} else if g.started && !g.gameOver && g.dinoY <= 0.01 {
+					l1H = dinoHpx * 14 / 100
+				}
+				offL1 := op.Offset(image.Pt(dx+dinoWpx*20/100, dy+dinoHpx*76/100)).Push(gtx.Ops)
+				fillBox(gtx, image.Pt(gtx.Dp(4), l1H), 1, dinoCol)
+				offL1.Pop()
+				offL2 := op.Offset(image.Pt(dx+dinoWpx*50/100, dy+dinoHpx*76/100)).Push(gtx.Ops)
+				fillBox(gtx, image.Pt(gtx.Dp(4), l2H), 1, dinoCol)
+				offL2.Pop()
+
+				// Compact non-stretching centered prompt pill at top-center
+				if !g.started || g.gameOver {
+					msg := "Tap or Space to jump!"
+					fg := th.P.Text
+					if g.gameOver {
+						msg = fmt.Sprintf("Game Over (%d) · Tap to retry", g.score)
+						fg = th.P.Danger
+					}
+					bg := th.P.Bg
+					bg.A = 225
+					layout.N.Layout(
+						layout.Context{Ops: gtx.Ops, Now: gtx.Now, Metric: gtx.Metric, Constraints: layout.Constraints{Max: arena}},
+						func(gtx layout.Context) layout.Dimensions {
+							return layout.Inset{Top: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								gtx.Constraints.Min = image.Point{}
+								return layout.Background{}.Layout(gtx,
+									func(gtx layout.Context) layout.Dimensions {
+										fillBox(gtx, gtx.Constraints.Min, 14, bg)
+										strokeBox(gtx, gtx.Constraints.Min, 14, th.P.Line, 1)
+										return layout.Dimensions{Size: gtx.Constraints.Min}
+									},
+									func(gtx layout.Context) layout.Dimensions {
+										return layout.Inset{Top: 6, Bottom: 6, Left: 12, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+											l := material.Caption(th.Mat, msg)
+											l.Color = fg
+											l.Font.Weight = font.SemiBold
+											return l.Layout(gtx)
+										})
+									},
+								)
+							})
+						},
+					)
+				}
+
+				cl.Pop()
 				return layout.Dimensions{Size: arena}
-			}),
-			layout.Rigid(layout.Spacer{Height: 8}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.Caption(gtx, "Tap floating orbs while the server wakes up! Gold = 3x points.")
 			}),
 		)
 	})
