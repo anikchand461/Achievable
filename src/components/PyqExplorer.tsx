@@ -703,23 +703,23 @@ export function PyqExplorer() {
                       )}
 
                       <div className="flex items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => openRemotePaper(paper)}
-                          className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
-                        >
-                          <span>Open PYQ</span>
-                        </button>
                         <a
                           href={paper.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`Open ${paper.subject} PDF in new tab`}
-                          className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground"
+                          className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
                         >
-                          <span>PDF</span>
+                          <span>Open PYQ</span>
                           <ArrowUpRight className="h-3.5 w-3.5" />
                         </a>
+                        <button
+                          type="button"
+                          onClick={() => openRemotePaper(paper)}
+                          className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <PenTool className="h-3 w-3" />
+                          <span>Notes</span>
+                        </button>
                       </div>
                     </div>
                   </div>

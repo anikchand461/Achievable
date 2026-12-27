@@ -103,7 +103,7 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
       "gajendra-purohit-maths",
       "pw-semester-wallah",
       "nptel-swayam-moocs",
-      "makaut-pyqs",
+      "makaut-pyq-archive",
     ],
   },
   EE: {
@@ -118,7 +118,7 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
       "gajendra-purohit-maths",
       "pw-semester-wallah",
       "nptel-swayam-moocs",
-      "makaut-pyqs",
+      "makaut-pyq-archive",
     ],
   },
   ME: {
@@ -132,7 +132,7 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
       "gajendra-purohit-maths",
       "pw-semester-wallah",
       "nptel-swayam-moocs",
-      "makaut-pyqs",
+      "makaut-pyq-archive",
     ],
   },
   CE: {
@@ -146,7 +146,7 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
       "tikles-academy-core",
       "gajendra-purohit-maths",
       "nptel-swayam-moocs",
-      "makaut-pyqs",
+      "makaut-pyq-archive",
     ],
   },
 };

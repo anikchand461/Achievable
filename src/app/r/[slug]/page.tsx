@@ -49,7 +49,9 @@ export default async function ResourceDetailPage({
   return (
     <div
       className={`mx-auto px-4 py-10 sm:px-6 space-y-12 ${
-        resource.embedPlaylistId || resource.slug === "makaut-pyqs"
+        resource.embedPlaylistId ||
+        (resource.playlists && resource.playlists.length > 0) ||
+        resource.slug === "makaut-pyq-archive"
           ? "max-w-7xl"
           : "max-w-4xl"
       }`}
@@ -101,13 +103,13 @@ export default async function ResourceDetailPage({
             </p>
           </div>
 
-          {resource.embedPlaylistId ? (
+          {resource.embedPlaylistId || (resource.playlists && resource.playlists.length > 0) ? (
             <LectureWorkspace
               playlistId={resource.embedPlaylistId}
               title={resource.title}
               playlists={resource.playlists}
             />
-          ) : resource.slug === "makaut-pyqs" ? (
+          ) : resource.slug === "makaut-pyq-archive" ? (
             <PyqExplorer />
           ) : (
             <ResourcePreviewSvg

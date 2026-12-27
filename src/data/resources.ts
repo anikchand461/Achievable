@@ -4,7 +4,9 @@ export type ResourceLevel = "Beginner" | "Intermediate" | "Advanced";
 
 export interface PlaylistOption {
   label: string;
-  playlistId: string;
+  playlistId?: string;
+  url?: string;
+  branches?: string[];
 }
 
 export interface Resource {
@@ -828,15 +830,51 @@ export const RESOURCES: Resource[] = [
     pricing: "Free",
     embedPlaylistId: "PLxCzCOWd7aiGz9donHRrE9I3Mwn6XdP8p",
     playlists: [
-      { label: "Operating Systems", playlistId: "PLxCzCOWd7aiGz9donHRrE9I3Mwn6XdP8p" },
-      { label: "DBMS", playlistId: "PLxCzCOWd7aiFAN6I8CuViBuCdJgiOkT2Y" },
-      { label: "Computer Networks", playlistId: "PLxCzCOWd7aiGFBD2-2joCpWOLUrDLvVV_" },
-      { label: "TOC / FLAT", playlistId: "PLxCzCOWd7aiFM9Lj5G9G_76adtyb4ef7i" },
-      { label: "Compiler Design", playlistId: "PLxCzCOWd7aiEKtKSIHYusizkESC42diyc" },
-      { label: "DAA", playlistId: "PLxCzCOWd7aiHcmS4i14bI0VrMbZTUvlTa" },
-      { label: "COA", playlistId: "PLxCzCOWd7aiHMonh3G6QNKq53C6oNXGrX" },
-      { label: "Software Engineering", playlistId: "PLxCzCOWd7aiEed7SKZBnC6ypFDWYLRvB2" },
-      { label: "Discrete Mathematics", playlistId: "PLxCzCOWd7aiH2wwES9vPWsEL6ipTaUSl3" },
+      {
+        label: "Operating Systems",
+        playlistId: "PLxCzCOWd7aiGz9donHRrE9I3Mwn6XdP8p",
+        branches: ["CSE", "IT", "AIML"],
+      },
+      {
+        label: "DBMS",
+        playlistId: "PLxCzCOWd7aiFAN6I8CuViBuCdJgiOkT2Y",
+        branches: ["CSE", "IT", "AIML"],
+      },
+      {
+        label: "Computer Networks",
+        playlistId: "PLxCzCOWd7aiGFBD2-2joCpWOLUrDLvVV_",
+        branches: ["CSE", "IT", "AIML", "ECE"],
+      },
+      {
+        label: "TOC / FLAT",
+        playlistId: "PLxCzCOWd7aiFM9Lj5G9G_76adtyb4ef7i",
+        branches: ["CSE", "IT"],
+      },
+      {
+        label: "Compiler Design",
+        playlistId: "PLxCzCOWd7aiEKtKSIHYusizkESC42diyc",
+        branches: ["CSE", "IT"],
+      },
+      {
+        label: "DAA (Algorithms)",
+        playlistId: "PLxCzCOWd7aiHcmS4i14bI0VrMbZTUvlTa",
+        branches: ["CSE", "IT", "AIML"],
+      },
+      {
+        label: "COA (Computer Architecture)",
+        playlistId: "PLxCzCOWd7aiHMonh3G6QNKq53C6oNXGrX",
+        branches: ["CSE", "IT", "ECE", "EE"],
+      },
+      {
+        label: "Software Engineering",
+        playlistId: "PLxCzCOWd7aiEed7SKZBnC6ypFDWYLRvB2",
+        branches: ["CSE", "IT"],
+      },
+      {
+        label: "Discrete Mathematics",
+        playlistId: "PLxCzCOWd7aiH2wwES9vPWsEL6ipTaUSl3",
+        branches: ["CSE", "IT", "AIML", "ECE"],
+      },
     ],
     summary:
       "Fast, exam-oriented video playlists for OS, DBMS, Computer Networks, TOC/FLAT, Compiler Design, COA, DAA, SE, and Discrete Math.",
@@ -857,7 +895,31 @@ export const RESOURCES: Resource[] = [
     pricing: "Free",
     embedPlaylistId: "PLxgZQoSe9cg0df_GxVjz3DD_Gck5tMXAd",
     playlists: [
-      { label: "C++ & DSA Foundation", playlistId: "PLxgZQoSe9cg0df_GxVjz3DD_Gck5tMXAd" },
+      {
+        label: "C++ & DSA Foundation Course",
+        playlistId: "PLxgZQoSe9cg0df_GxVjz3DD_Gck5tMXAd",
+        branches: ["CSE", "IT", "AIML"],
+      },
+      {
+        label: "Engineering Mathematics (Semester Revision)",
+        url: "https://www.youtube.com/@BTech_bypw/search?query=Engineering+Mathematics",
+        branches: ["CSE", "IT", "AIML", "ECE", "EE", "ME", "CE", "CHE"],
+      },
+      {
+        label: "Fundamentals of Electronics Engineering",
+        url: "https://www.youtube.com/@BTech_bypw/search?query=Electronics",
+        branches: ["ECE", "EE", "CSE", "IT"],
+      },
+      {
+        label: "Engineering Physics & Electrical Basics",
+        url: "https://www.youtube.com/@BTech_bypw/search?query=Physics",
+        branches: ["EE", "ECE", "ME", "CE", "CHE"],
+      },
+      {
+        label: "Programming Languages One-Shot",
+        url: "https://www.youtube.com/@BTech_bypw/search?query=Programming",
+        branches: ["CSE", "IT", "AIML", "ECE"],
+      },
     ],
     summary:
       "Physics Wallah B.Tech & Semester Wallah playlists covering C++, DSA, Engineering Mathematics, Physics, and university exam one-shots.",
@@ -876,6 +938,28 @@ export const RESOURCES: Resource[] = [
     shelf: "hit-makaut",
     type: "Course",
     pricing: "Free",
+    playlists: [
+      {
+        label: "Engineering Mathematics I, II & III",
+        url: "https://www.youtube.com/@gajendrapurohit/search?query=Engineering+Mathematics",
+        branches: ["CSE", "IT", "AIML", "ECE", "EE", "ME", "CE", "CHE"],
+      },
+      {
+        label: "Linear Algebra & Matrices",
+        url: "https://www.youtube.com/@gajendrapurohit/search?query=Linear+Algebra",
+        branches: ["CSE", "IT", "AIML", "ECE", "EE", "ME", "CE"],
+      },
+      {
+        label: "Discrete Mathematics",
+        url: "https://www.youtube.com/@gajendrapurohit/search?query=Discrete+Mathematics",
+        branches: ["CSE", "IT", "AIML"],
+      },
+      {
+        label: "Probability & Statistics",
+        url: "https://www.youtube.com/@gajendrapurohit/search?query=Probability+and+Statistics",
+        branches: ["CSE", "IT", "AIML", "ECE", "EE", "CHE"],
+      },
+    ],
     summary:
       "Complete Engineering Mathematics I, II & III, Linear Algebra, Calculus, Differential Equations, Probability, and Discrete Maths.",
     review:
@@ -895,8 +979,21 @@ export const RESOURCES: Resource[] = [
     pricing: "Free",
     embedPlaylistId: "PLbFCE9PA9MyRmHO8IKlgVjISXG6uHtNk3",
     playlists: [
-      { label: "Surveying (CE)", playlistId: "PLbFCE9PA9MyRmHO8IKlgVjISXG6uHtNk3" },
-      { label: "Engineering Geology", playlistId: "PLdM-WZokR4tZoAqn1B6Py_cYYnQ78lQS3" },
+      {
+        label: "Surveying (Civil Engineering)",
+        playlistId: "PLbFCE9PA9MyRmHO8IKlgVjISXG6uHtNk3",
+        branches: ["CE"],
+      },
+      {
+        label: "Engineering Geology",
+        playlistId: "PLdM-WZokR4tZoAqn1B6Py_cYYnQ78lQS3",
+        branches: ["CE"],
+      },
+      {
+        label: "Engineering Mathematics & Matrices",
+        url: "https://www.youtube.com/@BhagwanSinghVishwakarma/playlists",
+        branches: ["CSE", "IT", "AIML", "ECE", "EE", "ME", "CE", "CHE"],
+      },
     ],
     summary:
       "Step-by-step university Engineering Mathematics & core subject playlists (Matrices, Calculus, Numerical Methods, Civil & Core).",
@@ -917,7 +1014,11 @@ export const RESOURCES: Resource[] = [
     pricing: "Free",
     embedPlaylistId: "PLBlnK6fEyqRjMH3mWf6kwqiTbT798eAOm",
     playlists: [
-      { label: "Digital Electronics (202 Lectures)", playlistId: "PLBlnK6fEyqRjMH3mWf6kwqiTbT798eAOm" },
+      {
+        label: "Digital Electronics (202 Lectures)",
+        playlistId: "PLBlnK6fEyqRjMH3mWf6kwqiTbT798eAOm",
+        branches: ["ECE", "EE", "CSE", "IT"],
+      },
     ],
     summary:
       "Complete Digital Logic Design & Digital Electronics lecture series for ECE, EE, and CSE semester exams and GATE.",
@@ -938,8 +1039,16 @@ export const RESOURCES: Resource[] = [
     pricing: "Free",
     embedPlaylistId: "PLDN15nk5uLiAyM7MbRBF1eIFC8y5vMRxI",
     playlists: [
-      { label: "Engineering Mechanics (ME/CE)", playlistId: "PLDN15nk5uLiAyM7MbRBF1eIFC8y5vMRxI" },
-      { label: "Basic Electrical Engg (EE/ECE)", playlistId: "PLDN15nk5uLiCSOqr7-rUz6-GtdTAjlvul" },
+      {
+        label: "Engineering Mechanics (ME / CE)",
+        playlistId: "PLDN15nk5uLiAyM7MbRBF1eIFC8y5vMRxI",
+        branches: ["ME", "CE"],
+      },
+      {
+        label: "Basic Electrical Engineering (EE / ECE / 1st Yr)",
+        playlistId: "PLDN15nk5uLiCSOqr7-rUz6-GtdTAjlvul",
+        branches: ["EE", "ECE", "CSE", "IT", "ME", "CE", "CHE"],
+      },
     ],
     summary:
       "Popular Indian B.Tech playlists for Engineering Mechanics, Basic Electrical Engineering, and 1st/2nd-year core subjects.",
