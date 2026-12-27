@@ -39,6 +39,12 @@ interface DbUserRow {
   last_login_at: string;
 }
 
+function toIsoString(val: unknown): string {
+  if (val instanceof Date) return val.toISOString();
+  const d = new Date(String(val));
+  return Number.isNaN(d.getTime()) ? String(val) : d.toISOString();
+}
+
 function mapRow(row: DbUserRow): TrackedUser {
   return {
     id: row.id,
@@ -52,8 +58,8 @@ function mapRow(row: DbUserRow): TrackedUser {
     rollNumber: row.roll_number ?? undefined,
     verificationStatus: row.verification_status ?? "unverified",
     loginCount: row.login_count ?? 1,
-    firstLoginAt: String(row.first_login_at),
-    lastLoginAt: String(row.last_login_at),
+    firstLoginAt: toIsoString(row.first_login_at),
+    lastLoginAt: toIsoString(row.last_login_at),
   };
 }
 

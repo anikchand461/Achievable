@@ -17,6 +17,22 @@ function formatDuration(totalSeconds?: number): string {
   return remMins > 0 ? `${hrs}h ${remMins}m` : `${hrs}h`;
 }
 
+function formatLocalDateTime(value?: string): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) {
+    return value.slice(0, 16).replace("T", " ");
+  }
+  return d.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
 export function AdminClient() {
   const [submissions, setSubmissions] = useState<StoredSubmission[]>([]);
   const [users, setUsers] = useState<TrackedUser[]>([]);
@@ -345,7 +361,7 @@ export function AdminClient() {
                       {formatDuration(u.activeSeconds)}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
-                      {(u.lastActiveAt ?? u.lastLoginAt).slice(0, 16).replace("T", " ")}
+                      {formatLocalDateTime(u.lastActiveAt ?? u.lastLoginAt)}
                     </td>
                     <td className="px-4 py-3 text-xs">
                       <div className="flex items-center gap-1.5">
