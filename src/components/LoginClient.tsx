@@ -1,15 +1,91 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { signIn, signOut, useSession } from "@/components/AuthProvider";
 import Link from "next/link";
-import { AlertCircle, Lock, LogOut, ShieldCheck } from "lucide-react";
+import {
+  AlertCircle,
+  BookmarkCheck,
+  GraduationCap,
+  Lock,
+  LogOut,
+  ShieldCheck,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
+
+const NEXT_CONTEXT_MAP: Record<
+  string,
+  { badge: string; title: string; subtitle: string }
+> = {
+  "/campus": {
+    badge: "Campus Hub",
+    title: "Unlock your Campus Hub",
+    subtitle:
+      "Sign in with Google to access MAKAUT/HIT PYQs, MAR activity tracker, and your study timer.",
+  },
+  "/hackathons": {
+    badge: "Live Hackathons",
+    title: "Never miss a hackathon deadline",
+    subtitle:
+      "Sign in to browse live hackathons, closing-soon alerts, and student competitions.",
+  },
+  "/saved": {
+    badge: "Saved Library",
+    title: "Sync your saved resources",
+    subtitle:
+      "Sign in to access your bookmarked courses, sheets, and paths across web and Android.",
+  },
+  "/submit": {
+    badge: "Community Picks",
+    title: "Share a resource with students",
+    subtitle:
+      "Sign in with Google to submit a course, paper, or developer tool for review.",
+  },
+  "/this-week": {
+    badge: "Fresh Picks",
+    title: "See what was added this week",
+    subtitle:
+      "Sign in to explore the latest hand-reviewed resources and weekly updates.",
+  },
+  "/news": {
+    badge: "Tech Feed",
+    title: "Open the live developer feed",
+    subtitle:
+      "Sign in to read curated stories from Hacker News, Dev.to, and Lobsters in one place.",
+  },
+};
+
+const UNLOCK_PERKS = [
+  {
+    icon: GraduationCap,
+    title: "Campus Hub & PYQs",
+    desc: "Semester question papers, MAR tracker, and SGPA tools.",
+  },
+  {
+    icon: BookmarkCheck,
+    title: "Synced Bookmarks",
+    desc: "Save courses and roadmaps across web and Android.",
+  },
+  {
+    icon: Trophy,
+    title: "Hackathons & Alerts",
+    desc: "Live competitions, closing-soon reminders, and tech feed.",
+  },
+] as const;
+
+const emptySubscribe = () => () => {};
 
 export function LoginClient({ configured }: { configured: boolean }) {
   const { data: session, status } = useSession();
   const [backendOAuthConfigured, setBackendOAuthConfigured] = useState<
     boolean | null
   >(configured ? true : null);
+  const searchString = useSyncExternalStore(
+    emptySubscribe,
+    () => window.location.search,
+    () => ""
+  );
 
   useEffect(() => {
     if (configured) return;
@@ -69,23 +145,57 @@ export function LoginClient({ configured }: { configured: boolean }) {
     );
   }
 
-  const isBlocked =
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("error") === "blocked";
+  const searchParams = new URLSearchParams(searchString);
+  const nextPath = searchParams.get("next");
+  const isBlocked = searchParams.get("error") === "blocked";
+
+  const contextKey = nextPath
+    ? Object.keys(NEXT_CONTEXT_MAP).find((prefix) =>
+        nextPath.startsWith(prefix)
+      )
+    : undefined;
+  const contextCopy = contextKey ? NEXT_CONTEXT_MAP[contextKey] : null;
 
   return (
-    <div className="hero-surface rounded-3xl p-8 sm:p-9 space-y-6">
+    <div className="hero-surface rounded-3xl p-6 sm:p-9 space-y-6">
       <div className="space-y-2.5 text-center">
         <div className="mx-auto inline-flex items-center gap-1.5 rounded-full bg-honey-soft px-3 py-1 text-xs font-medium text-honey-text">
-          <Lock className="h-3.5 w-3.5" />
-          <span>Curated student workspace</span>
+          {contextCopy ? (
+            <Sparkles className="h-3.5 w-3.5" />
+          ) : (
+            <Lock className="h-3.5 w-3.5" />
+          )}
+          <span>{contextCopy?.badge ?? "Curated student workspace"}</span>
         </div>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Sign in to CampusHive
+          {contextCopy?.title ?? "Sign in to CampusHive"}
         </h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Use your Google account to access CampusHive and sync your activity.
+          {contextCopy?.subtitle ??
+            "Use your Google account to unlock Campus Hub, sync bookmarks, and track your prep."}
         </p>
+      </div>
+
+      {/* What you unlock strip */}
+      <div className="grid gap-2.5 rounded-2xl border border-line bg-surface/65 p-3.5 sm:p-4">
+        {UNLOCK_PERKS.map((perk) => {
+          const Icon = perk.icon;
+          return (
+            <div key={perk.title} className="flex items-start gap-3 text-left">
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-500/12 text-indigo-600 dark:text-indigo-300 ring-1 ring-indigo-500/20">
+                <Icon className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-foreground sm:text-[13px]">
+                  {perk.title}
+                </div>
+                <div className="text-[11.5px] leading-snug text-muted-foreground">
+                  {perk.desc}
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {backendOAuthConfigured === false && (
@@ -131,6 +241,13 @@ export function LoginClient({ configured }: { configured: boolean }) {
         </svg>
         <span>Continue with Google</span>
       </button>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11.5px] text-muted-foreground">
+        <span>Free for students · No spam</span>
+        <Link href="/explore" className="font-medium text-brand-text hover:underline">
+          Browse free resources →
+        </Link>
+      </div>
     </div>
   );
 }

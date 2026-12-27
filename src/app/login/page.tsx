@@ -13,7 +13,7 @@ export default function LoginPage() {
   );
 
   return (
-    <div className="mx-auto max-w-md space-y-6 px-4 py-16 sm:px-6">
+    <div className="mx-auto max-w-lg space-y-6 px-4 py-10 sm:px-6 sm:py-16">
       <LoginClient configured={configured} />
       <AppDownload variant="compact" />
     </div>

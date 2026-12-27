@@ -412,7 +412,7 @@ export function SiteHeader() {
                 {pathname !== "/login" && (
                   <Link
                     href="/login"
-                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-background/60 px-2.5 sm:px-3.5 text-xs sm:text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
+                    className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-indigo-500/40 bg-indigo-500/12 px-3 sm:px-3.5 text-xs sm:text-[13px] font-medium text-indigo-600 dark:text-indigo-300 hover:bg-indigo-500/20 hover:border-indigo-500/60 transition-colors"
                   >
                     <LogIn className="h-3.5 w-3.5" />
                     <span>Sign in</span>

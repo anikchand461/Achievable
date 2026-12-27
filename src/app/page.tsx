@@ -18,6 +18,7 @@ import {
 } from "@/components/AchiMotionSections";
 import { StackConstellationSection } from "@/components/StackConstellationSection";
 import { FaqSection } from "@/components/FaqSection";
+import { GuestUnlockBanner } from "@/components/GuestUnlockBanner";
 import { WelcomeLoginBanner } from "@/components/WelcomeLoginBanner";
 import { AppDownload } from "@/components/AppDownload";
 
@@ -79,6 +80,9 @@ export default function HomePage() {
 
       {/* Animated First-Login Welcome Banner */}
       <WelcomeLoginBanner />
+
+      {/* Unauthenticated Visitor Unlock Banner */}
+      <GuestUnlockBanner />
 
       {/* Stack Marquee */}
       <StackMarquee />
