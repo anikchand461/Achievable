@@ -9,6 +9,7 @@ type Resource struct {
 	Shelf      string
 	Type       string
 	Pricing    string
+	Level      string
 	Summary    string
 	Review     string
 	Score      int
@@ -689,10 +690,119 @@ var Resources = []Resource{
 		Shelf: "hit-makaut",
 		Type: "Course",
 		Pricing: "Free",
+		Level: "Beginner",
 		Summary: "Fast, exam-oriented video playlists for OS, DBMS, Computer Networks, TOC/FLAT, and Compiler Design.",
 		Review: "Go-to revision resource for MAKAUT semester exams and placement technical rounds when you need concepts explained clearly in short videos.",
 		Score: 8,
 		Tags: []string{"OS", "DBMS", "CN", "FLAT", "MAKAUT"},
 		AddedAt: "2026-12-16",
 	},
+	{
+		Slug: "apna-college-dsa",
+		Title: "Apna College — C++ & Java DSA + Web Dev",
+		URL: "https://www.youtube.com/@ApnaCollegeOfficial",
+		Domain: "youtube.com",
+		Shelf: "dsa",
+		Type: "Course",
+		Pricing: "Free",
+		Level: "Beginner",
+		Summary: "Beginner-friendly Hindi/English playlists covering C++, Java, DSA, and full-stack web development from scratch.",
+		Review: "Clear step-by-step explanations tailored for Indian engineering students starting from zero.",
+		Score: 8,
+		Tags: []string{"DSA", "C++", "Java", "Beginner"},
+		AddedAt: "2026-12-25",
+		IsThisWeek: true,
+	},
+	{
+		Slug: "campusx-ml",
+		Title: "CampusX — 100 Days of ML & Deep Learning",
+		URL: "https://www.youtube.com/@campusx-official",
+		Domain: "youtube.com",
+		Shelf: "ai-ml",
+		Type: "Course",
+		Pricing: "Free",
+		Level: "Intermediate",
+		Summary: "Intuitive math-first Machine Learning, Deep Learning, and GenAI engineering playlists in Hindi/English.",
+		Review: "One of the clearest practical ML series for building intuition around math, scikit-learn, and transformers.",
+		Score: 9,
+		Tags: []string{"Machine Learning", "Deep Learning", "Python"},
+		AddedAt: "2026-12-25",
+		IsThisWeek: true,
+	},
+	{
+		Slug: "chai-aur-code",
+		Title: "Chai aur Code — JS, React & Backend",
+		URL: "https://www.youtube.com/@chaiaurcode",
+		Domain: "youtube.com",
+		Shelf: "frontend",
+		Type: "Course",
+		Pricing: "Free",
+		Level: "Intermediate",
+		Summary: "Production-focused JavaScript, React, Next.js, and Node.js backend tutorials by Hitesh Choudhary.",
+		Review: "Great for bridging the gap between syntax tutorials and real-world full-stack architecture.",
+		Score: 9,
+		Tags: []string{"JavaScript", "React", "Backend"},
+		AddedAt: "2026-12-25",
+		IsThisWeek: true,
+	},
+	{
+		Slug: "swayam-plus",
+		Title: "SWAYAM Plus (Ministry of Education)",
+		URL: "https://swayam-plus.swayam2.ac.in/",
+		Domain: "swayam-plus.swayam2.ac.in",
+		Shelf: "cs-core",
+		Type: "Course",
+		Pricing: "Free",
+		Level: "Beginner",
+		Summary: "Industry-aligned credit-eligible courses in AI, Manufacturing, FinTech, and Core Engineering.",
+		Review: "Official Govt. of India initiative offering free structured courses with optional low-cost certification.",
+		Score: 8,
+		Tags: []string{"MOOC", "Credits", "India"},
+		AddedAt: "2026-12-25",
+	},
+	{
+		Slug: "infosys-springboard",
+		Title: "Infosys Springboard",
+		URL: "https://infyspringboard.onwingspan.com/",
+		Domain: "infyspringboard.onwingspan.com",
+		Shelf: "jobs-interviews",
+		Type: "Course",
+		Pricing: "Free",
+		Level: "Beginner",
+		Summary: "Free corporate-grade courses and certifications in Python, Java, Cloud, Agile, and Data Science.",
+		Review: "Useful for building verified certificates and preparing for service-based and product-based tech roles.",
+		Score: 8,
+		Tags: []string{"Certifications", "Python", "Cloud"},
+		AddedAt: "2026-12-25",
+	},
+	{
+		Slug: "futureskills-prime",
+		Title: "FutureSkills Prime (NASSCOM & MeitY)",
+		URL: "https://www.futureskillsprime.in/",
+		Domain: "futureskillsprime.in",
+		Shelf: "ai-engineering",
+		Type: "Course",
+		Pricing: "Free",
+		Level: "Intermediate",
+		Summary: "NASSCOM & MeitY digital skilling platform for AI, Cybersecurity, Cloud Computing, and Big Data.",
+		Review: "Recognized industry badges and structured pathways backed by Indian IT industry standards.",
+		Score: 8,
+		Tags: []string{"NASSCOM", "AI", "Cybersecurity"},
+		AddedAt: "2026-12-25",
+	},
+}
+
+// EffectiveLevel returns the resource's difficulty level, defaulting sensibly if unset.
+func EffectiveLevel(r Resource) string {
+	if r.Level != "" {
+		return r.Level
+	}
+	switch r.Shelf {
+	case "system-design", "ai-engineering", "security", "cloud-devops":
+		return "Advanced"
+	case "dsa", "backend", "frontend", "ai-ml", "data", "mobile":
+		return "Intermediate"
+	default:
+		return "Beginner"
+	}
 }

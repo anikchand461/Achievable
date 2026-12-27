@@ -28,6 +28,26 @@ func OpenURL(rawURL string) error {
 	return cmd.Start()
 }
 
+// OpenInApp opens the given URL in the host OS's default browser on desktop.
+func OpenInApp(rawURL string) error {
+	return OpenURL(rawURL)
+}
+
+// HasEmbeddedWebView reports whether the platform supports an embedded WebView frame.
+func HasEmbeddedWebView() bool { return false }
+
+// ShowEmbeddedWebView is a no-op on desktop platforms.
+func ShowEmbeddedWebView(_ string, _, _, _, _ int) bool { return false }
+
+// HideEmbeddedWebView is a no-op on desktop platforms.
+func HideEmbeddedWebView() {}
+
+// WebViewGoBack is a no-op on desktop platforms.
+func WebViewGoBack() bool { return false }
+
+// WebViewHeader is a no-op on desktop platforms.
+func WebViewHeader() string { return "" }
+
 // ProductionBackendURL can be set at build time via:
 // -ldflags "-X campushive/mobile/internal/platform.ProductionBackendURL=https://your-backend.com"
 var ProductionBackendURL = ""

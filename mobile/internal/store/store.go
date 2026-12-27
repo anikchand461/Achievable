@@ -25,9 +25,11 @@ type AppState struct {
 	DarkMode        bool      `json:"darkMode"`
 	ThemePreset     string    `json:"themePreset"`
 	LastUpdateCheck int64     `json:"lastUpdateCheck,omitempty"`
-	SavedSlugs      []string  `json:"savedSlugs"`
-	MarChecked   []string  `json:"marChecked"`
-	CgpaRows     []CgpaRow `json:"cgpaRows"`
+	SavedSlugs        []string  `json:"savedSlugs"`
+	MarChecked        []string  `json:"marChecked"`
+	PathStepsDone     []string  `json:"pathStepsDone,omitempty"`
+	ResearchStepsDone []string  `json:"researchStepsDone,omitempty"`
+	CgpaRows          []CgpaRow `json:"cgpaRows"`
 
 	// Stale-while-revalidate offline cache
 	CachedPyqs       []api.PyqPaper    `json:"cachedPyqs,omitempty"`
@@ -89,6 +91,8 @@ func Load() *Store {
 			s.state.LastUpdateCheck = loaded.LastUpdateCheck
 			s.state.SavedSlugs = loaded.SavedSlugs
 			s.state.MarChecked = loaded.MarChecked
+			s.state.PathStepsDone = loaded.PathStepsDone
+			s.state.ResearchStepsDone = loaded.ResearchStepsDone
 			if len(loaded.CgpaRows) > 0 {
 				s.state.CgpaRows = loaded.CgpaRows
 			}
@@ -114,6 +118,8 @@ func (s *Store) Get() AppState {
 	cp := s.state
 	cp.SavedSlugs = append([]string(nil), s.state.SavedSlugs...)
 	cp.MarChecked = append([]string(nil), s.state.MarChecked...)
+	cp.PathStepsDone = append([]string(nil), s.state.PathStepsDone...)
+	cp.ResearchStepsDone = append([]string(nil), s.state.ResearchStepsDone...)
 	cp.CgpaRows = append([]CgpaRow(nil), s.state.CgpaRows...)
 	cp.CachedPyqs = append([]api.PyqPaper(nil), s.state.CachedPyqs...)
 	cp.CachedHackathons = append([]api.Hackathon(nil), s.state.CachedHackathons...)
@@ -210,10 +216,8 @@ func (s *Store) ClearSaved() {
 	s.saveLocked()
 }
 
-func (s *Store) IsMarChecked(id string) bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	for _, x := range s.state.MarChecked {
+func hasStringID(slice []string, id string) bool {
+	for _, x := range slice {
 		if x == id {
 			return true
 		}
@@ -221,18 +225,56 @@ func (s *Store) IsMarChecked(id string) bool {
 	return false
 }
 
+func toggleStringID(slice []string, id string) ([]string, bool) {
+	for i, x := range slice {
+		if x == id {
+			return append(slice[:i], slice[i+1:]...), false
+		}
+	}
+	return append(slice, id), true
+}
+
+func (s *Store) IsMarChecked(id string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return hasStringID(s.state.MarChecked, id)
+}
+
 func (s *Store) ToggleMar(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for i, x := range s.state.MarChecked {
-		if x == id {
-			s.state.MarChecked = append(s.state.MarChecked[:i], s.state.MarChecked[i+1:]...)
-			s.saveLocked()
-			return
-		}
-	}
-	s.state.MarChecked = append(s.state.MarChecked, id)
+	s.state.MarChecked, _ = toggleStringID(s.state.MarChecked, id)
 	s.saveLocked()
+}
+
+func (s *Store) IsPathStepDone(id string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return hasStringID(s.state.PathStepsDone, id)
+}
+
+func (s *Store) TogglePathStep(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var added bool
+	s.state.PathStepsDone, added = toggleStringID(s.state.PathStepsDone, id)
+	s.saveLocked()
+	return added
+}
+
+func (s *Store) IsResearchStepDone(id string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return hasStringID(s.state.ResearchStepsDone, id)
+}
+
+func (s *Store) ToggleResearchStep(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var added bool
+	s.state.ResearchStepsDone, added = toggleStringID(s.state.ResearchStepsDone, id)
+	s.saveLocked()
+	return added
 }
 
 func (s *Store) SetCgpaRows(rows []CgpaRow) {

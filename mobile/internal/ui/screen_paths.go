@@ -19,29 +19,43 @@ type PathsScreen struct {
 	app  *App
 	list widget.List
 
-	resBtns map[string]*widget.Clickable
+	resBtns     map[string]*widget.Clickable
+	stepChkBtns map[string]*widget.Clickable
 }
 
 func NewPathsScreen(a *App) *PathsScreen {
 	return &PathsScreen{
-		app:     a,
-		list:    widget.List{List: layout.List{Axis: layout.Vertical}},
-		resBtns: make(map[string]*widget.Clickable),
+		app:         a,
+		list:        widget.List{List: layout.List{Axis: layout.Vertical}},
+		resBtns:     make(map[string]*widget.Clickable),
+		stepChkBtns: make(map[string]*widget.Clickable),
 	}
 }
 
-func (p *PathsScreen) btnFor(key string) *widget.Clickable {
-	if b, ok := p.resBtns[key]; ok {
+func btnFromMap(m map[string]*widget.Clickable, key string) *widget.Clickable {
+	if b, ok := m[key]; ok {
 		return b
 	}
 	b := &widget.Clickable{}
-	p.resBtns[key] = b
+	m[key] = b
 	return b
+}
+
+func (p *PathsScreen) btnFor(key string) *widget.Clickable {
+	return btnFromMap(p.resBtns, key)
+}
+
+func (p *PathsScreen) stepBtnFor(key string) *widget.Clickable {
+	return btnFromMap(p.stepChkBtns, key)
 }
 
 func (p *PathsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	for _, lp := range data.LearningPaths {
-		for _, st := range lp.Steps {
+		for si, st := range lp.Steps {
+			stepKey := fmt.Sprintf("%s:step:%d", lp.Slug, si)
+			if p.stepBtnFor(stepKey).Clicked(gtx) {
+				p.app.store.TogglePathStep(stepKey)
+			}
 			for _, slug := range st.ResourceSlugs {
 				key := lp.Slug + ":" + slug
 				if p.btnFor(key).Clicked(gtx) {
@@ -76,9 +90,24 @@ func (p *PathsScreen) Layout(gtx layout.Context) layout.Dimensions {
 		}
 		return layout.Inset{Top: 6, Bottom: padBottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
+				doneSteps := 0
+				for si := range lp.Steps {
+					if p.app.store.IsPathStepDone(fmt.Sprintf("%s:step:%d", lp.Slug, si)) {
+						doneSteps++
+					}
+				}
 				children := []layout.FlexChild{
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.Badge(gtx, fmt.Sprintf("%s · %s", lp.Duration, lp.Audience), th.P.BrandSoft, th.P.BrandText)
+						return th.FlowWrap(gtx, 6, 6, 2, func(gtx layout.Context, i int) layout.Dimensions {
+							if i == 0 {
+								return th.Badge(gtx, fmt.Sprintf("%s · %s", lp.Duration, lp.Audience), th.P.BrandSoft, th.P.BrandText)
+							}
+							col := th.P.Muted
+							if doneSteps == len(lp.Steps) && len(lp.Steps) > 0 {
+								col = th.P.Success
+							}
+							return th.Badge(gtx, fmt.Sprintf("%d/%d done", doneSteps, len(lp.Steps)), th.P.Surface2, col)
+						})
 					}),
 					layout.Rigid(layout.Spacer{Height: 8}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -109,12 +138,24 @@ func (p *PathsScreen) Layout(gtx layout.Context) layout.Dimensions {
 							}
 							contentGtx.Constraints.Min.X = contentGtx.Constraints.Max.X
 
+							stepKey := fmt.Sprintf("%s:step:%d", lp.Slug, stepIdx)
+							stepDone := p.app.store.IsPathStepDone(stepKey)
+							stepBtn := p.stepBtnFor(stepKey)
 							stepKids := []layout.FlexChild{
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									l := material.Label(th.Mat, unit.Sp(14), step.StepTitle)
-									l.Color = th.P.Text
-									l.Font.Weight = font.SemiBold
-									return l.Layout(gtx)
+									return stepBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										prefix := "[ ] "
+										if stepDone {
+											prefix = "[Done] "
+										}
+										l := material.Label(th.Mat, unit.Sp(14), prefix+step.StepTitle)
+										l.Color = th.P.Text
+										if stepDone {
+											l.Color = th.P.Success
+										}
+										l.Font.Weight = font.SemiBold
+										return l.Layout(gtx)
+									})
 								}),
 								layout.Rigid(layout.Spacer{Height: 4}.Layout),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
