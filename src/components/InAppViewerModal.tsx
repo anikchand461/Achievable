@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect } from "react";
+import { createPortal } from "react-dom";
+import { ArrowUpRight, Globe, X } from "lucide-react";
+
+interface InAppViewerModalProps {
+  open: boolean;
+  title: string;
+  subtitle?: string;
+  url: string;
+  onClose: () => void;
+}
+
+/**
+ * Renders an embedded in-app iframe viewer with an explicit button to open the official external tab.
+ */
+export function InAppViewerModal({
+  open,
+  title,
+  subtitle,
+  url,
+  onClose,
+}: InAppViewerModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
+  if (!open || typeof document === "undefined") return null;
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="animate-pop-in flex h-[86vh] w-full max-w-5xl flex-col rounded-3xl border border-line bg-surface p-4 sm:p-5 shadow-[var(--shadow-lift)] space-y-3"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            {subtitle && (
+              <div className="truncate text-xs font-medium text-brand-text">
+                {subtitle}
+              </div>
+            )}
+            <h2 className="truncate text-base sm:text-lg font-semibold text-foreground">
+              {title}
+            </h2>
+            <div className="inline-flex max-w-full items-center gap-1.5 text-[11px] font-mono text-muted-foreground">
+              <Globe className="h-3 w-3 shrink-0 text-indigo-500 dark:text-indigo-400" />
+              <span className="truncate">{url}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-95 transition-opacity"
+            >
+              <span>Open Official Tab</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close viewer"
+              className="rounded-full border border-line bg-surface-2 p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <iframe
+          src={url}
+          title={title}
+          className="w-full flex-1 rounded-2xl border border-line bg-white dark:bg-black"
+        />
+
+        <p className="text-center text-[11px] text-muted-foreground">
+          Viewing inside CampusHive. If a site restricts embedded framing, use{" "}
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-brand-text hover:underline"
+          >
+            Open Official Tab
+          </a>{" "}
+          above.
+        </p>
+      </div>
+    </div>,
+    document.body
+  );
+}

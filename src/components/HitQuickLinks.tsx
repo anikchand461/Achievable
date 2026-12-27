@@ -1,4 +1,8 @@
-import { ArrowUpRight, Bell, BookOpen, Building2, GraduationCap } from "lucide-react";
+"use client";
+
+import { useState } from "react";
+import { ArrowRight, ArrowUpRight, Bell, BookOpen, Building2, GraduationCap } from "lucide-react";
+import { InAppViewerModal } from "./InAppViewerModal";
 
 const HIT_PORTALS = [
   {
@@ -28,6 +32,8 @@ const HIT_PORTALS = [
 ];
 
 export function HitQuickLinks() {
+  const [activePortal, setActivePortal] = useState<(typeof HIT_PORTALS)[number] | null>(null);
+
   return (
     <section className="space-y-4">
       <div>
@@ -35,28 +41,28 @@ export function HitQuickLinks() {
           HIT Official Portals &amp; Campus Links
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Direct bookmarks for notices, central library, NPTEL credits, and
-          exam forms.
+          Open portals inside CampusHive by default, or jump to their official tab anytime.
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {HIT_PORTALS.map((portal) => {
           const Icon = portal.icon;
           return (
-            <a
+            <div
               key={portal.title}
-              href={portal.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="card-surface group flex flex-col justify-between rounded-2xl p-4"
+              className="card-surface group flex min-w-0 flex-col justify-between rounded-2xl p-4"
             >
-              <div>
+              <button
+                type="button"
+                onClick={() => setActivePortal(portal)}
+                className="text-left cursor-pointer"
+              >
                 <div className="mb-2.5 flex items-center justify-between">
                   <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-surface-2 text-brand-text">
                     <Icon className="h-4 w-4" />
                   </span>
-                  <ArrowUpRight className="h-4 w-4 text-faint group-hover:text-foreground transition-colors" />
+                  <ArrowRight className="h-4 w-4 text-faint group-hover:text-foreground transition-colors" />
                 </div>
                 <h3 className="text-sm font-semibold text-foreground">
                   {portal.title}
@@ -64,11 +70,38 @@ export function HitQuickLinks() {
                 <p className="mt-1 text-xs text-muted-foreground">
                   {portal.subtitle}
                 </p>
+              </button>
+
+              <div className="mt-3 flex items-center justify-between border-t border-line/60 pt-2.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => setActivePortal(portal)}
+                  className="font-medium text-brand-text hover:underline cursor-pointer"
+                >
+                  Open inside →
+                </button>
+                <a
+                  href={portal.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <span>Official tab</span>
+                  <ArrowUpRight className="h-3 w-3" />
+                </a>
               </div>
-            </a>
+            </div>
           );
         })}
       </div>
+
+      <InAppViewerModal
+        open={Boolean(activePortal)}
+        title={activePortal?.title ?? ""}
+        subtitle="HIT Official Portal"
+        url={activePortal?.url ?? ""}
+        onClose={() => setActivePortal(null)}
+      />
     </section>
   );
 }

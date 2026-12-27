@@ -820,6 +820,7 @@ export const RESOURCES: Resource[] = [
     shelf: "hit-makaut",
     type: "Course",
     pricing: "Free",
+    embedPlaylistId: "PLxCzCOWd7aiGz9donHRrE9I3Mwn6XdP8p",
     summary:
       "Fast, exam-oriented video playlists for OS, DBMS, Computer Networks, TOC/FLAT, and Compiler Design.",
     review:

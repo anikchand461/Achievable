@@ -8,6 +8,7 @@ import { Resource } from "@/data/resources";
 import { getShelfBySlug } from "@/data/shelves";
 import { useSaved } from "./SavedProvider";
 import { ResourcePreviewSvg } from "./ResourcePreviewSvg";
+import { InAppViewerModal } from "./InAppViewerModal";
 
 const PRICING_STYLES: Record<Resource["pricing"], string> = {
   Free: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/20",
@@ -15,9 +16,16 @@ const PRICING_STYLES: Record<Resource["pricing"], string> = {
   Paid: "bg-amber-500/12 text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/20",
 };
 
-export function ResourceCard({ resource }: { resource: Resource }) {
+export function ResourceCard({
+  resource,
+  openInsideByDefault = false,
+}: {
+  resource: Resource;
+  openInsideByDefault?: boolean;
+}) {
   const { isSaved, toggleSave } = useSaved();
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
 
   useEffect(() => {
     if (!previewOpen) return;
@@ -151,6 +159,15 @@ export function ResourceCard({ resource }: { resource: Resource }) {
                 <span>Open</span>
                 <ArrowRight className="h-3 w-3" />
               </Link>
+            ) : openInsideByDefault ? (
+              <button
+                type="button"
+                onClick={() => setViewerOpen(true)}
+                className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
+              >
+                <span>Open</span>
+                <ArrowRight className="h-3 w-3" />
+              </button>
             ) : (
               <a
                 href={resource.url}
@@ -165,6 +182,14 @@ export function ResourceCard({ resource }: { resource: Resource }) {
           </div>
         </div>
       </article>
+
+      <InAppViewerModal
+        open={viewerOpen}
+        title={resource.title}
+        subtitle={`${resource.domain} · ${resource.type}`}
+        url={resource.url}
+        onClose={() => setViewerOpen(false)}
+      />
 
       {previewOpen &&
         typeof document !== "undefined" &&

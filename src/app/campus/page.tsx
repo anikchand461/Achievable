@@ -86,9 +86,13 @@ export default function CampusHubPage() {
           </Link>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {hitResources.map((resource) => (
-            <ResourceCard key={resource.slug} resource={resource} />
+            <ResourceCard
+              key={resource.slug}
+              resource={resource}
+              openInsideByDefault
+            />
           ))}
         </div>
       </section>
