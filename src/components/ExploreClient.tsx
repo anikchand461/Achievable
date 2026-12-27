@@ -13,7 +13,11 @@ import {
 } from "@/data/resources";
 import { SHELVES } from "@/data/shelves";
 import { ResourceCard } from "./ResourceCard";
+import { UnlockMoreCard } from "./UnlockMoreCard";
+import { useSession } from "./AuthProvider";
 import type { StoredSubmission } from "@/lib/submissions-store";
+
+const GUEST_EXPLORE_LIMIT = 4;
 
 const TYPES: Array<ResourceType | "All"> = [
   "All",
@@ -39,6 +43,8 @@ const LEVELS: Array<ResourceLevel | "All"> = [
 ];
 
 export function ExploreClient() {
+  const { status } = useSession();
+  const isAuthenticated = status === "authenticated";
   const searchParams = useSearchParams();
   const initialQuery = searchParams.get("q") ?? "";
   const initialShelf = searchParams.get("shelf") ?? "all";
@@ -71,6 +77,7 @@ export function ExploreClient() {
   const [approvedResources, setApprovedResources] = useState<Resource[]>([]);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     fetch("/api/submissions")
       .then((r) => r.json())
       .then((d) => {
@@ -102,7 +109,7 @@ export function ExploreClient() {
         setApprovedResources(mapped);
       })
       .catch(() => {});
-  }, []);
+  }, [isAuthenticated]);
 
   const allResources = useMemo(
     () => [...approvedResources, ...RESOURCES],
@@ -279,8 +286,21 @@ export function ExploreClient() {
 
       <div className="flex items-center justify-between text-sm text-muted-foreground">
         <span>
-          Showing <strong className="text-foreground">{filtered.length}</strong>{" "}
-          {filtered.length === 1 ? "resource" : "resources"}
+          {isAuthenticated ? (
+            <>
+              Showing <strong className="text-foreground">{filtered.length}</strong>{" "}
+              {filtered.length === 1 ? "resource" : "resources"}
+            </>
+          ) : (
+            <>
+              Previewing{" "}
+              <strong className="text-foreground">
+                {Math.min(GUEST_EXPLORE_LIMIT, filtered.length)}
+              </strong>{" "}
+              of <strong className="text-foreground">{filtered.length}</strong>{" "}
+              curated picks
+            </>
+          )}
         </span>
         {hasFilters && (
           <button
@@ -311,10 +331,23 @@ export function ExploreClient() {
           </button>
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((resource) => (
-            <ResourceCard key={resource.slug} resource={resource} />
-          ))}
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {(isAuthenticated
+              ? filtered
+              : filtered.slice(0, GUEST_EXPLORE_LIMIT)
+            ).map((resource) => (
+              <ResourceCard key={resource.slug} resource={resource} />
+            ))}
+          </div>
+
+          {!isAuthenticated && filtered.length > GUEST_EXPLORE_LIMIT && (
+            <UnlockMoreCard
+              title={`+${filtered.length - GUEST_EXPLORE_LIMIT} more curated resources`}
+              description="Sign in with Google to unlock the full CampusHive library, all 17 shelves, and bookmark syncing."
+              nextPath="/explore"
+            />
+          )}
         </div>
       )}
     </div>

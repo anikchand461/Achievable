@@ -183,25 +183,8 @@ export default function HomePage() {
       <ThreeStepGuideStrip />
 
       {/* Pick a shelf */}
-      <section className="space-y-6">
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-[-0.02em] sm:text-3xl">
-              Pick a shelf
-            </h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              {SHELVES.length} topic shelves across foundations, build, and career.
-            </p>
-          </div>
-          <Link
-            href="/explore"
-            className="text-sm font-medium text-brand-text hover:underline shrink-0"
-          >
-            All {RESOURCES.length} →
-          </Link>
-        </div>
-
-        <ShelfExplorer shelves={shelfCounts} />
+      <section>
+        <ShelfExplorer shelves={shelfCounts} totalResources={RESOURCES.length} />
       </section>
 
       {/* Just added */}
