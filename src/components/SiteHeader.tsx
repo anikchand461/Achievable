@@ -119,7 +119,7 @@ export function SiteHeader() {
   return (
     <>
       <header className="sticky top-0 z-40 px-4 pt-3 sm:px-6">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-2 sm:gap-4 lg:gap-6 rounded-2xl border border-line bg-surface/80 px-3.5 sm:px-5 backdrop-blur-md shadow-[var(--shadow-card)]">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 sm:gap-3 lg:gap-4 rounded-2xl border border-line bg-surface/80 px-3.5 sm:px-5 backdrop-blur-md shadow-[var(--shadow-card)]">
           {/* Left: Brand */}
           <Link
             href={session?.user ? "/" : "/login"}
@@ -207,13 +207,13 @@ export function SiteHeader() {
                   data-tour="nav-search"
                   onClick={() => setPaletteOpen(true)}
                   aria-label="Search CampusHive"
-                  className="hidden md:inline-flex h-9 w-36 xl:w-44 items-center justify-between rounded-full border border-line bg-background/60 px-3 text-[12.5px] text-faint hover:border-indigo-500/40 hover:text-foreground transition-all cursor-pointer"
+                  className="hidden md:inline-flex h-9 w-36 xl:w-9 xl:justify-center xl:px-0 2xl:w-40 2xl:justify-between 2xl:px-3 items-center justify-between rounded-full border border-line bg-background/60 px-3 text-[12.5px] text-faint hover:border-indigo-500/40 hover:text-foreground transition-all cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2">
                     <Search className="h-3.5 w-3.5" />
-                    <span>Search...</span>
+                    <span className="xl:hidden 2xl:inline">Search...</span>
                   </span>
-                  <kbd className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                  <kbd className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground xl:hidden 2xl:inline">
                     ⌘K
                   </kbd>
                 </button>
@@ -440,7 +440,7 @@ export function SiteHeader() {
         </div>
 
         {isAuthed && mobileOpen && (
-          <div className="mx-auto mt-2 max-h-[calc(100dvh-6.5rem)] max-w-6xl overflow-y-auto rounded-2xl border border-line bg-surface/95 px-4 py-4 pb-6 backdrop-blur-xl shadow-[var(--shadow-lift)] xl:hidden">
+          <div className="mx-auto mt-2 max-h-[calc(100dvh-6.5rem)] max-w-7xl overflow-y-auto rounded-2xl border border-line bg-surface/95 px-4 py-4 pb-6 backdrop-blur-xl shadow-[var(--shadow-lift)] xl:hidden">
             <button
               type="button"
               onClick={() => {
