@@ -276,6 +276,7 @@ function normalizeWebResult(
       subtitle: snippet ? decodeHtmlEntities(snippet) : "Video lecture",
       embedUrl: buildYouTubeEmbedUrl(yt.videoId),
       externalUrl: rawUrl,
+      thumbnail: `https://i.ytimg.com/vi/${yt.videoId}/mqdefault.jpg`,
       sourceLabel: "Video",
     };
   }

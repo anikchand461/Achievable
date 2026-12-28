@@ -45,6 +45,7 @@ interface InternetItem {
   subtitle: string;
   embedUrl: string;
   externalUrl: string;
+  thumbnail?: string;
   sourceLabel: string;
 }
 
@@ -189,6 +190,7 @@ export function CommandPalette({
       subtitle: r.subtitle,
       embedUrl: r.embedUrl,
       externalUrl: r.externalUrl,
+      thumbnail: r.thumbnail,
       sourceLabel: r.sourceLabel,
     }));
   }, [trimmedQuery, internetState]);
@@ -412,19 +414,34 @@ export function CommandPalette({
                               onClick={() => activateItem(item)}
                               className="flex flex-1 items-center gap-3 min-w-0 text-left cursor-pointer"
                             >
-                              <span
-                                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl neu-inset ${
-                                  item.kind === "youtube"
-                                    ? "text-brand-text"
-                                    : "text-honey-text"
-                                }`}
-                              >
-                                {item.kind === "youtube" ? (
-                                  <Play className="h-4 w-4 fill-current" />
-                                ) : (
-                                  <Globe className="h-4 w-4" />
-                                )}
-                              </span>
+                              {item.kind === "youtube" && item.thumbnail ? (
+                                <div className="relative h-9 w-14 shrink-0 overflow-hidden rounded-xl border border-line bg-black">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={item.thumbnail}
+                                    alt=""
+                                    loading="lazy"
+                                    className="h-full w-full object-cover"
+                                  />
+                                  <span className="absolute inset-0 flex items-center justify-center bg-black/25">
+                                    <Play className="h-3.5 w-3.5 fill-white text-white drop-shadow" />
+                                  </span>
+                                </div>
+                              ) : (
+                                <span
+                                  className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl neu-inset ${
+                                    item.kind === "youtube"
+                                      ? "text-brand-text"
+                                      : "text-honey-text"
+                                  }`}
+                                >
+                                  {item.kind === "youtube" ? (
+                                    <Play className="h-4 w-4 fill-current" />
+                                  ) : (
+                                    <Globe className="h-4 w-4" />
+                                  )}
+                                </span>
+                              )}
                               <div className="min-w-0">
                                 <div className="truncate text-sm font-semibold text-foreground">
                                   {item.title}
