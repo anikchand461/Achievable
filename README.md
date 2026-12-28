@@ -6,8 +6,6 @@
   </picture>
 </p>
 
-<h1 align="center">CampusHive</h1>
-
 <p align="center">
   <strong>Curated engineering resources, HIT Haldia &amp; MAKAUT PYQs, live hackathons, open-source programs, and campus tools — across Web and Native Android.</strong>
 </p>
