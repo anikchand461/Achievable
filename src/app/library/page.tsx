@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Library, Search, X } from "lucide-react";
 import extraThumbnails from "@/data/extra-thumbnails.json";
+import { ContributorResourcesSection } from "@/components/ContributorResourcesSection";
 
 const EXTRA_THUMBNAILS = extraThumbnails as Record<string, string | undefined>;
 
@@ -505,6 +506,8 @@ export default function LibraryPage() {
           })}
         </div>
       )}
+
+      <ContributorResourcesSection onSelectBook={setActiveBook} />
 
       {activeBook &&
         typeof document !== "undefined" &&
