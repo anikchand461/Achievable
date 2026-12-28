@@ -21,6 +21,8 @@ export interface TrackedUser {
   lastLoginAt: string;
   lastActiveAt?: string | null;
   activeSeconds?: number;
+  isOwner?: boolean;
+  isProtected?: boolean;
 }
 
 interface DbUserRow {

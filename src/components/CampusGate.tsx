@@ -73,7 +73,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
           </div>
           <div className="space-y-2">
             <h1 className="text-2xl font-semibold tracking-tight">
-              Campus Student Hub
+              PYQ Hub For All
             </h1>
             <p className="text-sm text-muted-foreground">
               Sign in with Google to access PYQs, activity tracker, and SGPA
@@ -129,7 +129,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
             <p className="text-sm text-muted-foreground">
               Signed in as{" "}
               <strong className="text-foreground">{session.user.email}</strong>.
-              Enter your college and branch details once to unlock Campus Hub.
+              Enter your college and branch details once to unlock PYQ Hub For All.
             </p>
           </div>
 
@@ -210,7 +210,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
             disabled={submitting}
             className="btn-hive w-full py-2.5 text-sm cursor-pointer disabled:opacity-60"
           >
-            {submitting ? "Saving..." : "Check in & open Campus Hub"}
+            {submitting ? "Saving..." : "Check in & open PYQ Hub"}
           </button>
         </form>
       </div>

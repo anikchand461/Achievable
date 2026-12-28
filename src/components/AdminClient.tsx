@@ -2,10 +2,30 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Clock, ExternalLink, Search, Trash2, Users, X } from "lucide-react";
+import { Check, Clock, ExternalLink, FileText, Search, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import type { StoredSubmission, SubmissionStatus } from "@/lib/submissions-store";
 import type { TrackedUser, VerificationStatus } from "@/lib/users-store";
 import { getShelfBySlug } from "@/data/shelves";
+
+type PyqReviewStatus = "pending" | "approved" | "rejected";
+
+interface AdminPyqPaper {
+  id: string;
+  code: string;
+  subject: string;
+  branch: string;
+  semester: number;
+  years: string;
+  url: string;
+  status: PyqReviewStatus;
+  submittedBy?: string | null;
+  updatedAt: string;
+}
+
+const PROTECTED_ADMIN_EMAILS = new Set([
+  "sujitkrishna2006@gmail.com",
+  "anikchand461@gmail.com",
+]);
 
 function formatDuration(totalSeconds?: number): string {
   const secs = Math.max(0, Math.floor(totalSeconds ?? 0));
@@ -35,20 +55,25 @@ function formatLocalDateTime(value?: string): string {
 
 export function AdminClient() {
   const [submissions, setSubmissions] = useState<StoredSubmission[]>([]);
+  const [pyqs, setPyqs] = useState<AdminPyqPaper[]>([]);
+  const [pyqFilter, setPyqFilter] = useState<"pending" | "all">("pending");
   const [users, setUsers] = useState<TrackedUser[]>([]);
   const [userQuery, setUserQuery] = useState("");
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
     try {
-      const [subRes, usrRes] = await Promise.all([
+      const [subRes, usrRes, pyqRes] = await Promise.all([
         fetch("/api/submissions"),
         fetch("/api/users"),
+        fetch("/api/pyqs?all=1"),
       ]);
       const subData = await subRes.json();
       const usrData = await usrRes.json();
+      const pyqData = await pyqRes.json().catch(() => ({}));
       setSubmissions(subData.submissions ?? []);
       setUsers(usrData.users ?? []);
+      setPyqs(pyqData.papers ?? []);
     } finally {
       setLoading(false);
     }
@@ -108,9 +133,39 @@ export function AdminClient() {
     }
   };
 
+  const setPyqStatus = async (id: string, status: PyqReviewStatus) => {
+    const res = await fetch("/api/pyqs", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status }),
+    });
+    if (res.ok) {
+      setPyqs((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, status } : p))
+      );
+    }
+  };
+
+  const deletePyq = async (id: string, subject: string) => {
+    if (!window.confirm(`Delete PYQ "${subject}"?`)) {
+      return;
+    }
+    const res = await fetch(`/api/pyqs?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      setPyqs((prev) => prev.filter((p) => p.id !== id));
+    }
+  };
+
   const verifiedCount = users.filter((u) => u.verificationStatus === "verified").length;
   const blockedCount = users.filter((u) => u.verificationStatus === "blocked").length;
   const pendingSubmissions = submissions.filter((s) => s.status === "pending").length;
+  const pendingPyqs = pyqs.filter((p) => p.status === "pending").length;
+  const visiblePyqs =
+    pyqFilter === "pending"
+      ? pyqs.filter((p) => p.status === "pending" || p.status === "rejected")
+      : pyqs;
   const q = userQuery.trim().toLowerCase();
   const filteredUsers = q
     ? users.filter(
@@ -170,7 +225,10 @@ export function AdminClient() {
         <div className="rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)]">
           <div className="text-xs text-muted-foreground">Pending Reviews</div>
           <div className="mt-1 font-mono text-2xl font-semibold text-amber-600 dark:text-amber-300">
-            {pendingSubmissions}
+            {pendingSubmissions + pendingPyqs}
+          </div>
+          <div className="mt-0.5 text-[11px] text-muted-foreground">
+            {pendingSubmissions} resources · {pendingPyqs} PYQs
           </div>
         </div>
       </div>
@@ -201,7 +259,7 @@ export function AdminClient() {
                 key={sub.id}
                 className="rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span
                       className={`rounded-full px-2.5 py-0.5 font-medium capitalize ${
@@ -268,6 +326,125 @@ export function AdminClient() {
         </div>
       )}
 
+      {/* PYQ Add Reviews */}
+      <section className="space-y-4 pt-4 border-t border-line">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <FileText className="h-5 w-5 text-brand-text" />
+            <h2 className="text-xl font-semibold">
+              PYQ Add Reviews ({pendingPyqs} pending)
+            </h2>
+          </div>
+          <div className="flex items-center gap-1 rounded-full bg-surface p-1 shadow-[inset_0_0_0_1px_var(--line)]">
+            <button
+              type="button"
+              onClick={() => setPyqFilter("pending")}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                pyqFilter === "pending"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Pending &amp; Rejected ({pyqs.filter((p) => p.status !== "approved").length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setPyqFilter("all")}
+              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                pyqFilter === "all"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              All ({pyqs.length})
+            </button>
+          </div>
+        </div>
+
+        {visiblePyqs.length === 0 ? (
+          <div className="rounded-2xl bg-surface p-6 text-sm text-muted-foreground shadow-[var(--shadow-card)]">
+            No pending PYQ submissions right now. Student-added PYQs via{" "}
+            <Link href="/campus" className="text-brand-text hover:underline">
+              + Add PYQ
+            </Link>{" "}
+            will appear here for approval.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {visiblePyqs.map((paper) => (
+              <div
+                key={paper.id}
+                className="rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-medium capitalize ${
+                        paper.status === "approved"
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : paper.status === "rejected"
+                          ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                          : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                      }`}
+                    >
+                      {paper.status}
+                    </span>
+                    <span className="font-mono text-muted-foreground">
+                      {paper.code} · {paper.branch} · Sem {paper.semester} · {paper.years}
+                    </span>
+                    {paper.submittedBy && (
+                      <span className="text-faint break-all">by {paper.submittedBy}</span>
+                    )}
+                  </div>
+
+                  <a
+                    href={paper.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex max-w-full items-center gap-1.5 text-base font-semibold text-foreground hover:text-brand-text"
+                  >
+                    <span className="truncate">{paper.subject}</span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-60" />
+                  </a>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {paper.status !== "approved" && (
+                    <button
+                      type="button"
+                      onClick={() => setPyqStatus(paper.id, "approved")}
+                      className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 cursor-pointer"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      Approve
+                    </button>
+                  )}
+                  {paper.status !== "rejected" && (
+                    <button
+                      type="button"
+                      onClick={() => setPyqStatus(paper.id, "rejected")}
+                      className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Reject
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => deletePyq(paper.id, paper.subject)}
+                    aria-label={`Delete ${paper.subject}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-background px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       {/* Tracked Google Users */}
       <section className="space-y-4 pt-4 border-t border-line">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -318,10 +495,24 @@ export function AdminClient() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {filteredUsers.map((u) => (
+                {filteredUsers.map((u) => {
+                  const isProtectedAdmin = Boolean(
+                    u.isProtected ||
+                      u.isOwner ||
+                      PROTECTED_ADMIN_EMAILS.has(u.email.trim().toLowerCase())
+                  );
+                  return (
                   <tr key={u.id}>
                     <td className="px-4 py-3 font-medium text-foreground">
-                      {u.name}
+                      <div className="flex items-center gap-2">
+                        <span>{u.name}</span>
+                        {isProtectedAdmin && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-brand-text">
+                            <ShieldCheck className="h-3 w-3" />
+                            Admin
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                       {u.email}
@@ -375,7 +566,7 @@ export function AdminClient() {
                             Verify
                           </button>
                         )}
-                        {u.verificationStatus !== "blocked" && (
+                        {!isProtectedAdmin && u.verificationStatus !== "blocked" && (
                           <button
                             type="button"
                             onClick={() => setUserStatus(u.id, "blocked")}
@@ -384,17 +575,24 @@ export function AdminClient() {
                             Block
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => deleteUser(u.id, u.email)}
-                          className="rounded-full bg-rose-600/15 px-2.5 py-1 font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-600/25 cursor-pointer"
-                        >
-                          Delete
-                        </button>
+                        {isProtectedAdmin ? (
+                          <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                            Protected
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => deleteUser(u.id, u.email)}
+                            className="rounded-full bg-rose-600/15 px-2.5 py-1 font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-600/25 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

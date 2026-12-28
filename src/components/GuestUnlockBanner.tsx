@@ -14,7 +14,7 @@ import { signIn, useSession } from "@/components/AuthProvider";
 const MEMBER_HIGHLIGHTS = [
   {
     icon: GraduationCap,
-    badge: "Campus Hub",
+    badge: "PYQ Hub For All",
     title: "MAKAUT & HIT PYQs + MAR Tracker",
     desc: "Unlock semester question papers, track activity credits, and save your SGPA history.",
     href: "/login?next=%2Fcampus",

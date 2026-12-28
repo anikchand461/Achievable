@@ -358,11 +358,18 @@ export function PyqExplorer({
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.paper) {
-      const addedPaper: PyqPaper = {
-        ...data.paper,
-        scope: data.paper.scope ?? (scope === "makaut" ? "makaut" : "hit"),
-      };
-      setPapers((prev) => [addedPaper, ...prev]);
+      if (data.pendingReview || data.paper.status === "pending") {
+        setSyncMessage(
+          "PYQ submitted for admin review. It will appear here once approved."
+        );
+      } else {
+        const addedPaper: PyqPaper = {
+          ...data.paper,
+          scope: data.paper.scope ?? (scope === "makaut" ? "makaut" : "hit"),
+        };
+        setPapers((prev) => [addedPaper, ...prev]);
+        setSyncMessage("PYQ paper added to the archive.");
+      }
       setCode("");
       setSubject("");
       setUrl("");

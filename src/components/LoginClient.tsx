@@ -31,8 +31,8 @@ const NEXT_CONTEXT_MAP: Record<
       "Sign in with Google to search, filter, and explore all hand-reviewed courses, sheets, and developer tools.",
   },
   "/campus": {
-    badge: "Campus Hub",
-    title: "Unlock your Campus Hub",
+    badge: "PYQ Hub For All",
+    title: "Unlock PYQ Hub For All",
     subtitle:
       "Sign in with Google to access MAKAUT/HIT PYQs, MAR activity tracker, and your study timer.",
   },
@@ -71,7 +71,7 @@ const NEXT_CONTEXT_MAP: Record<
 const UNLOCK_PERKS = [
   {
     icon: GraduationCap,
-    title: "Campus Hub & PYQs",
+    title: "PYQ Hub & Tools",
     desc: "Semester question papers, MAR tracker, and SGPA tools.",
   },
   {
@@ -184,7 +184,7 @@ export function LoginClient({ configured }: { configured: boolean }) {
         </h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
           {contextCopy?.subtitle ??
-            "Use your Google account to unlock Campus Hub, sync bookmarks, and track your prep."}
+            "Use your Google account to unlock PYQ Hub For All, sync bookmarks, and track your prep."}
         </p>
       </div>
 

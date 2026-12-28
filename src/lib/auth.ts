@@ -6,13 +6,21 @@ export const isGoogleAuthConfigured = Boolean(
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
 );
 
+const PROTECTED_ADMIN_EMAILS = new Set([
+  "sujitkrishna2006@gmail.com",
+  "anikchand461@gmail.com",
+]);
+
 /**
- * Checks whether an email matches the configured owner email(s) in ADMIN_EMAIL.
+ * Checks whether an email matches the configured owner email(s) in ADMIN_EMAIL
+ * or the built-in protected admin accounts.
  */
 export function isOwnerEmail(email?: string | null): boolean {
-  const configured = process.env.ADMIN_EMAIL;
-  if (!configured || !email) return false;
+  if (!email) return false;
   const normalized = email.trim().toLowerCase();
+  if (PROTECTED_ADMIN_EMAILS.has(normalized)) return true;
+  const configured = process.env.ADMIN_EMAIL;
+  if (!configured) return false;
   return configured
     .split(",")
     .map((entry) => entry.trim().toLowerCase())

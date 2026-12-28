@@ -54,17 +54,6 @@ export default function CampusHubPage() {
             </Link>
           </div>
         </div>
-
-        <div className="shrink-0 self-start md:self-center">
-          <div className="flex h-28 w-28 sm:h-36 sm:w-36 items-center justify-center overflow-hidden rounded-3xl border border-line bg-white p-2.5 shadow-[var(--shadow-card)]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/thumbnails/hit-haldia-logo.jpg"
-              alt="Haldia Institute of Technology logo"
-              className="h-full w-full object-contain"
-            />
-          </div>
-        </div>
       </section>
 
       {/* PYQ Archive (HIT Autonomous & MAKAUT University PYQs) */}

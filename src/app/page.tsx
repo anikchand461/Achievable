@@ -152,7 +152,7 @@ export default function HomePage() {
               },
               {
                 icon: GraduationCap,
-                title: "HIT & MAKAUT Campus Hub",
+                title: "PYQ Hub For All",
                 tag: "PYQs · MAR 100",
                 desc: "Branch-wise semester question papers, MAKAUT syllabus PDFs, MAR tracker, and placement tracks.",
                 href: "/campus",

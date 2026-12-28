@@ -425,7 +425,7 @@ export function BentoFeaturesGrid() {
                 href="/campus"
                 className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-text hover:underline"
               >
-                <span>Launch Campus Hub</span>
+                <span>Launch PYQ Hub</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </div>

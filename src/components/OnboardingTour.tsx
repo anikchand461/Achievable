@@ -32,7 +32,7 @@ const BASE_TOUR_STEPS: TourStep[] = [
     id: "campus",
     target: "nav-campus",
     mobileTarget: "nav-menu",
-    title: "Campus Hub & PYQ tools",
+    title: "PYQ Hub & Semester tools",
     description:
       "Complete your campus check-in once to unlock semester PYQ sync, the 100-point MAR tracker, and the SGPA calculator.",
   },

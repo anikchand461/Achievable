@@ -31,6 +31,7 @@ from config import (
     SMTP_USER,
     is_google_auth_configured,
     is_owner_email,
+    is_protected_admin_email,
 )
 from db import close_pool, get_connection, init_db
 
@@ -84,6 +85,8 @@ def _row_to_user(row) -> dict:
         "lastLoginAt": row["last_login_at"],
         "lastActiveAt": row["last_active_at"] if "last_active_at" in row.keys() else None,
         "activeSeconds": int(row["active_seconds"] or 0) if "active_seconds" in row.keys() else 0,
+        "isOwner": is_owner_email(row["email"]),
+        "isProtected": is_protected_admin_email(row["email"]),
     }
 
 
@@ -106,6 +109,7 @@ def _row_to_submission(row) -> dict:
 def _row_to_pyq(row) -> dict:
     raw_url = row["url"] or ""
     safe_url = raw_url if _is_safe_http_url(raw_url) else "#"
+    keys = row.keys()
     return {
         "id": row["id"],
         "code": row["code"],
@@ -114,6 +118,8 @@ def _row_to_pyq(row) -> dict:
         "semester": row["semester"],
         "years": row["years"],
         "url": safe_url,
+        "status": (row["status"] if "status" in keys and row["status"] else "approved"),
+        "submittedBy": row["submitted_by"] if "submitted_by" in keys else None,
         "updatedAt": row["updated_at"],
     }
 
@@ -155,6 +161,11 @@ class PyqRequest(BaseModel):
     branch: str = "CSE"
     semester: int = 1
     years: str = "2025"
+
+
+class UpdatePyqStatusRequest(BaseModel):
+    id: str
+    status: str
 
 
 # ---------- Health ----------
@@ -265,8 +276,8 @@ def update_user_status(payload: UpdateUserStatusRequest, _: dict = Depends(requi
         existing = conn.execute("SELECT id, email FROM users WHERE id = ?", (payload.id.strip(),)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="User not found.")
-        if payload.verificationStatus == "blocked" and is_owner_email(existing["email"]):
-            raise HTTPException(status_code=400, detail="Cannot block the owner account.")
+        if payload.verificationStatus == "blocked" and is_protected_admin_email(existing["email"]):
+            raise HTTPException(status_code=400, detail="Cannot block a protected admin account.")
 
         conn.execute(
             "UPDATE users SET verification_status = ? WHERE id = ?",
@@ -450,8 +461,8 @@ def delete_user(id: str = Query(..., min_length=1), _: dict = Depends(require_ow
         existing = conn.execute("SELECT id, email FROM users WHERE id = ?", (user_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="User not found.")
-        if is_owner_email(existing["email"]):
-            raise HTTPException(status_code=400, detail="Cannot delete the owner account.")
+        if is_protected_admin_email(existing["email"]):
+            raise HTTPException(status_code=400, detail="Cannot delete a protected admin account.")
         conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
     return {"ok": True, "deletedId": user_id}
@@ -591,9 +602,28 @@ _last_sync_by_user: dict[str, float] = {}
 
 
 @app.get("/api/pyqs")
-def list_pyqs(_: dict = Depends(require_user)):
+def list_pyqs(
+    all: str | None = Query(default=None),
+    current_user: dict = Depends(require_user),
+):
+    include_all = all == "1" and bool(current_user.get("isOwner"))
     with get_connection() as conn:
-        rows = conn.execute("SELECT * FROM pyqs ORDER BY updated_at DESC").fetchall()
+        if include_all:
+            rows = conn.execute(
+                """
+                SELECT * FROM pyqs
+                ORDER BY CASE WHEN COALESCE(status, 'approved') = 'pending' THEN 0 ELSE 1 END,
+                         updated_at DESC
+                """
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT * FROM pyqs
+                WHERE COALESCE(status, 'approved') = 'approved'
+                ORDER BY updated_at DESC
+                """
+            ).fetchall()
     return {
         "papers": [_row_to_pyq(r) for r in rows],
         "lastSyncedAt": datetime.now(timezone.utc).isoformat(),
@@ -672,8 +702,8 @@ async def create_or_sync_pyq(
             with get_connection() as conn:
                 conn.executemany(
                     """
-                    INSERT INTO pyqs (id, code, subject, branch, semester, years, url, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO pyqs (id, code, subject, branch, semester, years, url, status, submitted_by, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?)
                     ON CONFLICT (id) DO NOTHING
                     """,
                     [
@@ -685,6 +715,7 @@ async def create_or_sync_pyq(
                             item["semester"],
                             item["years"],
                             item["url"],
+                            current_user["email"],
                             item["updated_at"],
                         )
                         for item in discovered
@@ -692,7 +723,13 @@ async def create_or_sync_pyq(
                 )
 
         with get_connection() as conn:
-            all_rows = conn.execute("SELECT * FROM pyqs ORDER BY updated_at DESC").fetchall()
+            all_rows = conn.execute(
+                """
+                SELECT * FROM pyqs
+                WHERE COALESCE(status, 'approved') = 'approved'
+                ORDER BY updated_at DESC
+                """
+            ).fetchall()
 
         return {
             "synced": True,
@@ -715,18 +752,64 @@ async def create_or_sync_pyq(
 
     paper_id = f"{int(datetime.now(timezone.utc).timestamp() * 1000)}"
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    initial_status = "approved" if current_user.get("isOwner") else "pending"
 
     with get_connection() as conn:
         conn.execute(
             """
-            INSERT INTO pyqs (id, code, subject, branch, semester, years, url, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO pyqs (id, code, subject, branch, semester, years, url, status, submitted_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (paper_id, code, subject, payload.branch, payload.semester, payload.years.strip() or "2025", url, today),
+            (
+                paper_id,
+                code,
+                subject,
+                payload.branch,
+                payload.semester,
+                payload.years.strip() or "2025",
+                url,
+                initial_status,
+                current_user["email"],
+                today,
+            ),
         )
         created = conn.execute("SELECT * FROM pyqs WHERE id = ?", (paper_id,)).fetchone()
 
-    return {"paper": _row_to_pyq(created)}
+    return {
+        "paper": _row_to_pyq(created),
+        "pendingReview": initial_status == "pending",
+    }
+
+
+@app.patch("/api/pyqs")
+def update_pyq_status(payload: UpdatePyqStatusRequest, _: dict = Depends(require_owner)):
+    if not payload.id.strip() or payload.status not in ("pending", "approved", "rejected"):
+        raise HTTPException(status_code=400, detail="Valid PYQ id and status are required.")
+
+    with get_connection() as conn:
+        existing = conn.execute("SELECT id FROM pyqs WHERE id = ?", (payload.id.strip(),)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="PYQ paper not found.")
+
+        conn.execute(
+            "UPDATE pyqs SET status = ? WHERE id = ?",
+            (payload.status, payload.id.strip()),
+        )
+        updated = conn.execute("SELECT * FROM pyqs WHERE id = ?", (payload.id.strip(),)).fetchone()
+
+    return {"paper": _row_to_pyq(updated)}
+
+
+@app.delete("/api/pyqs")
+def delete_pyq(id: str = Query(..., min_length=1), _: dict = Depends(require_owner)):
+    pyq_id = id.strip()
+    with get_connection() as conn:
+        existing = conn.execute("SELECT id FROM pyqs WHERE id = ?", (pyq_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="PYQ paper not found.")
+        conn.execute("DELETE FROM pyqs WHERE id = ?", (pyq_id,))
+
+    return {"ok": True, "deletedId": pyq_id}
 
 
 # ---------- GitHub Good First Issues ----------

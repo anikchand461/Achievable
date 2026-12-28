@@ -22,6 +22,8 @@ import {
   Menu,
   Moon,
   Newspaper,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlusCircle,
   Search,
   Shield,
@@ -33,7 +35,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "@/components/AuthProvider";
-import { BrandWordmark } from "./BrandMark";
+import { BrandMark, BrandWordmark } from "./BrandMark";
 import { useTheme } from "./ThemeProvider";
 import { useSaved } from "./SavedProvider";
 import { CommandPalette } from "./CommandPalette";
@@ -100,6 +102,8 @@ export function AppShell({
   const { theme, toggleTheme } = useTheme();
   const { savedSlugs } = useSaved();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarHovered, setSidebarHovered] = useState(false);
+  const [sidebarPinned, setSidebarPinned] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -218,23 +222,47 @@ export function AppShell({
     );
   }
 
-  const sidebarContent = (onNavigate?: () => void) => (
-    <div className="flex h-full flex-col justify-between gap-5 p-4">
-      <div className="space-y-5">
-        {/* Brand & User Profile */}
-        <div className="flex flex-col items-center text-center pt-1 pb-2 border-b border-white/10">
-          <Link
-            href="/"
-            onClick={onNavigate}
-            className="flex items-center hover:opacity-90 transition-opacity"
-            aria-label="CampusHive home"
-          >
-            <BrandWordmark tone="dark" className="h-8 w-auto" />
-          </Link>
+  const sidebarExpanded = sidebarPinned || sidebarHovered;
 
-          <div className="mt-4 relative group">
-            <div className="h-16 w-16 rounded-full bg-gradient-to-br from-[#4b96a6] via-[#367d8d] to-[#7378b8] p-[3px] shadow-[0_10px_24px_rgba(0,0,0,0.35)]">
-              <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#1a2c3d] text-xl font-bold text-white">
+  const sidebarContent = (onNavigate?: () => void, collapsed = false) => (
+    <div className={`flex h-full flex-col justify-between gap-5 ${collapsed ? "p-2.5 items-center" : "p-4"}`}>
+      <div className={`space-y-5 ${collapsed ? "w-full flex flex-col items-center" : ""}`}>
+        {/* Brand & User Profile */}
+        <div className={`flex flex-col items-center text-center pt-1 pb-2 border-b border-white/10 ${collapsed ? "w-full" : ""}`}>
+          <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between w-full"}`}>
+            <Link
+              href="/"
+              onClick={onNavigate}
+              title="CampusHive"
+              aria-label="CampusHive home"
+              className="flex items-center hover:opacity-90 transition-opacity"
+            >
+              {collapsed ? (
+                <BrandMark className="h-6 w-6 shrink-0" />
+              ) : (
+                <BrandWordmark tone="dark" className="h-8 w-auto" />
+              )}
+            </Link>
+            {!collapsed && !onNavigate && (
+              <button
+                type="button"
+                onClick={() => setSidebarPinned((v) => !v)}
+                title={sidebarPinned ? "Auto-hide sidebar on unhover" : "Pin sidebar open"}
+                aria-label={sidebarPinned ? "Auto-hide sidebar on unhover" : "Pin sidebar open"}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#98b0c4] hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+              >
+                {sidebarPinned ? (
+                  <PanelLeftClose className="h-4 w-4" />
+                ) : (
+                  <PanelLeftOpen className="h-4 w-4" />
+                )}
+              </button>
+            )}
+          </div>
+
+          <div className={`${collapsed ? "mt-3" : "mt-4"} relative group`}>
+            <div className={`${collapsed ? "h-10 w-10 p-[2px]" : "h-16 w-16 p-[3px]"} rounded-full bg-gradient-to-br from-[#4b96a6] via-[#367d8d] to-[#7378b8] shadow-[0_10px_24px_rgba(0,0,0,0.35)] transition-all duration-200`}>
+              <div className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#1a2c3d] ${collapsed ? "text-sm" : "text-xl"} font-bold text-white`}>
                 {avatarSrc && !avatarBroken ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -249,28 +277,34 @@ export function AppShell({
                 )}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => avatarInputRef.current?.click()}
-              disabled={avatarSaving}
-              title="Change profile photo"
-              aria-label="Change profile photo"
-              className="absolute -bottom-0.5 -right-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#203447] bg-[#367d8d] text-white shadow hover:bg-[#4b96a6] transition-colors cursor-pointer"
-            >
-              <Camera className="h-3 w-3" />
-            </button>
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={avatarSaving}
+                title="Change profile photo"
+                aria-label="Change profile photo"
+                className="absolute -bottom-0.5 -right-0.5 inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#203447] bg-[#367d8d] text-white shadow hover:bg-[#4b96a6] transition-colors cursor-pointer"
+              >
+                <Camera className="h-3 w-3" />
+              </button>
+            )}
           </div>
 
-          <div className="mt-2.5 text-[15px] font-semibold text-white">
-            Hi, {firstName}!
-          </div>
-          <div className="text-[11px] text-[#98b0c4] truncate max-w-[180px]">
-            {session?.user?.email ?? "Student Workspace"}
-          </div>
+          {!collapsed && (
+            <>
+              <div className="mt-2.5 text-[15px] font-semibold text-white">
+                Hi, {firstName}!
+              </div>
+              <div className="text-[11px] text-[#98b0c4] truncate max-w-[180px]">
+                {session?.user?.email ?? "Student Workspace"}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Primary Nav */}
-        <nav className="space-y-1" aria-label="Primary Sidebar">
+        <nav className={`space-y-1 ${collapsed ? "w-full flex flex-col items-center" : ""}`} aria-label="Primary Sidebar">
           {PRIMARY_SIDEBAR_LINKS.map((item) => {
             const Icon = item.icon;
             const active = isLinkActive(item.href);
@@ -278,23 +312,24 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
+                title={collapsed ? item.label : undefined}
                 data-tour={item.tourId}
                 onClick={onNavigate}
-                className={`flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-[13px] font-medium transition-all duration-200 ${
+                className={`flex items-center ${collapsed ? "justify-center h-10 w-10 p-0" : "justify-between gap-2.5 px-3.5 py-2.5"} rounded-2xl text-[13px] font-medium transition-all duration-200 ${
                   active
                     ? "bg-[var(--sidebar-active)] text-[var(--sidebar-active-fg)] shadow-[0_6px_14px_rgba(8,18,28,0.28),inset_0_1px_0_rgba(255,255,255,0.7)] font-semibold"
                     : "text-[#c3d4e2] hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <span className="flex items-center gap-3 min-w-0">
+                <span className={`flex items-center ${collapsed ? "justify-center" : "gap-3 min-w-0"}`}>
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
                       active ? "text-[#2c6876]" : "text-[#8ea9bf]"
                     }`}
                   />
-                  <span className="truncate">{item.label}</span>
+                  {!collapsed && <span className="truncate">{item.label}</span>}
                 </span>
-                {item.href === "/saved" && savedSlugs.length > 0 && (
+                {!collapsed && item.href === "/saved" && savedSlugs.length > 0 && (
                   <span
                     className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold ${
                       active
@@ -310,96 +345,132 @@ export function AppShell({
           })}
 
           {/* More Links Toggle */}
-          <div className="pt-1">
-            <button
-              type="button"
-              data-tour="nav-more"
-              onClick={() => setMoreExpanded((v) => !v)}
-              className={`flex w-full items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-[13px] font-medium transition-all cursor-pointer ${
-                moreActive
-                  ? "bg-white/14 text-white"
-                  : "text-[#c3d4e2] hover:bg-white/10 hover:text-white"
+          {!collapsed ? (
+            <div className="pt-1">
+              <button
+                type="button"
+                data-tour="nav-more"
+                onClick={() => setMoreExpanded((v) => !v)}
+                className={`flex w-full items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2.5 text-[13px] font-medium transition-all cursor-pointer ${
+                  moreActive
+                    ? "bg-white/14 text-white"
+                    : "text-[#c3d4e2] hover:bg-white/10 hover:text-white"
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Sparkles className="h-4 w-4 text-[#8ea9bf]" />
+                  <span>More Tools</span>
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-[#8ea9bf] transition-transform duration-200 ${
+                    moreExpanded || moreActive ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {(moreExpanded || moreActive) && (
+                <div className="mt-1 space-y-0.5 pl-3">
+                  {MORE_SIDEBAR_LINKS.map((item) => {
+                    const Icon = item.icon;
+                    const active = isLinkActive(item.href);
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={onNavigate}
+                        className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-medium transition-colors ${
+                          active
+                            ? "bg-[var(--sidebar-active)] text-[var(--sidebar-active-fg)] font-semibold"
+                            : "text-[#a9c0d3] hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div
+              title="More Tools (hover to expand)"
+              className={`flex h-10 w-10 items-center justify-center rounded-2xl ${
+                moreActive ? "bg-white/14 text-white" : "text-[#c3d4e2]"
               }`}
             >
-              <span className="flex items-center gap-3">
-                <Sparkles className="h-4 w-4 text-[#8ea9bf]" />
-                <span>More Tools</span>
-              </span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 text-[#8ea9bf] transition-transform duration-200 ${
-                  moreExpanded || moreActive ? "rotate-180" : ""
-                }`}
-              />
-            </button>
-
-            {(moreExpanded || moreActive) && (
-              <div className="mt-1 space-y-0.5 pl-3">
-                {MORE_SIDEBAR_LINKS.map((item) => {
-                  const Icon = item.icon;
-                  const active = isLinkActive(item.href);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={onNavigate}
-                      className={`flex items-center gap-2.5 rounded-xl px-3 py-2 text-[12.5px] font-medium transition-colors ${
-                        active
-                          ? "bg-[var(--sidebar-active)] text-[var(--sidebar-active-fg)] font-semibold"
-                          : "text-[#a9c0d3] hover:bg-white/10 hover:text-white"
-                      }`}
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+              <Sparkles className="h-4 w-4 text-[#8ea9bf]" />
+            </div>
+          )}
         </nav>
       </div>
 
       {/* Bottom Featured Card (matching "Go Premium" card style) */}
-      <div className="space-y-2.5">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-          <div className="mx-auto mb-2 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#61a8b8] to-[#367d8d] text-white shadow-md">
-            <Download className="h-5 w-5" />
+      {!collapsed ? (
+        <div className="space-y-2.5">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4 text-center shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+            <div className="mx-auto mb-2 inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#61a8b8] to-[#367d8d] text-white shadow-md">
+              <Download className="h-5 w-5" />
+            </div>
+            <div className="text-[13.5px] font-semibold text-white">
+              Android App
+            </div>
+            <p className="mt-0.5 text-[11px] leading-snug text-[#a5bccf]">
+              Pocket PYQs, sheets &amp; offline picks
+            </p>
+            <Link
+              href="/download"
+              onClick={onNavigate}
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#4b96a6] to-[#347786] px-3 py-2 text-xs font-semibold text-white shadow-[0_6px_14px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.3)] hover:brightness-110 transition-all"
+            >
+              <span>Get the APK</span>
+            </Link>
           </div>
-          <div className="text-[13.5px] font-semibold text-white">
-            Android App
-          </div>
-          <p className="mt-0.5 text-[11px] leading-snug text-[#a5bccf]">
-            Pocket PYQs, sheets &amp; offline picks
-          </p>
+
           <Link
-            href="/download"
+            href="/submit"
+            data-tour="nav-submit"
             onClick={onNavigate}
-            className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-gradient-to-b from-[#4b96a6] to-[#347786] px-3 py-2 text-xs font-semibold text-white shadow-[0_6px_14px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.3)] hover:brightness-110 transition-all"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-white/12 bg-white/5 px-3 py-2 text-xs font-medium text-[#d5e4ef] hover:bg-white/10 hover:text-white transition-colors"
           >
-            <span>Get the APK</span>
+            <PlusCircle className="h-3.5 w-3.5" />
+            <span>Submit a Resource</span>
           </Link>
         </div>
-
-        <Link
-          href="/submit"
-          data-tour="nav-submit"
-          onClick={onNavigate}
-          className="flex items-center justify-center gap-2 rounded-2xl border border-white/12 bg-white/5 px-3 py-2 text-xs font-medium text-[#d5e4ef] hover:bg-white/10 hover:text-white transition-colors"
-        >
-          <PlusCircle className="h-3.5 w-3.5" />
-          <span>Submit a Resource</span>
-        </Link>
-      </div>
+      ) : (
+        <div className="flex flex-col items-center gap-2">
+          <Link
+            href="/download"
+            title="Android App"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#61a8b8] to-[#367d8d] text-white shadow-md hover:brightness-110 transition-all"
+          >
+            <Download className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/submit"
+            title="Submit a Resource"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/12 bg-white/5 text-[#d5e4ef] hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <PlusCircle className="h-4 w-4" />
+          </Link>
+        </div>
+      )}
     </div>
   );
 
   return (
     <div className="min-h-screen p-2.5 sm:p-4 lg:p-6">
       <div className="mx-auto flex max-w-[1440px] gap-4 lg:gap-6 items-start">
-        {/* Desktop Persistent Sidebar */}
+        {/* Desktop Hover-to-Open / Toggle Sidebar */}
         {showNav && (
-          <aside className="hidden lg:block w-64 shrink-0 sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto rounded-[28px] sidebar-shell">
-            {sidebarContent()}
+          <aside
+            onMouseEnter={() => setSidebarHovered(true)}
+            onMouseLeave={() => setSidebarHovered(false)}
+            className={`hidden lg:block shrink-0 sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto overflow-x-hidden rounded-[28px] sidebar-shell transition-[width] duration-300 ease-in-out ${
+              sidebarExpanded ? "w-64" : "w-[72px]"
+            }`}
+          >
+            {sidebarContent(undefined, !sidebarExpanded)}
           </aside>
         )}
 

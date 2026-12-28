@@ -297,7 +297,7 @@ function PhonePreview({
                   accent: "text-emerald-600 dark:text-emerald-300",
                 },
                 {
-                  shelf: "Campus Hub",
+                  shelf: "PYQ Hub",
                   title: "2025–26 PYQ Archive",
                   meta: "Synced · PDFs",
                   accent: "text-violet-600 dark:text-violet-300",

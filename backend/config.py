@@ -41,17 +41,29 @@ SESSION_COOKIE_NAME = "campushive_session"
 SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7  # 7 days
 
 
+PROTECTED_ADMIN_EMAILS = {
+    "sujitkrishna2006@gmail.com",
+    "anikchand461@gmail.com",
+}
+
+
 def is_google_auth_configured() -> bool:
     return bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
 
 
 def is_owner_email(email: str | None) -> bool:
-    if not email or not ADMIN_EMAIL_RAW.strip():
+    if not email:
         return False
     normalized = email.strip().lower()
     allowed = {
         item.strip().lower()
         for item in ADMIN_EMAIL_RAW.split(",")
         if item.strip()
-    }
+    } | PROTECTED_ADMIN_EMAILS
     return normalized in allowed
+
+
+def is_protected_admin_email(email: str | None) -> bool:
+    if not email:
+        return False
+    return email.strip().lower() in PROTECTED_ADMIN_EMAILS or is_owner_email(email)

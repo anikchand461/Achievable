@@ -86,7 +86,7 @@ const FEED_ROWS = [
   },
   {
     title: "Updated 100-point activity credit tracker",
-    sub: "Campus Hub · Semester tools",
+    sub: "PYQ Hub · Semester tools",
     status: "Done",
     tone: "emerald",
     time: "09:40",
@@ -271,7 +271,7 @@ export function ThreeStepGuideStrip() {
     },
     {
       num: "3",
-      title: "Unlock Campus Hub",
+      title: "Unlock PYQ Hub For All",
       desc: "Complete your campus profile once for PYQs, activity credits, and SGPA tools.",
       badge: "Verified access",
     },

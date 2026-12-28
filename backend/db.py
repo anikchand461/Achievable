@@ -168,6 +168,8 @@ _SCHEMA_STATEMENTS = (
         semester INTEGER NOT NULL,
         years TEXT NOT NULL,
         url TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'approved',
+        submitted_by TEXT,
         updated_at TEXT NOT NULL
     )
     """,
@@ -202,6 +204,10 @@ def init_db() -> None:
             conn.execute(
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS active_seconds INTEGER NOT NULL DEFAULT 0"
             )
+            conn.execute(
+                "ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved'"
+            )
+            conn.execute("ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS submitted_by TEXT")
         else:
             existing_cols = {
                 row["name"]
@@ -221,6 +227,16 @@ def init_db() -> None:
                 conn.execute(
                     "ALTER TABLE users ADD COLUMN active_seconds INTEGER NOT NULL DEFAULT 0"
                 )
+            pyq_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(pyqs)").fetchall()
+            }
+            if "status" not in pyq_cols:
+                conn.execute(
+                    "ALTER TABLE pyqs ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'"
+                )
+            if "submitted_by" not in pyq_cols:
+                conn.execute("ALTER TABLE pyqs ADD COLUMN submitted_by TEXT")
 
         conn.execute("DROP INDEX IF EXISTS idx_users_roll_number_unique")
 
