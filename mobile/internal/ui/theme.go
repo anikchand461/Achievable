@@ -1,11 +1,15 @@
 package ui
 
 import (
+	"bytes"
 	"image"
 	"image/color"
+	_ "image/png"
 	"math"
+	"sync"
 	"time"
 
+	"campushive/mobile/internal/assets"
 	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/font/gofont"
@@ -1298,52 +1302,77 @@ func easeOutCubic(t float32) float32 {
 	return 1 - u*u*u
 }
 
-// BrandMark draws the CampusHive hexagonal indigo "C" logo natively with vector paths.
+type cachedBrandImg struct {
+	once sync.Once
+	op   paint.ImageOp
+	size image.Point
+	ok   bool
+}
+
+var (
+	brandWordmarkLight cachedBrandImg
+	brandWordmarkDark  cachedBrandImg
+	brandMarkLight     cachedBrandImg
+	brandMarkDark      cachedBrandImg
+)
+
+func loadCachedBrand(c *cachedBrandImg, raw []byte) (paint.ImageOp, image.Point, bool) {
+	c.once.Do(func() {
+		if len(raw) == 0 {
+			return
+		}
+		img, _, err := image.Decode(bytes.NewReader(raw))
+		if err != nil {
+			return
+		}
+		c.op = paint.NewImageOp(img)
+		c.size = img.Bounds().Size()
+		c.ok = true
+	})
+	return c.op, c.size, c.ok
+}
+
+func (t *Theme) isDarkBg() bool {
+	return int(t.P.Bg.R)+int(t.P.Bg.G)+int(t.P.Bg.B) < 384
+}
+
+// BrandMark draws the square CampusHive "C" + graduation cap mark adapted to the active theme.
 func (t *Theme) BrandMark(gtx layout.Context, dp unit.Dp) layout.Dimensions {
 	sz := gtx.Dp(dp)
-	s := float32(sz) / 32.0
-
-	var hex clip.Path
-	hex.Begin(gtx.Ops)
-	hex.MoveTo(f32.Pt(16*s, 2.5*s))
-	hex.LineTo(f32.Pt(27.5*s, 9.15*s))
-	hex.LineTo(f32.Pt(27.5*s, 22.85*s))
-	hex.LineTo(f32.Pt(16*s, 29.5*s))
-	hex.LineTo(f32.Pt(4.5*s, 22.85*s))
-	hex.LineTo(f32.Pt(4.5*s, 9.15*s))
-	hex.Close()
-	hexSpec := hex.End()
-
-	paint.FillShape(gtx.Ops, t.P.BrandSoft, clip.Outline{Path: hexSpec}.Op())
-	paint.FillShape(gtx.Ops, t.P.Brand, clip.Stroke{Path: hexSpec, Width: 1.8 * s}.Op())
-
-	var arc clip.Path
-	arc.Begin(gtx.Ops)
-	const steps = 28
-	startAng := 0.68
-	endAng := 2*math.Pi - 0.68
-	for i := 0; i <= steps; i++ {
-		ang := startAng + (endAng-startAng)*float64(i)/steps
-		pt := f32.Pt(
-			(16.0+5.8*float32(math.Cos(ang)))*s,
-			(16.0+5.8*float32(math.Sin(ang)))*s,
-		)
-		if i == 0 {
-			arc.MoveTo(pt)
-		} else {
-			arc.LineTo(pt)
-		}
+	if sz <= 0 {
+		return layout.Dimensions{}
 	}
-	paint.FillShape(gtx.Ops, t.P.Text, clip.Stroke{Path: arc.End(), Width: 2.5 * s}.Op())
-
-	dotR := int(math.Round(float64(1.9 * s)))
-	cx, cy := int(math.Round(float64(20.8*s))), int(math.Round(float64(16*s)))
-	paint.FillShape(gtx.Ops, t.P.Brand, clip.Ellipse{
-		Min: image.Pt(cx-dotR, cy-dotR),
-		Max: image.Pt(cx+dotR, cy+dotR),
-	}.Op(gtx.Ops))
-
+	dark := t.isDarkBg()
+	slot := &brandMarkLight
+	if dark {
+		slot = &brandMarkDark
+	}
+	if opImg, _, ok := loadCachedBrand(slot, assets.GetBrandMark(dark)); ok {
+		cgtx := gtx
+		cgtx.Constraints = layout.Exact(image.Pt(sz, sz))
+		return widget.Image{Src: opImg, Fit: widget.Contain}.Layout(cgtx)
+	}
 	return layout.Dimensions{Size: image.Pt(sz, sz)}
+}
+
+// BrandWordmark draws the full transparent CampusHive wordmark adapted to the active theme.
+func (t *Theme) BrandWordmark(gtx layout.Context, heightDp unit.Dp) layout.Dimensions {
+	h := gtx.Dp(heightDp)
+	if h <= 0 {
+		return layout.Dimensions{}
+	}
+	dark := t.isDarkBg()
+	slot := &brandWordmarkLight
+	if dark {
+		slot = &brandWordmarkDark
+	}
+	if opImg, orig, ok := loadCachedBrand(slot, assets.GetBrandLogo(dark)); ok && orig.Y > 0 {
+		w := int(math.Round(float64(h) * float64(orig.X) / float64(orig.Y)))
+		cgtx := gtx
+		cgtx.Constraints = layout.Exact(image.Pt(w, h))
+		return widget.Image{Src: opImg, Fit: widget.Contain}.Layout(cgtx)
+	}
+	return layout.Dimensions{Size: image.Pt(h, h)}
 }
 
 // GoogleMark draws the 4-color Google "G" logo natively with Gio vector paths.

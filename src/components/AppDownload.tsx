@@ -27,7 +27,7 @@ import {
   WifiOff,
   Zap,
 } from "lucide-react";
-import { BrandMark } from "./BrandMark";
+import { BrandWordmark } from "./BrandMark";
 
 type ReleaseInfo = {
   version: string | null;
@@ -244,12 +244,7 @@ function PhonePreview({
 
           {/* App header */}
           <div className="flex items-center justify-between px-4 pt-3">
-            <div className="flex items-center gap-2">
-              <BrandMark className="h-5 w-5" />
-              <span className="text-[13px] font-semibold tracking-tight text-foreground">
-                CampusHive
-              </span>
-            </div>
+            <BrandWordmark className="h-6 w-auto" />
             <span className="inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2 py-1 text-[8px] font-semibold text-indigo-600 dark:text-indigo-300">
               <Smartphone className="h-2.5 w-2.5" />
               {version ?? "Android"}

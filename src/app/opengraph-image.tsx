@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 
 export const size = {
@@ -8,6 +10,11 @@ export const size = {
 export const contentType = "image/png";
 
 export default function OpenGraphImage() {
+  const logoBytes = fs.readFileSync(
+    path.join(process.cwd(), "public", "campushive-logo-dark.png")
+  );
+  const logoSrc = `data:image/png;base64,${logoBytes.toString("base64")}`;
+
   return new ImageResponse(
     (
       <div
@@ -27,27 +34,15 @@ export default function OpenGraphImage() {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "14px",
-            fontSize: "28px",
-            fontWeight: 600,
           }}
         >
-          <div
-            style={{
-              width: "40px",
-              height: "40px",
-              borderRadius: "10px",
-              background: "#f5c46b",
-              color: "#0b0d12",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontWeight: 800,
-            }}
-          >
-            C
-          </div>
-          <span>CampusHive</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={logoSrc}
+            alt="CampusHive"
+            height={56}
+            style={{ objectFit: "contain" }}
+          />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>

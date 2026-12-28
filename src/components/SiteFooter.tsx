@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { useSession } from "@/components/AuthProvider";
-import { BrandMark } from "./BrandMark";
+import { BrandWordmark } from "./BrandMark";
 
 const GITHUB_REPO_URL = "https://github.com/sujitkr268/Achievable";
 
@@ -70,9 +70,8 @@ export function SiteFooter() {
       <div className="relative mx-auto max-w-6xl px-4 pt-14 pb-0 sm:px-6">
         <div className="grid gap-10 sm:grid-cols-2 md:grid-cols-4">
           <div className="space-y-3.5">
-            <Link href="/" className="inline-flex items-center gap-2.5 text-[15px] font-semibold">
-              <BrandMark className="h-6 w-6" />
-              <span>CampusHive</span>
+            <Link href="/" className="inline-flex items-center" aria-label="CampusHive home">
+              <BrandWordmark className="h-8 w-auto" />
             </Link>
             <p className="text-sm leading-relaxed text-muted-foreground">
               Resources worth your time, hand-picked for students and developers.
@@ -258,15 +257,13 @@ export function SiteFooter() {
         </div>
 
         {/* Integrated Full-Width Melted Wordmark */}
-        <div className="relative mt-6 select-none text-center [mask-image:linear-gradient(to_bottom,rgba(0,0,0,0.85)_0%,rgba(0,0,0,0.35)_58%,transparent_98%)]">
+        <div className="relative mt-6 select-none overflow-hidden pb-2 text-center [mask-image:linear-gradient(to_bottom,rgba(0,0,0,0.85)_0%,rgba(0,0,0,0.35)_58%,transparent_98%)]">
           <Link
             href="/"
             aria-label="CampusHive Home"
-            className="group relative inline-block w-full"
+            className="group relative mx-auto block w-full max-w-4xl opacity-30 transition-opacity duration-500 hover:opacity-50"
           >
-            <span className="animate-footer-wordmark block bg-gradient-to-r from-foreground/20 via-indigo-500/55 via-violet-500/50 to-foreground/20 bg-clip-text text-[clamp(3.3rem,14.2vw,10.75rem)] font-black leading-[0.8] tracking-[-0.045em] text-transparent transition-all duration-500 group-hover:via-indigo-500/75 dark:from-white/15 dark:via-indigo-400/50 dark:via-cyan-300/40 dark:to-white/15 dark:group-hover:via-indigo-300/70">
-              CampusHive
-            </span>
+            <BrandWordmark className="mx-auto h-auto w-full max-h-40 object-contain" />
           </Link>
         </div>
       </div>
