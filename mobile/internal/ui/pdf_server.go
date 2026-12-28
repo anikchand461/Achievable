@@ -125,5 +125,5 @@ func LocalBookViewerURL(filePath string) string {
 	if base == "" {
 		return ""
 	}
-	return base + "/viewer?path=" + url.QueryEscape(filePath)
+	return base + "/viewer?path=" + url.QueryEscape(filePath) + "&fmt=html"
 }
