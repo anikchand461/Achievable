@@ -902,7 +902,7 @@ func easeOutBack(t float32) float32 {
 }
 
 func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
-	labels := [5]string{"Explore", "Paths", "Search", "Campus", "More"}
+	labels := [5]string{"Explore", "Paths", "Search", "PYQ", "More"}
 	const dockDur = 260 * time.Millisecond
 	springP := float32(1.0)
 	if !a.dockAnimStart.IsZero() {

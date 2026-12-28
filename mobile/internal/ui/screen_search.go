@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -128,8 +127,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 					Subtitle: "Contributed by " + book.Contributor + " · GitLab Books",
 					ThumbKey: book.ThumbKey,
 					onTap: func() {
-						viewerURL := strings.TrimRight(s.app.client.BaseURL(), "/") + "/api/books/viewer?path=" + url.QueryEscape(book.FilePath)
-						openExternal(s.app, viewerURL)
+						openExternal(s.app, LocalBookViewerURL(book.FilePath))
 					},
 				})
 			}

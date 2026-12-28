@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"math"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -799,8 +798,7 @@ func (e *ExtrasScreen) LayoutLibrary(gtx layout.Context) layout.Dimensions {
 	}
 	for i, cb := range data.ContributorBooks {
 		if e.contribBtns[i].Clicked(gtx) {
-			viewerURL := strings.TrimRight(e.app.client.BaseURL(), "/") + "/api/books/viewer?path=" + url.QueryEscape(cb.FilePath)
-			openExternal(e.app, viewerURL)
+			openExternal(e.app, LocalBookViewerURL(cb.FilePath))
 		}
 	}
 
