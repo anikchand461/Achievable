@@ -18,7 +18,7 @@ import (
 )
 
 // AppVersion is injected at build time via -ldflags.
-var AppVersion = "v1.0.22"
+var AppVersion = "v1.0.26"
 
 // CheckInterval controls how often automatic background checks run (every 2 days).
 const CheckInterval = 48 * time.Hour
@@ -33,6 +33,7 @@ type Status string
 const (
 	StatusIdle        Status = "idle"
 	StatusChecking    Status = "checking"
+	StatusAvailable   Status = "available"
 	StatusDownloading Status = "downloading"
 	StatusReady       Status = "ready"
 	StatusUpToDate    Status = "uptodate"
@@ -138,6 +139,19 @@ func (u *Updater) Check(manual bool) {
 			if manual {
 				u.notify()
 			}
+			return
+		}
+
+		// Never auto-download updates on background checks; only notify that an update is available.
+		if !manual {
+			u.mu.Lock()
+			u.state = State{
+				Status:        StatusAvailable,
+				LatestVersion: ver,
+				DownloadURL:   dlURL,
+			}
+			u.mu.Unlock()
+			u.notify()
 			return
 		}
 

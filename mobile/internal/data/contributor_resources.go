@@ -15,6 +15,7 @@ type ContributorBook struct {
 	ID          string
 	Title       string
 	Filename    string
+	FilePath    string
 	Category    string
 	Contributor string
 	ReadURL     string
@@ -169,6 +170,7 @@ func init() {
 				ID:          "contrib-" + group.Category + "-" + filename,
 				Title:       title,
 				Filename:    filename,
+				FilePath:    fp,
 				Category:    group.Category,
 				Contributor: "Anik Chand",
 				ReadURL:     readURL,
