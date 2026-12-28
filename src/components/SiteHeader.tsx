@@ -33,7 +33,7 @@ const PRIMARY_LINKS = [
   { href: "/cheatsheets", label: "Cheat Sheets", tourId: "nav-cheatsheets" },
   { href: "/sgpa", label: "SGPA", tourId: "nav-sgpa" },
   { href: "/hackathons", label: "Hackathons", tourId: "nav-hackathons" },
-  { href: "/campus", label: "PYQ", tourId: "nav-campus" },
+  { href: "/campus", label: "PYQ Hub", tourId: "nav-campus" },
 ];
 
 const MORE_LINKS = [
@@ -334,7 +334,7 @@ export function SiteHeader() {
                         className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
                       >
                         <GraduationCap className="h-4 w-4 text-brand-text" />
-                        <span>PYQ</span>
+                        <span>PYQ Hub</span>
                       </Link>
 
                       <button

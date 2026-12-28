@@ -45,7 +45,7 @@ const PRIMARY_SIDEBAR_LINKS = [
   { href: "/paths", label: "Paths", icon: Map, tourId: "nav-paths" },
   { href: "/library", label: "Library", icon: BookOpen, tourId: "nav-library" },
   { href: "/cheatsheets", label: "Cheat Sheets", icon: FileCode2, tourId: "nav-cheatsheets" },
-  { href: "/campus", label: "PYQ", icon: GraduationCap, tourId: "nav-campus" },
+  { href: "/campus", label: "PYQ Hub", icon: GraduationCap, tourId: "nav-campus" },
   { href: "/sgpa", label: "SGPA & Tools", icon: Calculator, tourId: "nav-sgpa" },
   { href: "/hackathons", label: "Hackathons", icon: Trophy, tourId: "nav-hackathons" },
   { href: "/saved", label: "Saved", icon: Bookmark, tourId: "nav-saved" },
@@ -602,7 +602,7 @@ export function AppShell({
                           className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
                         >
                           <GraduationCap className="h-4 w-4 text-brand-text" />
-                          <span>PYQ</span>
+                          <span>PYQ Hub</span>
                         </Link>
 
                         <button

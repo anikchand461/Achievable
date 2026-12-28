@@ -131,7 +131,7 @@ export function DashboardTopWidgets({
                 className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-white/18 transition-colors"
               >
                 <GraduationCap className="h-4 w-4 text-[#8fd3e2]" />
-                <span>PYQ</span>
+                <span>PYQ Hub</span>
               </Link>
               <a
                 href="https://github.com/sujitkr268/Achievable"
@@ -389,17 +389,17 @@ export function DashboardTopWidgets({
         </div>
       </section>
 
-      {/* 4. Recently Added + Campus Hub Spotlight Row */}
-      <section className="grid gap-4 lg:grid-cols-12">
+      {/* 4. Recently Added + PYQ Hub Spotlight Row */}
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left: Recently Added */}
-        <div className="card-surface rounded-[24px] p-5 sm:p-6 lg:col-span-6 space-y-4">
+        <div className="card-surface min-w-0 rounded-[24px] p-4 sm:p-6 lg:col-span-6 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-bold text-foreground">
               Recently Added
             </h3>
             <Link
               href="/this-week"
-              className="rounded-full neu-pill px-3 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              className="shrink-0 rounded-full neu-pill px-3 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
             >
               See All
             </Link>
@@ -412,9 +412,9 @@ export function DashboardTopWidgets({
                 <Link
                   key={item.slug}
                   href={`/r/${item.slug}`}
-                  className="group flex items-center justify-between gap-3 rounded-2xl neu-inset p-3 transition-all hover:bg-surface"
+                  className="group flex min-w-0 items-center justify-between gap-2.5 sm:gap-3 rounded-2xl neu-inset p-2.5 sm:p-3 transition-all hover:bg-surface"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex flex-1 items-center gap-2.5 sm:gap-3 min-w-0">
                     {thumb ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -422,14 +422,14 @@ export function DashboardTopWidgets({
                         alt={item.title}
                         loading="lazy"
                         referrerPolicy="no-referrer"
-                        className="h-11 w-16 shrink-0 rounded-xl object-cover shadow-sm"
+                        className="h-10 w-14 sm:h-11 sm:w-16 shrink-0 rounded-xl object-cover shadow-sm"
                       />
                     ) : (
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4b96a6] to-[#367d8d] font-mono text-sm font-bold text-white shadow-sm">
+                      <div className="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4b96a6] to-[#367d8d] font-mono text-xs sm:text-sm font-bold text-white shadow-sm">
                         {item.domain.replace(/^www\./, "").slice(0, 2).toUpperCase()}
                       </div>
                     )}
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-semibold text-foreground group-hover:text-brand-text transition-colors">
                         {item.title}
                       </div>
@@ -438,7 +438,7 @@ export function DashboardTopWidgets({
                       </div>
                     </div>
                   </div>
-                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#4b96a6] to-[#367d8d] text-white shadow-sm transition-transform group-hover:scale-105">
+                  <span className="inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#4b96a6] to-[#367d8d] text-white shadow-sm transition-transform group-hover:scale-105">
                     <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
                   </span>
                 </Link>
@@ -447,15 +447,15 @@ export function DashboardTopWidgets({
           </div>
         </div>
 
-        {/* Right: Featured Campus Hub Mix */}
-        <div className="card-surface rounded-[24px] p-5 sm:p-6 lg:col-span-6 flex flex-col justify-between space-y-4">
+        {/* Right: Featured PYQ Hub Mix */}
+        <div className="card-surface min-w-0 rounded-[24px] p-4 sm:p-6 lg:col-span-6 flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-bold text-foreground">
-              Campus Hub &amp; Daily Mix
+              PYQ Hub &amp; Daily Mix
             </h3>
             <Link
               href="/campus"
-              className="rounded-full neu-pill px-3 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
+              className="shrink-0 rounded-full neu-pill px-3 py-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground transition-colors"
             >
               See All
             </Link>
@@ -463,26 +463,26 @@ export function DashboardTopWidgets({
 
           <Link
             href="/campus"
-            className="group relative flex min-h-[196px] flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-br from-[#233a4e] via-[#2e5266] to-[#367d8d] p-5 text-white shadow-md"
+            className="group relative flex min-h-[168px] sm:min-h-[196px] flex-col justify-end overflow-hidden rounded-2xl bg-gradient-to-br from-[#233a4e] via-[#2e5266] to-[#367d8d] p-4 sm:p-5 text-white shadow-md"
           >
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-6 -top-6 h-36 w-36 rounded-full bg-white/10 blur-xl"
             />
-            <div className="relative flex items-end justify-between gap-4">
-              <div>
+            <div className="relative flex items-end justify-between gap-3 sm:gap-4">
+              <div className="min-w-0 flex-1">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#cde8f0] backdrop-blur-xs">
-                  <GraduationCap className="h-3 w-3" />
-                  HIT &amp; MAKAUT Ready
+                  <GraduationCap className="h-3 w-3 shrink-0" />
+                  <span className="truncate">HIT &amp; MAKAUT Ready</span>
                 </span>
-                <h4 className="mt-2 text-lg font-bold">
+                <h4 className="mt-2 text-base sm:text-lg font-bold leading-snug">
                   PYQs, MAR Tracker &amp; Study Labs
                 </h4>
                 <p className="mt-0.5 text-xs text-[#cde0ec]">
                   Semester papers, SGPA planner &amp; placement tracks
                 </p>
               </div>
-              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#5ca8b8] to-[#367d8d] text-white shadow-lg ring-2 ring-white/25 transition-transform group-hover:scale-105">
+              <span className="inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#5ca8b8] to-[#367d8d] text-white shadow-lg ring-2 ring-white/25 transition-transform group-hover:scale-105">
                 <Play className="h-4 w-4 fill-current ml-0.5" />
               </span>
             </div>
