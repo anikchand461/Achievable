@@ -111,10 +111,7 @@ export function PyqExplorer({
   const [groupBy, setGroupBy] = useState<GroupByMode>(
     effectiveDefaultScope === "makaut" ? "semester" : "subject"
   );
-  const [expandedSemesters, setExpandedSemesters] = useState<Record<number, boolean>>({
-    1: true,
-    3: true,
-  });
+  const [expandedSemesters, setExpandedSemesters] = useState<Record<number, boolean>>({});
   const [expandedSubjects, setExpandedSubjects] = useState<Record<string, boolean>>({});
 
   const [syncing, setSyncing] = useState(false);
