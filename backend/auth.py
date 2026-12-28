@@ -76,6 +76,14 @@ def _extract_token(request: Request) -> str | None:
     return request.cookies.get(SESSION_COOKIE_NAME)
 
 
+_VERIFICATION_CACHE_TTL_S = 60.0
+_verification_cache: dict[str, tuple[str, str | None, float]] = {}
+
+
+def invalidate_user_cache(email: str) -> None:
+    _verification_cache.pop(email.strip().lower(), None)
+
+
 def get_current_user(request: Request) -> dict | None:
     token = _extract_token(request)
     if not token:
@@ -83,16 +91,42 @@ def get_current_user(request: Request) -> dict | None:
     user = decode_session_token(token)
     if not user:
         return None
-    with get_connection() as conn:
-        row = conn.execute(
-            "SELECT verification_status FROM users WHERE LOWER(email) = LOWER(?)",
-            (user["email"],),
-        ).fetchone()
+
+    email_key = user["email"].strip().lower()
+    now_ts = datetime.now(timezone.utc).timestamp()
+    cached = _verification_cache.get(email_key)
+    if cached and now_ts < cached[2]:
+        verification_status, db_image = cached[0], cached[1]
+    else:
+        with get_connection() as conn:
+            row = conn.execute(
+                "SELECT verification_status, image FROM users WHERE LOWER(email) = LOWER(?)",
+                (user["email"],),
+            ).fetchone()
+        if not row:
+            _verification_cache.pop(email_key, None)
+            if not is_owner_email(user["email"]):
+                return None
+            verification_status = "verified"
+            db_image = user.get("image")
+        else:
+            verification_status = row["verification_status"]
+            db_image = row["image"] or user.get("image")
+            if len(_verification_cache) > 500:
+                _verification_cache.clear()
+            _verification_cache[email_key] = (
+                verification_status,
+                db_image,
+                now_ts + _VERIFICATION_CACHE_TTL_S,
+            )
+
     is_owner = is_owner_email(user["email"])
-    if not is_owner and (not row or row["verification_status"] == "blocked"):
+    if not is_owner and verification_status == "blocked":
         return None
     user["isOwner"] = is_owner
-    user["verificationStatus"] = row["verification_status"] if row else "verified"
+    user["verificationStatus"] = verification_status
+    if db_image:
+        user["image"] = db_image
     return user
 
 
@@ -120,6 +154,13 @@ def _record_user_login(email: str, name: str | None, image: str | None) -> None:
         ).fetchone()
 
         if existing:
+            # Keep user's custom uploaded DP if they set one; otherwise sync Gmail photo.
+            existing_img = existing["image"] or ""
+            next_img = (
+                existing_img
+                if existing_img.startswith("data:image/")
+                else (image or existing_img)
+            )
             conn.execute(
                 """
                 UPDATE users
@@ -128,11 +169,12 @@ def _record_user_login(email: str, name: str | None, image: str | None) -> None:
                 """,
                 (
                     name or existing["name"],
-                    image or existing["image"],
+                    next_img,
                     now,
                     existing["id"],
                 ),
             )
+            invalidate_user_cache(email)
             return
 
         user_id = f"{int(datetime.now(timezone.utc).timestamp() * 1000)}-{secrets.token_hex(3)}"

@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowUpRight, BookOpen, Library, Search, X } from "lucide-react";
+import extraThumbnails from "@/data/extra-thumbnails.json";
+
+const EXTRA_THUMBNAILS = extraThumbnails as Record<string, string | undefined>;
 
 interface LibraryBook {
   id: string;
@@ -348,26 +351,39 @@ export default function LibraryPage() {
           <span className="shrink-0 text-xs text-muted-foreground">Opens inside CampusHive</span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {FREE_SIMULATORS.map((sim) => (
-            <button
-              key={sim.id}
-              type="button"
-              onClick={() => setActiveBook(sim)}
-              className="flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3.5 text-left hover:border-emerald-500/40 hover:bg-surface-2 transition-colors cursor-pointer"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-semibold text-foreground">
-                  {sim.title}
+          {FREE_SIMULATORS.map((sim) => {
+            const simThumb = EXTRA_THUMBNAILS[sim.id];
+            return (
+              <button
+                key={sim.id}
+                type="button"
+                onClick={() => setActiveBook(sim)}
+                className="flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3 text-left hover:border-emerald-500/40 hover:bg-surface-2 transition-colors cursor-pointer"
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  {simThumb && (
+                    <img
+                      src={simThumb}
+                      alt={sim.title}
+                      loading="lazy"
+                      className="h-12 w-16 shrink-0 rounded-xl object-cover bg-surface-2"
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-xs font-semibold text-foreground">
+                      {sim.title}
+                    </div>
+                    <div className="truncate text-[11px] text-muted-foreground">
+                      {sim.authors}
+                    </div>
+                  </div>
                 </div>
-                <div className="truncate text-[11px] text-muted-foreground">
-                  {sim.authors}
-                </div>
-              </div>
-              <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
-                {sim.source}
-              </span>
-            </button>
-          ))}
+                <span className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                  {sim.source}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -442,17 +458,21 @@ export default function LibraryPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {displayedBooks.map((book) => (
+          {displayedBooks.map((book) => {
+            const cover = book.coverUrl || EXTRA_THUMBNAILS[book.id];
+            return (
             <button
               key={book.id}
               type="button"
               onClick={() => setActiveBook(book)}
               className="group flex w-full min-w-0 gap-4 rounded-2xl border border-line bg-surface p-4 text-left transition-all hover:border-indigo-500/40 hover:bg-surface-2 cursor-pointer"
             >
-              {book.coverUrl ? (
+              {cover ? (
                 <img
-                  src={book.coverUrl}
+                  src={cover}
                   alt={book.title}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
                   className="h-28 w-20 shrink-0 rounded-lg object-cover bg-surface-2"
                 />
               ) : (
@@ -481,7 +501,8 @@ export default function LibraryPage() {
                 </div>
               </div>
             </button>
-          ))}
+            );
+          })}
         </div>
       )}
 

@@ -3,6 +3,13 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Flame, MessageSquare, Newspaper, Search } from "lucide-react";
+import funNewsThumbnails from "@/data/fun-news-thumbnails.json";
+
+const NEWS_SOURCE_THUMBNAILS: Record<DevNewsItem["source"], string> = {
+  "Hacker News": funNewsThumbnails.news["hacker-news"],
+  "Dev.to": funNewsThumbnails.news["dev-to"],
+  "Lobste.rs": funNewsThumbnails.news["lobsters"],
+};
 
 type NewsSource = "All" | "Hacker News" | "Dev.to" | "Lobste.rs";
 
@@ -127,7 +134,9 @@ export default function TechFeedPage() {
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {filtered.map((item) => (
+          {filtered.map((item) => {
+            const sourceThumb = NEWS_SOURCE_THUMBNAILS[item.source];
+            return (
             <a
               key={item.id}
               href={item.url}
@@ -135,21 +144,32 @@ export default function TechFeedPage() {
               rel="noopener noreferrer"
               className="card-surface group flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl p-5"
             >
-              <div className="min-w-0 space-y-2.5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 font-medium shrink-0 ${SOURCE_BADGES[item.source]}`}
-                  >
-                    {item.source}
-                  </span>
-                  <span className="truncate font-mono text-[11px] text-faint">
-                    {item.domain}
-                  </span>
-                </div>
+              <div className="flex min-w-0 items-start gap-3.5">
+                {sourceThumb && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={sourceThumb}
+                    alt={item.source}
+                    loading="lazy"
+                    className="h-14 w-20 shrink-0 rounded-xl object-cover border border-line bg-surface-2"
+                  />
+                )}
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 font-medium shrink-0 ${SOURCE_BADGES[item.source]}`}
+                    >
+                      {item.source}
+                    </span>
+                    <span className="truncate font-mono text-[11px] text-faint">
+                      {item.domain}
+                    </span>
+                  </div>
 
-                <h2 className="text-[15.5px] font-semibold leading-snug text-foreground group-hover:text-brand-text transition-colors">
-                  {item.title}
-                </h2>
+                  <h2 className="text-[15.5px] font-semibold leading-snug text-foreground group-hover:text-brand-text transition-colors">
+                    {item.title}
+                  </h2>
+                </div>
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted-foreground">
@@ -170,7 +190,8 @@ export default function TechFeedPage() {
                 </span>
               </div>
             </a>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

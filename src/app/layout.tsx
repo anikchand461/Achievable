@@ -5,7 +5,7 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { SavedProvider } from "@/components/SavedProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { AuthGate } from "@/components/AuthGate";
-import { SiteHeader } from "@/components/SiteHeader";
+import { AppShell } from "@/components/AppShell";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ScrollProgressHud } from "@/components/ScrollProgressHud";
 import { StudyTimer } from "@/components/StudyTimer";
@@ -61,11 +61,9 @@ export default function RootLayout({
               >
                 Skip to content
               </a>
-              <SiteHeader />
-              <main id="main" className="flex-1">
+              <AppShell footer={<SiteFooter />}>
                 <AuthGate>{children}</AuthGate>
-              </main>
-              <SiteFooter />
+              </AppShell>
               <StudyTimer />
               <ScrollProgressHud />
             </SavedProvider>

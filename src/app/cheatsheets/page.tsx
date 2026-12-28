@@ -6,6 +6,9 @@ import Link from "next/link";
 import { ArrowUpRight, BookOpen, Check, Copy, Search, X } from "lucide-react";
 import { useSession } from "@/components/AuthProvider";
 import { UnlockMoreCard } from "@/components/UnlockMoreCard";
+import extraThumbnails from "@/data/extra-thumbnails.json";
+
+const EXTRA_THUMBNAILS = extraThumbnails as Record<string, string | undefined>;
 
 const GUEST_SHEET_LIMIT = 3;
 
@@ -304,13 +307,27 @@ export default function CheatSheetsPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {visibleSheets.map((item) => (
+        {visibleSheets.map((item) => {
+          const thumb = EXTRA_THUMBNAILS[item.id];
+          return (
           <button
             key={item.id}
             type="button"
             onClick={() => setSelected(item)}
-            className="group flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 text-left transition-all hover:border-indigo-500/40 hover:bg-surface-2 cursor-pointer"
+            className="card-surface group flex flex-col justify-between overflow-hidden rounded-2xl p-5 text-left cursor-pointer"
           >
+            {thumb && (
+              <div className="-mx-5 -mt-5 mb-4 h-24 overflow-hidden border-b border-line bg-surface-2">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={thumb}
+                  alt={item.title}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+              </div>
+            )}
             <div className="space-y-2 w-full">
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-base font-semibold text-foreground group-hover:text-brand-text">
@@ -332,7 +349,8 @@ export default function CheatSheetsPage() {
               </span>
             </div>
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {!isAuthenticated && hiddenCount > 0 && (

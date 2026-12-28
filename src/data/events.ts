@@ -15,6 +15,7 @@ export interface Hackathon {
   deadlineIso: string;
   deadlineLabel: string;
   url: string;
+  thumbnailUrl?: string;
   tags: string[];
 }
 

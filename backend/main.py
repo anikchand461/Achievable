@@ -12,7 +12,13 @@ from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from auth import get_current_user, require_owner, require_user, router as auth_router
+from auth import (
+    get_current_user,
+    invalidate_user_cache,
+    require_owner,
+    require_user,
+    router as auth_router,
+)
 from config import (
     FEEDBACK_TO_EMAIL,
     FRONTEND_URL,
@@ -25,13 +31,16 @@ from config import (
     is_google_auth_configured,
     is_owner_email,
 )
-from db import get_connection, init_db
+from db import close_pool, get_connection, init_db
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    yield
+    try:
+        yield
+    finally:
+        close_pool()
 
 
 is_prod = FRONTEND_URL.startswith("https://")
@@ -288,6 +297,28 @@ def record_heartbeat(payload: HeartbeatRequest, current_user: dict = Depends(req
     return {"ok": True}
 
 
+class AvatarUpdateRequest(BaseModel):
+    image: str | None = None
+
+
+@app.post("/api/users/avatar")
+def update_user_avatar(payload: AvatarUpdateRequest, current_user: dict = Depends(require_user)):
+    img = (payload.image or "").strip()
+    if img:
+        if len(img) > 450_000:
+            raise HTTPException(status_code=400, detail="Image too large (max 450 KB).")
+        if not (img.startswith("data:image/") or img.startswith("https://")):
+            raise HTTPException(status_code=400, detail="Invalid image format.")
+
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE users SET image = ? WHERE LOWER(email) = LOWER(?)",
+            (img or None, current_user["email"]),
+        )
+    invalidate_user_cache(current_user["email"])
+    return {"ok": True, "image": img or None}
+
+
 class FeedbackRequest(BaseModel):
     category: str = "General feedback"
     message: str
@@ -387,6 +418,28 @@ def submit_feedback(payload: FeedbackRequest, current_user: dict = Depends(requi
     recent.append(now_ts)
     _feedback_timestamps[email_key] = recent
     return {"ok": True}
+
+
+class AvatarUpdateRequest(BaseModel):
+    image: str | None = None
+
+
+@app.post("/api/users/avatar")
+def update_user_avatar(payload: AvatarUpdateRequest, current_user: dict = Depends(require_user)):
+    img = (payload.image or "").strip()
+    if img:
+        if len(img) > 450_000:
+            raise HTTPException(status_code=400, detail="Image too large (max 450 KB).")
+        if not (img.startswith("data:image/") or img.startswith("https://")):
+            raise HTTPException(status_code=400, detail="Invalid image format.")
+
+    with get_connection() as conn:
+        conn.execute(
+            "UPDATE users SET image = ? WHERE LOWER(email) = LOWER(?)",
+            (img or None, current_user["email"]),
+        )
+    invalidate_user_cache(current_user["email"])
+    return {"ok": True, "image": img or None}
 
 
 @app.delete("/api/users")
@@ -739,6 +792,15 @@ _HACKATHONS_CACHE_TTL_SECONDS = 3600
 _hackathons_cache: dict[str, object] = {"expires_at": 0.0, "payload": None}
 
 
+def _normalize_thumb_url(raw: object) -> str | None:
+    s = str(raw or "").strip()
+    if not s:
+        return None
+    if s.startswith("//"):
+        s = f"https:{s}"
+    return s if _is_safe_http_url(s) else None
+
+
 def _parse_devpost_deadline(dates_str: str) -> tuple[str, str]:
     """Extract an approximate ISO deadline from Devpost submission_period_dates."""
     raw = (dates_str or "").strip()
@@ -773,7 +835,7 @@ async def _fetch_devpost_hackathons(client: httpx.AsyncClient) -> list[dict]:
         if res.status_code != 200:
             return []
         items = []
-        for item in (res.json().get("hackathons") or [])[:10]:
+        for item in (res.json().get("hackathons") or [])[:30]:
             url = str(item.get("url") or "")
             if not _is_safe_http_url(url):
                 continue
@@ -812,6 +874,7 @@ async def _fetch_devpost_hackathons(client: httpx.AsyncClient) -> list[dict]:
                     "deadlineLabel": deadline_label,
                     "prizePool": prize,
                     "url": url,
+                    "thumbnailUrl": _normalize_thumb_url(item.get("thumbnail_url")),
                     "tags": themes or ["Open", "Devpost"],
                 }
             )
@@ -823,13 +886,13 @@ async def _fetch_devpost_hackathons(client: httpx.AsyncClient) -> list[dict]:
 async def _fetch_devfolio_hackathons(client: httpx.AsyncClient) -> list[dict]:
     try:
         res = await client.get(
-            "https://api.devfolio.co/api/hackathons?filter=application_open&page=1&limit=10",
+            "https://api.devfolio.co/api/hackathons?filter=application_open&page=1&limit=100",
             headers={"User-Agent": "CampusHive-App", "Accept": "application/json"},
         )
         if res.status_code != 200:
             return []
         items = []
-        for item in (res.json().get("result") or [])[:10]:
+        for item in (res.json().get("result") or [])[:100]:
             slug = str(item.get("slug") or "").strip()
             if not slug:
                 continue
@@ -837,7 +900,12 @@ async def _fetch_devfolio_hackathons(client: httpx.AsyncClient) -> list[dict]:
             is_online = bool(item.get("is_online"))
             city = str(item.get("city") or "").strip()
             country = str(item.get("country") or "").strip()
-            loc = "Online" if is_online else (", ".join(p for p in (city, country) if p) or "India")
+            full_loc = str(item.get("location") or "").strip()
+            loc = (
+                "Online"
+                if is_online
+                else (full_loc or ", ".join(p for p in (city, country) if p) or "India")
+            )
             region = "Online" if is_online else ("India" if "india" in loc.lower() or not country else "Asia-Pacific")
             ends_at = str(item.get("ends_at") or item.get("starts_at") or "")
             if not ends_at:
@@ -854,6 +922,7 @@ async def _fetch_devfolio_hackathons(client: httpx.AsyncClient) -> list[dict]:
                     "deadlineLabel": ends_at[:10],
                     "prizePool": "Prizes & Swag",
                     "url": url,
+                    "thumbnailUrl": _normalize_thumb_url(item.get("cover_img") or item.get("logo")),
                     "tags": ["Devfolio", "Open"],
                 }
             )
@@ -865,12 +934,12 @@ async def _fetch_devfolio_hackathons(client: httpx.AsyncClient) -> list[dict]:
 async def _fetch_unstop_hackathons(client: httpx.AsyncClient) -> list[dict]:
     try:
         res = await client.get(
-            "https://unstop.com/api/public/opportunity/search-result?opportunity=hackathons&per_page=10&oppstatus=open",
+            "https://unstop.com/api/public/opportunity/search-result?opportunity=hackathons&per_page=30&oppstatus=open",
             headers={"User-Agent": "CampusHive-App", "Accept": "application/json"},
         )
         if res.status_code != 200:
             return []
-        raw_list = ((res.json().get("data") or {}).get("data") or [])[:10]
+        raw_list = ((res.json().get("data") or {}).get("data") or [])[:30]
         items = []
         for item in raw_list:
             url = str(item.get("seo_url") or "")
@@ -898,6 +967,10 @@ async def _fetch_unstop_hackathons(client: httpx.AsyncClient) -> list[dict]:
                     "deadlineLabel": end_dt[:10],
                     "prizePool": "Prizes & Swag",
                     "url": url,
+                    "thumbnailUrl": _normalize_thumb_url(
+                        (item.get("banner_mobile") or {}).get("image_url")
+                        or item.get("logoUrl2")
+                    ),
                     "tags": ["Unstop", "India"],
                 }
             )
