@@ -126,7 +126,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 					Title:    book.Title,
 					Subtitle: "Contributed by " + book.Contributor + " · GitLab Books",
 					ThumbKey: book.ThumbKey,
-					onTap:    func() { openExternal(s.app, book.EmbedURL) },
+					onTap:    func() { openExternal(s.app, book.ReadURL) },
 				})
 			}
 		}

@@ -798,7 +798,7 @@ func (e *ExtrasScreen) LayoutLibrary(gtx layout.Context) layout.Dimensions {
 	}
 	for i, cb := range data.ContributorBooks {
 		if e.contribBtns[i].Clicked(gtx) {
-			openExternal(e.app, cb.EmbedURL)
+			openExternal(e.app, cb.ReadURL)
 		}
 	}
 
