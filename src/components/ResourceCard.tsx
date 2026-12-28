@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Bookmark, Eye, Globe, Lock, Star, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Bookmark, Eye, Globe, Lock, Star, Trash2, X } from "lucide-react";
 import { Resource } from "@/data/resources";
 import { getShelfBySlug } from "@/data/shelves";
 import { useSaved } from "./SavedProvider";
+import { useHiddenItems } from "./HiddenItemsProvider";
 import { useSession } from "./AuthProvider";
 import { ResourcePreviewSvg } from "./ResourcePreviewSvg";
 import { InAppViewerModal } from "./InAppViewerModal";
@@ -25,8 +26,10 @@ export function ResourceCard({
   openInsideByDefault?: boolean;
 }) {
   const { isSaved, toggleSave } = useSaved();
-  const { status } = useSession();
+  const { hiddenResourceSlugs, hideItem } = useHiddenItems();
+  const { data: session, status } = useSession();
   const isAuthenticated = status === "authenticated";
+  const isOwner = Boolean(session?.user?.isOwner);
   const loginHref = `/login?next=${encodeURIComponent(`/r/${resource.slug}`)}`;
   const [previewOpen, setPreviewOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
@@ -46,6 +49,15 @@ export function ResourceCard({
   const depthScore = Math.min(3, Math.ceil(resource.score / 3));
   const clarityScore = Math.min(3, Math.floor((resource.score + 1) / 3));
   const practicalScore = Math.max(1, resource.score - depthScore - clarityScore);
+
+  if (hiddenResourceSlugs.has(resource.slug)) {
+    return null;
+  }
+
+  const handleRemoveResource = async () => {
+    if (!window.confirm(`Remove "${resource.title}" from CampusHive?`)) return;
+    await hideItem("resource", resource.slug);
+  };
 
   return (
     <>
@@ -161,7 +173,19 @@ export function ResourceCard({
             <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
           </Link>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isOwner && (
+              <button
+                type="button"
+                onClick={handleRemoveResource}
+                title={`Remove ${resource.title}`}
+                aria-label={`Remove ${resource.title}`}
+                className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
+              >
+                <Trash2 className="h-3 w-3" />
+                <span>Remove</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setPreviewOpen(true)}

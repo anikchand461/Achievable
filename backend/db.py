@@ -173,6 +173,15 @@ _SCHEMA_STATEMENTS = (
         updated_at TEXT NOT NULL
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS hidden_items (
+        item_type TEXT NOT NULL,
+        item_id TEXT NOT NULL,
+        hidden_by TEXT,
+        hidden_at TEXT NOT NULL,
+        PRIMARY KEY (item_type, item_id)
+    )
+    """,
 )
 
 

@@ -168,6 +168,11 @@ class UpdatePyqStatusRequest(BaseModel):
     status: str
 
 
+class HiddenItemRequest(BaseModel):
+    type: str
+    id: str
+
+
 # ---------- Health ----------
 
 @app.get("/api/health")
@@ -810,6 +815,61 @@ def delete_pyq(id: str = Query(..., min_length=1), _: dict = Depends(require_own
         conn.execute("DELETE FROM pyqs WHERE id = ?", (pyq_id,))
 
     return {"ok": True, "deletedId": pyq_id}
+
+
+# ---------- Hidden / Removed Resources & PYQs ----------
+
+
+@app.get("/api/hidden")
+def list_hidden_items():
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT item_type, item_id FROM hidden_items ORDER BY hidden_at DESC"
+        ).fetchall()
+    resource_slugs = [r["item_id"] for r in rows if r["item_type"] == "resource"]
+    pyq_ids = [r["item_id"] for r in rows if r["item_type"] == "pyq"]
+    return {"resourceSlugs": resource_slugs, "pyqIds": pyq_ids}
+
+
+@app.post("/api/hidden")
+def hide_item(payload: HiddenItemRequest, current_user: dict = Depends(require_owner)):
+    item_type = payload.type.strip().lower()
+    item_id = payload.id.strip()
+    if item_type not in ("resource", "pyq") or not item_id:
+        raise HTTPException(status_code=400, detail="Valid type ('resource' or 'pyq') and id are required.")
+
+    now = datetime.now(timezone.utc).isoformat()
+    with get_connection() as conn:
+        if item_type == "pyq":
+            conn.execute("DELETE FROM pyqs WHERE id = ?", (item_id,))
+        conn.execute(
+            """
+            INSERT INTO hidden_items (item_type, item_id, hidden_by, hidden_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT (item_type, item_id) DO NOTHING
+            """,
+            (item_type, item_id, current_user["email"], now),
+        )
+    return {"ok": True, "type": item_type, "id": item_id}
+
+
+@app.delete("/api/hidden")
+def restore_hidden_item(
+    type: str = Query(..., min_length=1),
+    id: str = Query(..., min_length=1),
+    _: dict = Depends(require_owner),
+):
+    item_type = type.strip().lower()
+    item_id = id.strip()
+    if item_type not in ("resource", "pyq") or not item_id:
+        raise HTTPException(status_code=400, detail="Valid type and id are required.")
+
+    with get_connection() as conn:
+        conn.execute(
+            "DELETE FROM hidden_items WHERE item_type = ? AND item_id = ?",
+            (item_type, item_id),
+        )
+    return {"ok": True, "type": item_type, "id": item_id}
 
 
 # ---------- GitHub Good First Issues ----------

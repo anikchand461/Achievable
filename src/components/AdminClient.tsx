@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, Clock, ExternalLink, FileText, Search, ShieldCheck, Trash2, Users, X } from "lucide-react";
+import { Check, Clock, ExternalLink, FileText, RotateCcw, Search, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import type { StoredSubmission, SubmissionStatus } from "@/lib/submissions-store";
 import type { TrackedUser, VerificationStatus } from "@/lib/users-store";
 import { getShelfBySlug } from "@/data/shelves";
+import { useHiddenItems } from "./HiddenItemsProvider";
 
 type PyqReviewStatus = "pending" | "approved" | "rejected";
 
@@ -54,6 +55,7 @@ function formatLocalDateTime(value?: string): string {
 }
 
 export function AdminClient() {
+  const { hiddenResourceSlugs, hiddenPyqIds, restoreItem } = useHiddenItems();
   const [submissions, setSubmissions] = useState<StoredSubmission[]>([]);
   const [pyqs, setPyqs] = useState<AdminPyqPaper[]>([]);
   const [pyqFilter, setPyqFilter] = useState<"pending" | "all">("pending");
@@ -598,6 +600,67 @@ export function AdminClient() {
           </div>
         )}
       </section>
+      {/* Removed Resources & PYQs */}
+      {(hiddenResourceSlugs.size > 0 || hiddenPyqIds.size > 0) && (
+        <section className="space-y-4 pt-4 border-t border-line">
+          <div className="flex items-center gap-2">
+            <Trash2 className="h-5 w-5 text-rose-500" />
+            <h2 className="text-xl font-semibold">
+              Removed Resources &amp; PYQs ({hiddenResourceSlugs.size + hiddenPyqIds.size})
+            </h2>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            {Array.from(hiddenResourceSlugs).map((slug) => (
+              <div
+                key={`res-${slug}`}
+                className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)]"
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    Resource
+                  </div>
+                  <div className="truncate font-mono text-xs text-foreground">
+                    {slug}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => restoreItem("resource", slug)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-background cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restore
+                </button>
+              </div>
+            ))}
+
+            {Array.from(hiddenPyqIds).map((id) => (
+              <div
+                key={`pyq-${id}`}
+                className="flex items-center justify-between gap-3 rounded-2xl bg-surface p-4 shadow-[var(--shadow-card)]"
+              >
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                    PYQ Paper
+                  </div>
+                  <div className="truncate font-mono text-xs text-foreground">
+                    {id}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => restoreItem("pyq", id)}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-2 px-3 py-1.5 text-xs font-medium text-foreground hover:bg-background cursor-pointer"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restore
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

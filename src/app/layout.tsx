@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { SavedProvider } from "@/components/SavedProvider";
+import { HiddenItemsProvider } from "@/components/HiddenItemsProvider";
 import { AuthProvider } from "@/components/AuthProvider";
 import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
@@ -55,6 +56,7 @@ export default function RootLayout({
         <AuthProvider>
           <ThemeProvider>
             <SavedProvider>
+              <HiddenItemsProvider>
               <a
                 href="#main"
                 className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:text-primary-foreground"
@@ -66,6 +68,7 @@ export default function RootLayout({
               </AppShell>
               <StudyTimer />
               <ScrollProgressHud />
+              </HiddenItemsProvider>
             </SavedProvider>
           </ThemeProvider>
         </AuthProvider>

@@ -14,8 +14,11 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
+import { useSession } from "./AuthProvider";
+import { useHiddenItems } from "./HiddenItemsProvider";
 import {
   DEPARTMENT_HUBS,
   HIT_BRANCHES,
@@ -98,6 +101,9 @@ export function PyqExplorer({
   lockedScope?: ScopeMode;
 }) {
   const effectiveDefaultScope = lockedScope ?? defaultScope;
+  const { data: session } = useSession();
+  const isOwner = Boolean(session?.user?.isOwner);
+  const { hiddenPyqIds, hideItem } = useHiddenItems();
   const [papers, setPapers] = useState<PyqPaper[]>(() => [
     ...MAKAUT_PYQS,
     ...HIT_PYQS,
@@ -161,6 +167,7 @@ export function PyqExplorer({
   const availableYears = useMemo(() => {
     const set = new Set<string>();
     for (const p of papers) {
+      if (hiddenPyqIds.has(p.id)) continue;
       if (inferScope(p) !== scope) continue;
       if (branch !== "All" && p.branch !== branch && p.branch !== "Common") continue;
       if (semester !== "All" && p.semester !== semester) continue;
@@ -175,6 +182,7 @@ export function PyqExplorer({
   const availableSubjects = useMemo(() => {
     const set = new Set<string>();
     for (const p of papers) {
+      if (hiddenPyqIds.has(p.id)) continue;
       if (inferScope(p) !== scope) continue;
       if (branch !== "All" && p.branch !== branch && p.branch !== "Common") continue;
       if (semester !== "All" && p.semester !== semester) continue;
@@ -187,6 +195,7 @@ export function PyqExplorer({
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return papers.filter((p) => {
+      if (hiddenPyqIds.has(p.id)) return false;
       if (inferScope(p) !== scope) return false;
       if (branch !== "All" && p.branch !== branch && p.branch !== "Common") {
         return false;
@@ -201,7 +210,7 @@ export function PyqExplorer({
       }
       return true;
     });
-  }, [papers, scope, branch, semester, yearFilter, subjectFilter, searchQuery]);
+  }, [papers, scope, branch, semester, yearFilter, subjectFilter, searchQuery, hiddenPyqIds]);
 
   const grouped = useMemo(() => {
     if (groupBy === "flat") {
@@ -376,6 +385,14 @@ export function PyqExplorer({
       setShowAdd(false);
     } else {
       setSyncMessage(data.detail ?? "Could not add PYQ paper.");
+    }
+  };
+
+  const handleRemovePyq = async (paper: PyqPaper) => {
+    if (!window.confirm(`Remove "${paper.subject}" (${paper.code})?`)) return;
+    const ok = await hideItem("pyq", paper.id);
+    if (ok) {
+      setPapers((prev) => prev.filter((p) => p.id !== paper.id));
     }
   };
 
@@ -1092,6 +1109,18 @@ export function PyqExplorer({
                                         <span>Official</span>
                                         <ArrowUpRight className="h-3 w-3" />
                                       </a>
+                                      {isOwner && (
+                                        <button
+                                          type="button"
+                                          onClick={() => handleRemovePyq(paper)}
+                                          title={`Remove ${paper.subject}`}
+                                          aria-label={`Remove ${paper.subject}`}
+                                          className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                                        >
+                                          <Trash2 className="h-3 w-3" />
+                                          <span>Remove</span>
+                                        </button>
+                                      )}
                                     </div>
                                   </div>
                                 ))}
@@ -1154,7 +1183,7 @@ export function PyqExplorer({
                         <span className="text-faint">Updated {paper.updatedAt}</span>
                       )}
 
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
                         <button
                           type="button"
                           onClick={() => openRemotePaper(paper, false)}
@@ -1179,6 +1208,18 @@ export function PyqExplorer({
                           <span>Official</span>
                           <ArrowUpRight className="h-3 w-3" />
                         </a>
+                        {isOwner && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePyq(paper)}
+                            title={`Remove ${paper.subject}`}
+                            aria-label={`Remove ${paper.subject}`}
+                            className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                            <span>Remove</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
