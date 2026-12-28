@@ -47,9 +47,10 @@ const PUBLIC_PATHS = new Set([
   "/apple-icon.png",
   "/robots.txt",
   "/opengraph-image",
+  "/search-api",
 ]);
 
-const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health", "/api/search"];
+const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health"];
 
 function isPublicApi(pathname: string) {
   return PUBLIC_API_PREFIXES.some(

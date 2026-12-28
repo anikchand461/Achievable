@@ -18,7 +18,7 @@ import { RESOURCES } from "@/data/resources";
 import { SHELVES } from "@/data/shelves";
 import { HACKATHONS } from "@/data/events";
 import { HIT_PYQS, MAKAUT_PYQS } from "@/data/makaut";
-import type { ExternalSearchResult } from "@/app/api/search/route";
+import type { ExternalSearchResult } from "@/app/search-api/route";
 import { InAppViewerModal } from "./InAppViewerModal";
 import resourceThumbnails from "@/data/resource-thumbnails.json";
 import hackathonThumbnails from "@/data/hackathon-thumbnails.json";
@@ -145,7 +145,7 @@ export function CommandPalette({
 
     const timer = setTimeout(() => {
       setLoadingQuery(q);
-      fetch(`/api/search?q=${encodeURIComponent(q)}`, {
+      fetch(`/search-api?q=${encodeURIComponent(q)}`, {
         signal: controller.signal,
       })
         .then((r) => r.json())
