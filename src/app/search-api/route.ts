@@ -24,7 +24,14 @@ interface SearchPayload {
 }
 
 const NON_EDU_TERMS_RE =
-  /\b(porn|xxx|nsfw|hentai|onlyfans|sex\s+video|gambling|casino|betting|dream11|mpl|full\s+movie|movie\s+trailer|official\s+music\s+video|song\s+lyrics|item\s+song|bhojpuri|tiktok|reels\s+compilation|bgmi|free\s+fire|pubg\s+gameplay|gta\s+5|valorant\s+montage|ipl\s+highlights|cricket\s+live\s+score)\b/i;
+  /\b(porn|xxx|nsfw|hentai|onlyfans|sex\s+video|gambling|casino|betting|dream11|mpl|full\s+movie|movie\s+trailer|official\s+music\s+video|song\s+lyrics|item\s+song|bhojpuri|tiktok|reels\s+compilation|bgmi|free\s+fire|pubg\s+gameplay|gta\s+5|valorant\s+montage|ipl\s+highlights|cricket\s+live\s+score|cooking|recipe|makeup|fashion|horoscope|astrology|celebrity|bollywood|hollywood|dating|weight\s+loss|neet\s+biology|upsc\s+history|accountancy)\b/i;
+
+const TECH_ENG_QUERY_RE =
+  /\b(eng|engineering|tech|technology|code|coding|program|programming|software|hardware|computer|cs|cse|it|ece|eee|ee|me|ce|che|aiml|ai|ml|dl|dsa|algo|algorithm|data\s+structure|dbms|os|operating\s+system|network|cn|coa|compiler|flat|toc|oops|system\s+design|backend|frontend|fullstack|web|app|api|rest|graphql|sql|nosql|mongo|postgres|redis|docker|kubernetes|k8s|linux|git|github|pr|cloud|aws|gcp|azure|devops|cyber|security|python|java|javascript|typescript|react|next|node|cpp|c\+\+|rust|go|golang|math|calculus|algebra|matrix|matrices|probability|statistics|physics|circuit|signal|vlsi|embedded|iot|robotics|thermodynamics|fluid|mechanics|structural|makaut|hit|gate|nptel|semester|pyq|syllabus|first\s+principle)\b/i;
+
+function isTechOrEngResult(text: string): boolean {
+  return TECH_ENG_QUERY_RE.test(text);
+}
 
 const BLOCKED_DOMAINS = new Set([
   "tiktok.com",
@@ -162,9 +169,11 @@ async function searchYouTubeWithApi(
   query: string,
   apiKey: string
 ): Promise<ExternalSearchResult[]> {
-  // Fetch both Education (27) and Science & Technology (28) categories
+  // Scope Education (27) to engineering when query isn't explicitly tech/engineering,
+  // and pair with Science & Technology (28).
+  const eduQuery = isTechOrEngResult(query) ? query : `${query} engineering`;
   const [edu, sciTech] = await Promise.all([
-    searchYouTubeCategory(query, apiKey, "27"),
+    searchYouTubeCategory(eduQuery, apiKey, "27"),
     searchYouTubeCategory(query, apiKey, "28"),
   ]);
 
@@ -452,20 +461,12 @@ function parseDuckDuckGoHtml(html: string): ExternalSearchResult[] {
 }
 
 async function searchWebKeyless(query: string): Promise<ExternalSearchResult[]> {
-  const [wikiRes, hnRes, soRes, ddgHtmlRes] = await Promise.allSettled([
-    fetch(
-      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
-        query
-      )}&srlimit=3&format=json`,
-      {
-        headers: { "User-Agent": "CampusHive/1.0 (https://campushive.in)" },
-        signal: AbortSignal.timeout(3500),
-      }
-    ),
+  const scopedQuery = isTechOrEngResult(query) ? query : `${query} engineering`;
+  const [hnRes, soRes, wikiRes, ddgHtmlRes] = await Promise.allSettled([
     fetch(
       `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(
         query
-      )}&tags=story&hitsPerPage=3`,
+      )}&tags=story&hitsPerPage=4`,
       { signal: AbortSignal.timeout(3500) }
     ),
     fetch(
@@ -474,7 +475,16 @@ async function searchWebKeyless(query: string): Promise<ExternalSearchResult[]> 
       )}&site=stackoverflow&pagesize=3`,
       { signal: AbortSignal.timeout(3500) }
     ),
-    fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
+    fetch(
+      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+        scopedQuery
+      )}&srlimit=3&format=json`,
+      {
+        headers: { "User-Agent": "CampusHive/1.0 (https://campushive.in)" },
+        signal: AbortSignal.timeout(3500),
+      }
+    ),
+    fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(scopedQuery)}`, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
@@ -603,7 +613,7 @@ export async function GET(request: Request) {
       youtube: [],
       web: [],
       blocked: true,
-      reason: "CampusHive Search is focused on education, science, and technology.",
+      reason: "CampusHive Search is focused on engineering, technology, and computer science.",
       mode: { youtube: "keyless", web: "keyless" },
     });
   }
