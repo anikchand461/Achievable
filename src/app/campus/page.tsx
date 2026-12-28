@@ -11,9 +11,9 @@ import { HitQuickLinks } from "@/components/HitQuickLinks";
 import { CampusGate } from "@/components/CampusGate";
 
 export const metadata: Metadata = {
-  title: "HIT Haldia Student Hub",
+  title: "PYQ Hub For All",
   description:
-    "Curated MAKAUT semester resources, NPTEL MOOCs, 100-point MAR tracker, placement prep, and East India hackathons for Haldia Institute of Technology students.",
+    "Previous year question papers (HIT & MAKAUT), NPTEL MOOCs, 100-point MAR tracker, placement prep, and India hackathons for all engineering students.",
 };
 
 export default function CampusHubPage() {
@@ -28,17 +28,17 @@ export default function CampusHubPage() {
         <div className="space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full bg-honey-soft px-3 py-1 text-xs font-medium text-honey-text">
             <GraduationCap className="h-3.5 w-3.5" />
-            <span>Haldia Institute of Technology · MAKAUT</span>
+            <span>HIT · MAKAUT · All Engineering</span>
           </div>
 
           <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">
-            HIT Haldia Student Hub
+            PYQ Hub For All
           </h1>
 
           <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
-            Built for HIT students: MAKAUT PYQs &amp; NPTEL MOOCs, a 100-point MAR
-            checklist, campus placement tracks (TCS NQT, Infosys, Product), and
-            West Bengal / India hackathons.
+            Built for all engineering students: HIT &amp; MAKAUT PYQs, NPTEL MOOCs, a
+            100-point MAR checklist, campus placement tracks (TCS NQT, Infosys,
+            Product), and West Bengal / India hackathons.
           </p>
 
           <div className="flex flex-wrap gap-3">

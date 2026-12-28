@@ -131,7 +131,7 @@ export function DashboardTopWidgets({
                 className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2.5 text-xs sm:text-sm font-medium text-white hover:bg-white/18 transition-colors"
               >
                 <GraduationCap className="h-4 w-4 text-[#8fd3e2]" />
-                <span>Campus Hub</span>
+                <span>PYQ</span>
               </Link>
               <a
                 href="https://github.com/sujitkr268/Achievable"

@@ -146,7 +146,7 @@ export function SiteFooter() {
               </li>
               <li>
                 <Link href="/campus" className="hover:text-foreground">
-                  Campus Hub
+                  PYQ
                 </Link>
               </li>
               <li>
