@@ -54,8 +54,8 @@ export default function CampusHubPage() {
         </div>
       </section>
 
-      {/* PYQ Archive (HIT Autonomous PYQs only) */}
-      <PyqExplorer defaultScope="hit" lockedScope="hit" />
+      {/* PYQ Archive (HIT Autonomous & MAKAUT University PYQs) */}
+      <PyqExplorer defaultScope="hit" />
 
       {/* HIT Official Portals */}
       <HitQuickLinks />

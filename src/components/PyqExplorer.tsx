@@ -27,7 +27,7 @@ import {
 import { getResourceBySlug } from "@/data/resources";
 
 type GroupByMode = "subject" | "semester" | "year" | "flat";
-type ScopeMode = "all" | "hit" | "makaut";
+type ScopeMode = "hit" | "makaut";
 type SplitRatio = "65-35" | "75-25" | "50-50";
 
 interface ActiveDocument {
@@ -48,19 +48,36 @@ function extractYearTokens(yearsText: string): string[] {
   return matches ? Array.from(new Set(matches)) : [];
 }
 
+function inferScope(paper: PyqPaper): "hit" | "makaut" {
+  if (paper.scope) return paper.scope;
+  if (
+    paper.id.startsWith("makaut-") ||
+    paper.url.includes("makaut.com") ||
+    paper.url.includes("makautexam.net")
+  ) {
+    return "makaut";
+  }
+  return "hit";
+}
+
 function mergePapers(base: PyqPaper[], remote: PyqPaper[]): PyqPaper[] {
+  const scopeByUrl = new Map<string, "hit" | "makaut">();
+  for (const p of base) {
+    if (p.scope) scopeByUrl.set(p.url, p.scope);
+  }
   const seen = new Set<string>();
   const merged: PyqPaper[] = [];
   for (const p of [...remote, ...base]) {
     if (seen.has(p.url)) continue;
     seen.add(p.url);
-    merged.push(p);
+    const resolvedScope = p.scope ?? scopeByUrl.get(p.url) ?? inferScope(p);
+    merged.push({ ...p, scope: resolvedScope });
   }
   return merged;
 }
 
 export function PyqExplorer({
-  defaultScope = "all",
+  defaultScope = "hit",
   lockedScope,
 }: {
   defaultScope?: ScopeMode;
@@ -95,6 +112,7 @@ export function PyqExplorer({
   const [ratio, setRatio] = useState<SplitRatio>("65-35");
   const [isDraggingPdf, setIsDraggingPdf] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
   const localObjectUrlRef = useRef<string | null>(null);
 
   const [code, setCode] = useState("");
@@ -123,11 +141,16 @@ export function PyqExplorer({
     };
   }, []);
 
+  useEffect(() => {
+    if (activeDoc) {
+      workspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [activeDoc]);
+
   const availableYears = useMemo(() => {
     const set = new Set<string>();
     for (const p of papers) {
-      const pScope = p.scope ?? "hit";
-      if (scope !== "all" && pScope !== scope) continue;
+      if (inferScope(p) !== scope) continue;
       for (const y of extractYearTokens(p.years)) {
         set.add(y);
       }
@@ -138,8 +161,7 @@ export function PyqExplorer({
   const availableSubjects = useMemo(() => {
     const set = new Set<string>();
     for (const p of papers) {
-      const pScope = p.scope ?? "hit";
-      if (scope !== "all" && pScope !== scope) continue;
+      if (inferScope(p) !== scope) continue;
       if (branch !== "All" && p.branch !== branch && p.branch !== "Common") continue;
       if (semester !== "All" && p.semester !== semester) continue;
       set.add(p.subject);
@@ -150,8 +172,7 @@ export function PyqExplorer({
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return papers.filter((p) => {
-      const pScope = p.scope ?? "hit";
-      if (scope !== "all" && pScope !== scope) return false;
+      if (inferScope(p) !== scope) return false;
       if (branch !== "All" && p.branch !== branch && p.branch !== "Common") {
         return false;
       }
@@ -321,7 +342,11 @@ export function PyqExplorer({
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.paper) {
-      setPapers((prev) => [data.paper, ...prev]);
+      const addedPaper: PyqPaper = {
+        ...data.paper,
+        scope: data.paper.scope ?? (scope === "makaut" ? "makaut" : "hit"),
+      };
+      setPapers((prev) => [addedPaper, ...prev]);
       setCode("");
       setSubject("");
       setUrl("");
@@ -432,7 +457,10 @@ export function PyqExplorer({
       )}
 
       {(activeDoc || splitOpen) && (
-        <div className="rounded-2xl border border-indigo-500/30 bg-surface-2/60 p-3 sm:p-4 space-y-3">
+        <div
+          ref={workspaceRef}
+          className="rounded-2xl border border-indigo-500/30 bg-surface-2/60 p-3 sm:p-4 space-y-3"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-semibold text-foreground">
@@ -555,6 +583,21 @@ export function PyqExplorer({
               </div>
             )}
           </div>
+
+          {activeDoc && !activeDoc.isLocal && (
+            <p className="text-center text-[11px] text-muted-foreground">
+              Viewing inside CampusHive. If a portal or PDF restricts embedded framing, use{" "}
+              <a
+                href={activeDoc.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-medium text-brand-text hover:underline"
+              >
+                Open Official Tab
+              </a>{" "}
+              above.
+            </p>
+          )}
         </div>
       )}
 
@@ -626,31 +669,52 @@ export function PyqExplorer({
 
       {/* Archive Scope Toggle (hidden when section is locked to HIT or MAKAUT) */}
       {!lockedScope && (
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { id: "makaut", label: "MAKAUT University PYQs" },
-              { id: "hit", label: "HIT Autonomous PYQs" },
-              { id: "all", label: "All PYQs" },
-            ] as const
-          ).map((item) => (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "hit", label: "HIT Autonomous PYQs" },
+                { id: "makaut", label: "MAKAUT University PYQs" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setScope(item.id);
+                  setSubjectFilter("All");
+                  setYearFilter("All");
+                  setGroupBy(item.id === "makaut" ? "semester" : "subject");
+                }}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  scope === item.id
+                    ? "bg-indigo-500/15 text-brand-text ring-1 ring-indigo-500/40"
+                    : "bg-surface-2 text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          {(branch !== "All" ||
+            semester !== "All" ||
+            yearFilter !== "All" ||
+            subjectFilter !== "All" ||
+            searchQuery.trim() !== "") && (
             <button
-              key={item.id}
               type="button"
               onClick={() => {
-                setScope(item.id);
+                setBranch("All");
+                setSemester("All");
+                setYearFilter("All");
                 setSubjectFilter("All");
-                setGroupBy(item.id === "makaut" ? "semester" : "subject");
+                setSearchQuery("");
               }}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                scope === item.id
-                  ? "bg-indigo-500/15 text-brand-text ring-1 ring-indigo-500/40"
-                  : "bg-surface-2 text-muted-foreground hover:text-foreground"
-              }`}
+              className="text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
             >
-              {item.label}
+              Reset filters
             </button>
-          ))}
+          )}
         </div>
       )}
 
@@ -776,15 +840,31 @@ export function PyqExplorer({
                 {DEPARTMENT_HUBS[branch].notesNote}
               </p>
             </div>
-            <a
-              href={DEPARTMENT_HUBS[branch].portalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full bg-background px-3 py-1.5 text-xs font-medium text-brand-text shadow-[inset_0_0_0_1px_var(--line)] hover:underline shrink-0"
-            >
-              {DEPARTMENT_HUBS[branch].portalLabel}
-              <ArrowUpRight className="h-3.5 w-3.5" />
-            </a>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveDoc({
+                    title: `${DEPARTMENT_HUBS[branch].fullName} (${branch})`,
+                    subtitle: DEPARTMENT_HUBS[branch].portalLabel,
+                    url: DEPARTMENT_HUBS[branch].portalUrl,
+                    isLocal: false,
+                  })
+                }
+                className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-brand-text ring-1 ring-indigo-500/30 hover:bg-indigo-500/20 cursor-pointer"
+              >
+                <span>Open {DEPARTMENT_HUBS[branch].portalLabel}</span>
+              </button>
+              <a
+                href={DEPARTMENT_HUBS[branch].portalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-full bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
+              >
+                <span>Official</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-line">
@@ -947,25 +1027,13 @@ export function PyqExplorer({
                                       </span>
                                     </div>
                                     <div className="flex items-center gap-3 shrink-0">
-                                      {paper.id === "makaut-com-archive" ? (
-                                        <button
-                                          type="button"
-                                          onClick={() => openRemotePaper(paper, true)}
-                                          className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
-                                        >
-                                          <span>Open Inside + Notes</span>
-                                        </button>
-                                      ) : (
-                                        <a
-                                          href={paper.url}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
-                                        >
-                                          <span>Open PYQ</span>
-                                          <ArrowUpRight className="h-3.5 w-3.5" />
-                                        </a>
-                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => openRemotePaper(paper, false)}
+                                        className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
+                                      >
+                                        <span>Open PYQ</span>
+                                      </button>
                                       <button
                                         type="button"
                                         onClick={() => openRemotePaper(paper, true)}
@@ -974,6 +1042,15 @@ export function PyqExplorer({
                                         <PenTool className="h-3 w-3" />
                                         <span>Notes</span>
                                       </button>
+                                      <a
+                                        href={paper.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground"
+                                      >
+                                        <span>Official</span>
+                                        <ArrowUpRight className="h-3 w-3" />
+                                      </a>
                                     </div>
                                   </div>
                                 ))}
@@ -1037,25 +1114,13 @@ export function PyqExplorer({
                       )}
 
                       <div className="flex items-center gap-3">
-                        {paper.id === "makaut-com-archive" ? (
-                          <button
-                            type="button"
-                            onClick={() => openRemotePaper(paper, true)}
-                            className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
-                          >
-                            <span>Open Inside + Notes</span>
-                          </button>
-                        ) : (
-                          <a
-                            href={paper.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
-                          >
-                            <span>Open PYQ</span>
-                            <ArrowUpRight className="h-3.5 w-3.5" />
-                          </a>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => openRemotePaper(paper, false)}
+                          className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
+                        >
+                          <span>Open PYQ</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => openRemotePaper(paper, true)}
@@ -1064,6 +1129,15 @@ export function PyqExplorer({
                           <PenTool className="h-3 w-3" />
                           <span>Notes</span>
                         </button>
+                        <a
+                          href={paper.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground"
+                        >
+                          <span>Official</span>
+                          <ArrowUpRight className="h-3 w-3" />
+                        </a>
                       </div>
                     </div>
                   </div>
