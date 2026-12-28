@@ -65,6 +65,7 @@ export function CommandPalette({
     query: string;
     youtube: ExternalSearchResult[];
     web: ExternalSearchResult[];
+    blockedReason?: string;
   }>({ query: "", youtube: [], web: [] });
   const [loadingQuery, setLoadingQuery] = useState<string | null>(null);
   const [viewerItem, setViewerItem] = useState<{
@@ -155,6 +156,7 @@ export function CommandPalette({
             query: q,
             youtube: Array.isArray(data.youtube) ? data.youtube : [],
             web: Array.isArray(data.web) ? data.web : [],
+            blockedReason: data.blocked ? data.reason : undefined,
           });
         })
         .catch((err) => {
@@ -177,6 +179,10 @@ export function CommandPalette({
 
   const trimmedQuery = query.trim();
   const internetLoading = trimmedQuery.length >= 2 && loadingQuery === trimmedQuery;
+  const blockedReason =
+    trimmedQuery.length >= 2 && internetState.query === trimmedQuery
+      ? internetState.blockedReason
+      : undefined;
 
   const internetItems = useMemo<InternetItem[]>(() => {
     if (trimmedQuery.length < 2 || internetState.query !== trimmedQuery) {
@@ -394,7 +400,11 @@ export function CommandPalette({
                     )}
                   </div>
 
-                  {internetItems.length > 0 ? (
+                  {blockedReason ? (
+                    <div className="px-3 py-2 text-xs text-muted-foreground">
+                      {blockedReason}
+                    </div>
+                  ) : internetItems.length > 0 ? (
                     <div className="space-y-1">
                       {internetItems.map((item, idx) => {
                         const flatIdx = siteResults.length + idx;
@@ -483,30 +493,32 @@ export function CommandPalette({
                     </div>
                   ) : null}
 
-                  <div className="mt-1 flex flex-wrap items-center gap-2 px-3 pb-1">
-                    <a
-                      href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
-                        trimmedQuery
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
-                    >
-                      <span>Search YouTube</span>
-                      <ArrowUpRight className="h-3 w-3" />
-                    </a>
-                    <a
-                      href={`https://www.google.com/search?q=${encodeURIComponent(
-                        trimmedQuery
-                      )}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
-                    >
-                      <span>Search Google</span>
-                      <ArrowUpRight className="h-3 w-3" />
-                    </a>
-                  </div>
+                  {!blockedReason && (
+                    <div className="mt-1 flex flex-wrap items-center gap-2 px-3 pb-1">
+                      <a
+                        href={`https://www.youtube.com/results?search_query=${encodeURIComponent(
+                          trimmedQuery
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
+                      >
+                        <span>Search YouTube</span>
+                        <ArrowUpRight className="h-3 w-3" />
+                      </a>
+                      <a
+                        href={`https://www.google.com/search?q=${encodeURIComponent(
+                          trimmedQuery
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
+                      >
+                        <span>Search Google</span>
+                        <ArrowUpRight className="h-3 w-3" />
+                      </a>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

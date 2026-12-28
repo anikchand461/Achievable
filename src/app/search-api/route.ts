@@ -15,10 +15,39 @@ export interface ExternalSearchResult {
 interface SearchPayload {
   youtube: ExternalSearchResult[];
   web: ExternalSearchResult[];
+  blocked?: boolean;
+  reason?: string;
   mode: {
     youtube: "api" | "keyless";
     web: "api" | "keyless";
   };
+}
+
+const NON_EDU_TERMS_RE =
+  /\b(porn|xxx|nsfw|hentai|onlyfans|sex\s+video|gambling|casino|betting|dream11|mpl|full\s+movie|movie\s+trailer|official\s+music\s+video|song\s+lyrics|item\s+song|bhojpuri|tiktok|reels\s+compilation|bgmi|free\s+fire|pubg\s+gameplay|gta\s+5|valorant\s+montage|ipl\s+highlights|cricket\s+live\s+score)\b/i;
+
+const BLOCKED_DOMAINS = new Set([
+  "tiktok.com",
+  "instagram.com",
+  "facebook.com",
+  "spotify.com",
+  "imdb.com",
+  "cricbuzz.com",
+  "espncricinfo.com",
+  "dream11.com",
+]);
+
+function isNonEducationalText(text: string): boolean {
+  return NON_EDU_TERMS_RE.test(text);
+}
+
+function isBlockedDomain(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.replace(/^www\./, "").toLowerCase();
+    return BLOCKED_DOMAINS.has(host);
+  } catch {
+    return false;
+  }
 }
 
 const CACHE_TTL_MS = 15 * 60 * 1000;
@@ -86,14 +115,17 @@ function decodeHtmlEntities(text: string): string {
     .trim();
 }
 
-async function searchYouTubeWithApi(
+async function searchYouTubeCategory(
   query: string,
-  apiKey: string
+  apiKey: string,
+  categoryId: "27" | "28"
 ): Promise<ExternalSearchResult[]> {
   const url = new URL("https://www.googleapis.com/youtube/v3/search");
   url.searchParams.set("part", "snippet");
-  url.searchParams.set("type", "video,playlist");
-  url.searchParams.set("maxResults", "5");
+  url.searchParams.set("type", "video");
+  url.searchParams.set("videoCategoryId", categoryId);
+  url.searchParams.set("safeSearch", "strict");
+  url.searchParams.set("maxResults", "4");
   url.searchParams.set("q", query);
   url.searchParams.set("key", apiKey);
 
@@ -105,38 +137,51 @@ async function searchYouTubeWithApi(
   const results: ExternalSearchResult[] = [];
   for (const item of data.items) {
     const videoId = item.id?.videoId as string | undefined;
-    const playlistId = item.id?.playlistId as string | undefined;
-    const title = (item.snippet?.title as string | undefined) ?? "";
+    const title = decodeHtmlEntities((item.snippet?.title as string | undefined) ?? "");
     const channel = (item.snippet?.channelTitle as string | undefined) ?? "CampusHive Video";
     const thumb =
       (item.snippet?.thumbnails?.medium?.url as string | undefined) ??
       (item.snippet?.thumbnails?.default?.url as string | undefined);
 
-    if (videoId && title) {
-      results.push({
-        id: `yt-${videoId}`,
-        kind: "youtube",
-        title: decodeHtmlEntities(title),
-        subtitle: `${channel} · Video`,
-        embedUrl: buildYouTubeEmbedUrl(videoId),
-        externalUrl: `https://www.youtube.com/watch?v=${videoId}`,
-        thumbnail: thumb,
-        sourceLabel: "Video",
-      });
-    } else if (playlistId && title) {
-      results.push({
-        id: `yt-pl-${playlistId}`,
-        kind: "youtube",
-        title: decodeHtmlEntities(title),
-        subtitle: `${channel} · Playlist`,
-        embedUrl: buildYouTubePlaylistEmbedUrl(playlistId),
-        externalUrl: `https://www.youtube.com/playlist?list=${playlistId}`,
-        thumbnail: thumb,
-        sourceLabel: "Playlist",
-      });
-    }
+    if (!videoId || !title || isNonEducationalText(title)) continue;
+    results.push({
+      id: `yt-${videoId}`,
+      kind: "youtube",
+      title,
+      subtitle: `${channel} · ${categoryId === "27" ? "Education" : "Science & Tech"}`,
+      embedUrl: buildYouTubeEmbedUrl(videoId),
+      externalUrl: `https://www.youtube.com/watch?v=${videoId}`,
+      thumbnail: thumb,
+      sourceLabel: categoryId === "27" ? "Education" : "Science & Tech",
+    });
   }
   return results;
+}
+
+async function searchYouTubeWithApi(
+  query: string,
+  apiKey: string
+): Promise<ExternalSearchResult[]> {
+  // Fetch both Education (27) and Science & Technology (28) categories
+  const [edu, sciTech] = await Promise.all([
+    searchYouTubeCategory(query, apiKey, "27"),
+    searchYouTubeCategory(query, apiKey, "28"),
+  ]);
+
+  const merged: ExternalSearchResult[] = [];
+  const seen = new Set<string>();
+  const maxLen = Math.max(edu.length, sciTech.length);
+  for (let i = 0; i < maxLen && merged.length < 5; i++) {
+    if (edu[i] && !seen.has(edu[i].id)) {
+      seen.add(edu[i].id);
+      merged.push(edu[i]);
+    }
+    if (merged.length < 5 && sciTech[i] && !seen.has(sciTech[i].id)) {
+      seen.add(sciTech[i].id);
+      merged.push(sciTech[i]);
+    }
+  }
+  return merged;
 }
 
 function extractYtInitialData(html: string): unknown | null {
@@ -343,6 +388,7 @@ async function searchWebWithBrave(
   const url = new URL("https://api.search.brave.com/res/v1/web/search");
   url.searchParams.set("q", query);
   url.searchParams.set("count", "6");
+  url.searchParams.set("safesearch", "strict");
 
   const res = await fetch(url.toString(), {
     headers: {
@@ -552,6 +598,16 @@ export async function GET(request: Request) {
     });
   }
 
+  if (isNonEducationalText(q)) {
+    return NextResponse.json({
+      youtube: [],
+      web: [],
+      blocked: true,
+      reason: "CampusHive Search is focused on education, science, and technology.",
+      mode: { youtube: "keyless", web: "keyless" },
+    });
+  }
+
   const cacheKey = q.toLowerCase();
   const cached = getCached(cacheKey);
   if (cached) {
@@ -571,12 +627,20 @@ export async function GET(request: Request) {
       : searchWebKeyless(q),
   ]);
 
-  // Promote any YouTube URLs discovered in web results into the YouTube list
-  const youtube: ExternalSearchResult[] = [...ytRaw];
+  // Promote any YouTube URLs discovered in web results into the YouTube list,
+  // and filter out blocked domains or non-educational titles.
+  const youtube: ExternalSearchResult[] = [];
   const web: ExternalSearchResult[] = [];
-  const seenIds = new Set(youtube.map((y) => y.id));
+  const seenIds = new Set<string>();
+
+  for (const item of ytRaw) {
+    if (isNonEducationalText(item.title) || seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
+    youtube.push(item);
+  }
 
   for (const item of webRaw) {
+    if (isNonEducationalText(item.title) || isBlockedDomain(item.externalUrl)) continue;
     if (item.kind === "youtube") {
       if (!seenIds.has(item.id)) {
         seenIds.add(item.id);
