@@ -42,10 +42,12 @@ type CampusScreen struct {
 	verifyErr    string
 
 	// Sub-tabs
-	sub        CampusSub
-	subBtns    [4]widget.Clickable
-	pyqBranch  string
-	pyqSem     int
+	sub          CampusSub
+	subBtns      [4]widget.Clickable
+	pyqScope     string // "all", "hit", "makaut"
+	pyqScopeBtns [3]widget.Clickable
+	pyqBranch    string
+	pyqSem       int
 	pyqSearch  widget.Editor
 	pyqBrBtns  []widget.Clickable
 	pyqSemBtns [9]widget.Clickable
@@ -85,6 +87,7 @@ func NewCampusScreen(a *App) *CampusScreen {
 		verifyBranch: "CSE",
 		branchBtns:   make([]widget.Clickable, len(data.HitBranches)),
 		papers:       a.store.Get().CachedPyqs,
+		pyqScope:     "all",
 		pyqBranch:    "All",
 		pyqSearch:    widget.Editor{SingleLine: true},
 		pyqBrBtns:    make([]widget.Clickable, len(data.HitBranches)+1),
@@ -172,7 +175,7 @@ func (c *CampusScreen) submitVerify() {
 			c.verifyErr = err.Error()
 		} else {
 			c.userRecord = rec
-			c.app.Toast("Campus Hub unlocked!")
+			c.app.Toast("PYQ Hub unlocked!")
 		}
 		c.mu.Unlock()
 		c.app.Invalidate()
@@ -267,7 +270,7 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return th.H1(gtx, "HIT Campus Hub")
+										return th.H1(gtx, "PYQ Hub")
 									}),
 									layout.Rigid(layout.Spacer{Height: 2}.Layout),
 									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -326,7 +329,7 @@ func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 10}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.H1(gtx, "Unlock Campus Hub")
+						return th.H1(gtx, "Unlock PYQ Hub")
 					}),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -352,7 +355,7 @@ func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 12}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.PrimaryBtn(gtx, &c.verifyBtn, "Unlock Campus Hub")
+						return th.PrimaryBtn(gtx, &c.verifyBtn, "Unlock PYQ Hub")
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						if errMsg == "" {
@@ -394,10 +397,30 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 		c.addPyq()
 	}
 
+	scopes := [3]string{"all", "hit", "makaut"}
+	scopeLabels := [3]string{"All PYQs", "HIT Autonomous", "MAKAUT"}
+	for i := range c.pyqScopeBtns {
+		if c.pyqScopeBtns[i].Clicked(gtx) {
+			c.pyqScope = scopes[i]
+		}
+	}
+
 	c.mu.Lock()
-	papers := append([]api.PyqPaper(nil), c.papers...)
+	hitPapers := append([]api.PyqPaper(nil), c.papers...)
 	syncMsg := c.syncMsg
 	c.mu.Unlock()
+
+	var papers []api.PyqPaper
+	switch c.pyqScope {
+	case "hit":
+		papers = hitPapers
+	case "makaut":
+		papers = data.MakautPyqs
+	default:
+		papers = make([]api.PyqPaper, 0, len(hitPapers)+len(data.MakautPyqs))
+		papers = append(papers, hitPapers...)
+		papers = append(papers, data.MakautPyqs...)
+	}
 
 	q := strings.ToLower(strings.TrimSpace(c.pyqSearch.Text()))
 	var filtered []api.PyqPaper
@@ -408,10 +431,14 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 		if c.pyqSem > 0 && p.Semester != c.pyqSem {
 			continue
 		}
-		if q != "" && !strings.Contains(strings.ToLower(p.Code+" "+p.Subject), q) {
+		if q != "" && !strings.Contains(strings.ToLower(p.Code+" "+p.Subject+" "+p.Years), q) {
 			continue
 		}
 		filtered = append(filtered, p)
+	}
+	totalMatched := len(filtered)
+	if len(filtered) > 60 {
+		filtered = filtered[:60]
 	}
 	if len(c.paperBtns) < len(filtered) {
 		c.paperBtns = make([]widget.Clickable, len(filtered))
@@ -497,7 +524,21 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 
 	children = append(children,
 		layout.Rigid(layout.Spacer{Height: 10}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.pyqSearch, "Search PYQs by code or subject...") }),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, i int) layout.Dimensions {
+				return th.Chip(gtx, &c.pyqScopeBtns[i], scopeLabels[i], c.pyqScope == scopes[i])
+			})
+		}),
+		layout.Rigid(layout.Spacer{Height: 8}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			cnt := fmt.Sprintf("%d papers", totalMatched)
+			if totalMatched > len(filtered) {
+				cnt = fmt.Sprintf("Showing %d of %d papers — search or filter to narrow", len(filtered), totalMatched)
+			}
+			return th.Caption(gtx, cnt)
+		}),
+		layout.Rigid(layout.Spacer{Height: 8}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.pyqSearch, "Search PYQs by code, subject, or year...") }),
 		layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return th.FlowWrap(gtx, 6, 6, len(data.HitBranches)+1, func(gtx layout.Context, i int) layout.Dimensions {

@@ -147,6 +147,9 @@ public final class InAppWebViewManager {
 
     private static String normalizeUrl(String url) {
         String lower = url.toLowerCase();
+        if (lower.startsWith("http://127.0.0.1") || lower.startsWith("http://localhost") || lower.contains("/viewer?")) {
+            return url;
+        }
         if (lower.endsWith(".pdf") || lower.contains(".pdf?")) {
             try {
                 return "https://docs.google.com/gview?embedded=true&url="
