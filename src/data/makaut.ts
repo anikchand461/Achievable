@@ -1,3 +1,5 @@
+import makautBtechPyqs from "./makaut-btech-pyqs.json";
+
 export type HitBranch = "CSE" | "IT" | "AIML" | "ECE" | "CHE" | "EE" | "ME" | "CE";
 
 export interface PyqPaper {
@@ -153,6 +155,7 @@ export const DEPARTMENT_HUBS: Record<HitBranch, DepartmentHub> = {
 };
 
 export const MAKAUT_PYQS: PyqPaper[] = [
+  ...(makautBtechPyqs as PyqPaper[]),
   {
     id: "makaut-com-archive",
     code: "MAKAUT-COM",

@@ -4,8 +4,11 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "re
 import Link from "next/link";
 import {
   ArrowUpRight,
+  ChevronDown,
+  ChevronRight,
   Columns2,
   FileText,
+  Folder,
   FolderOpen,
   PenTool,
   Plus,
@@ -58,22 +61,30 @@ function mergePapers(base: PyqPaper[], remote: PyqPaper[]): PyqPaper[] {
 
 export function PyqExplorer({
   defaultScope = "all",
+  lockedScope,
 }: {
   defaultScope?: ScopeMode;
+  lockedScope?: ScopeMode;
 }) {
+  const effectiveDefaultScope = lockedScope ?? defaultScope;
   const [papers, setPapers] = useState<PyqPaper[]>(() => [
     ...MAKAUT_PYQS,
     ...HIT_PYQS,
   ]);
-  const [scope, setScope] = useState<ScopeMode>(defaultScope);
+  const [scope, setScope] = useState<ScopeMode>(effectiveDefaultScope);
   const [branch, setBranch] = useState<HitBranch | "All">("All");
   const [semester, setSemester] = useState<number | "All">("All");
   const [yearFilter, setYearFilter] = useState<string>("All");
   const [subjectFilter, setSubjectFilter] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [groupBy, setGroupBy] = useState<GroupByMode>(
-    defaultScope === "makaut" ? "flat" : "subject"
+    effectiveDefaultScope === "makaut" ? "semester" : "subject"
   );
+  const [expandedSemesters, setExpandedSemesters] = useState<Record<number, boolean>>({
+    1: true,
+    3: true,
+  });
+  const [expandedSubjects, setExpandedSubjects] = useState<Record<string, boolean>>({});
 
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
@@ -180,6 +191,54 @@ export function PyqExplorer({
       entries.sort((a, b) => a.key.localeCompare(b.key));
     }
     return entries;
+  }, [filtered, groupBy]);
+
+  const semesterFolders = useMemo(() => {
+    if (groupBy !== "semester") return [];
+    const semMap = new Map<number, Map<string, PyqPaper[]>>();
+    for (const paper of filtered) {
+      let subjMap = semMap.get(paper.semester);
+      if (!subjMap) {
+        subjMap = new Map<string, PyqPaper[]>();
+        semMap.set(paper.semester, subjMap);
+      }
+      const list = subjMap.get(paper.subject) ?? [];
+      list.push(paper);
+      subjMap.set(paper.subject, list);
+    }
+    return Array.from(semMap.entries())
+      .sort(([a], [b]) => a - b)
+      .map(([semNum, subjMap]) => {
+        const subjects = Array.from(subjMap.entries())
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([subjName, items]) => {
+            const sortedItems = [...items].sort((a, b) =>
+              b.years.localeCompare(a.years, undefined, { numeric: true })
+            );
+            const codes = Array.from(new Set(sortedItems.map((i) => i.code))).slice(0, 2);
+            const branches = Array.from(new Set(sortedItems.map((i) => i.branch)));
+            const allYears = sortedItems
+              .flatMap((i) => extractYearTokens(i.years))
+              .sort();
+            const yearsRange =
+              allYears.length > 1
+                ? `${allYears[0]} – ${allYears[allYears.length - 1]}`
+                : sortedItems[0]?.years ?? "";
+            return {
+              subject: subjName,
+              codes,
+              branches,
+              yearsRange,
+              items: sortedItems,
+            };
+          });
+        const totalPapers = subjects.reduce((acc, s) => acc + s.items.length, 0);
+        return {
+          semester: semNum,
+          subjects,
+          totalPapers,
+        };
+      });
   }, [filtered, groupBy]);
 
   const openLocalPdfFile = (file: File) => {
@@ -312,7 +371,13 @@ export function PyqExplorer({
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-text">
             <FileText className="h-4 w-4" />
-            <span>HIT &amp; MAKAUT PYQ Archive</span>
+            <span>
+              {lockedScope === "hit"
+                ? "HIT PYQ Archive"
+                : lockedScope === "makaut"
+                ? "MAKAUT B.Tech PYQ Archive"
+                : "HIT & MAKAUT PYQ Archive"}
+            </span>
           </div>
           <h2 className="text-xl font-semibold">
             Previous Year Question Papers (Sem 1–8)
@@ -559,33 +624,35 @@ export function PyqExplorer({
         </form>
       )}
 
-      {/* Archive Scope Toggle */}
-      <div className="flex flex-wrap items-center gap-2">
-        {(
-          [
-            { id: "makaut", label: "MAKAUT University PYQs" },
-            { id: "hit", label: "HIT Autonomous PYQs" },
-            { id: "all", label: "All PYQs" },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => {
-              setScope(item.id);
-              setSubjectFilter("All");
-              setGroupBy(item.id === "makaut" ? "flat" : "subject");
-            }}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-              scope === item.id
-                ? "bg-indigo-500/15 text-brand-text ring-1 ring-indigo-500/40"
-                : "bg-surface-2 text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      {/* Archive Scope Toggle (hidden when section is locked to HIT or MAKAUT) */}
+      {!lockedScope && (
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: "makaut", label: "MAKAUT University PYQs" },
+              { id: "hit", label: "HIT Autonomous PYQs" },
+              { id: "all", label: "All PYQs" },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setScope(item.id);
+                setSubjectFilter("All");
+                setGroupBy(item.id === "makaut" ? "semester" : "subject");
+              }}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                scope === item.id
+                  ? "bg-indigo-500/15 text-brand-text ring-1 ring-indigo-500/40"
+                  : "bg-surface-2 text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Search & Subject / Year / Group-by Controls */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -635,7 +702,7 @@ export function PyqExplorer({
           className="h-9 w-full min-w-0 rounded-xl bg-surface-2 px-3 text-xs text-foreground shadow-[inset_0_0_0_1px_var(--line)]"
         >
           <option value="subject">Group: By Subject</option>
-          <option value="semester">Group: By Semester</option>
+          <option value="semester">Group: Sem → Subject Folders</option>
           <option value="year">Group: By Year</option>
           <option value="flat">Group: All Together</option>
         </select>
@@ -749,6 +816,178 @@ export function PyqExplorer({
       {filtered.length === 0 ? (
         <div className="rounded-2xl bg-surface-2 p-8 text-center text-xs text-muted-foreground">
           No PYQ papers matched those filters. Try clearing the search, year, or subject filter—or open a PDF directly from your local drive.
+        </div>
+      ) : groupBy === "semester" ? (
+        <div className="space-y-3">
+          {semesterFolders.map((semFolder) => {
+            const forceExpandSem =
+              semester !== "All" ||
+              searchQuery.trim().length > 0 ||
+              subjectFilter !== "All";
+            const isSemOpen = forceExpandSem || !!expandedSemesters[semFolder.semester];
+            return (
+              <div
+                key={semFolder.semester}
+                className="overflow-hidden rounded-2xl border border-line bg-surface-2"
+              >
+                <button
+                  type="button"
+                  onClick={() =>
+                    setExpandedSemesters((prev) => ({
+                      ...prev,
+                      [semFolder.semester]: !isSemOpen,
+                    }))
+                  }
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-background/50 cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {isSemOpen ? (
+                      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    )}
+                    {isSemOpen ? (
+                      <FolderOpen className="h-4 w-4 shrink-0 text-brand-text" />
+                    ) : (
+                      <Folder className="h-4 w-4 shrink-0 text-brand-text" />
+                    )}
+                    <span className="text-sm font-semibold text-foreground">
+                      Semester {semFolder.semester}
+                    </span>
+                    {semFolder.semester <= 2 && (
+                      <span className="rounded-full bg-background px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                        1st Year Common
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 font-mono text-[11px] text-muted-foreground">
+                    <span>{semFolder.subjects.length} subjects</span>
+                    <span>·</span>
+                    <span>{semFolder.totalPapers} papers</span>
+                  </div>
+                </button>
+
+                {isSemOpen && (
+                  <div className="border-t border-line bg-background/40 p-3 sm:p-4">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {semFolder.subjects.map((subjFolder) => {
+                        const subjKey = `${semFolder.semester}::${subjFolder.subject}`;
+                        const forceExpandSubj =
+                          searchQuery.trim().length > 0 || subjectFilter !== "All";
+                        const isSubjOpen = forceExpandSubj || !!expandedSubjects[subjKey];
+                        return (
+                          <div
+                            key={subjKey}
+                            className={`rounded-xl border border-line bg-surface transition-colors ${
+                              isSubjOpen ? "sm:col-span-2" : ""
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedSubjects((prev) => ({
+                                  ...prev,
+                                  [subjKey]: !isSubjOpen,
+                                }))
+                              }
+                              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-surface-2/60 rounded-xl cursor-pointer"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                {isSubjOpen ? (
+                                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                ) : (
+                                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                )}
+                                {isSubjOpen ? (
+                                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                                ) : (
+                                  <Folder className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                                )}
+                                <div className="min-w-0">
+                                  <div className="truncate text-xs font-semibold text-foreground">
+                                    {subjFolder.subject}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                                    <span className="font-mono text-brand-text">
+                                      {subjFolder.codes.join(", ")}
+                                    </span>
+                                    <span>·</span>
+                                    <span>{subjFolder.branches.join("/")}</span>
+                                    {subjFolder.yearsRange && (
+                                      <>
+                                        <span>·</span>
+                                        <span>{subjFolder.yearsRange}</span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                              <span className="shrink-0 rounded-full bg-surface-2 px-2 py-0.5 font-mono text-[10.5px] text-muted-foreground">
+                                {subjFolder.items.length}
+                              </span>
+                            </button>
+
+                            {isSubjOpen && (
+                              <div className="border-t border-line divide-y divide-line/60 px-3.5 py-1.5">
+                                {subjFolder.items.map((paper) => (
+                                  <div
+                                    key={paper.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                                  >
+                                    <div className="flex items-center gap-2 min-w-0">
+                                      <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                      <span className="font-mono font-semibold text-foreground">
+                                        {paper.years}
+                                      </span>
+                                      <span className="font-mono text-[11px] text-brand-text">
+                                        {paper.code}
+                                      </span>
+                                      <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] text-muted-foreground">
+                                        {paper.branch}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-3 shrink-0">
+                                      {paper.id === "makaut-com-archive" ? (
+                                        <button
+                                          type="button"
+                                          onClick={() => openRemotePaper(paper, true)}
+                                          className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
+                                        >
+                                          <span>Open Inside + Notes</span>
+                                        </button>
+                                      ) : (
+                                        <a
+                                          href={paper.url}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline"
+                                        >
+                                          <span>Open PYQ</span>
+                                          <ArrowUpRight className="h-3.5 w-3.5" />
+                                        </a>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => openRemotePaper(paper, true)}
+                                        className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                                      >
+                                        <PenTool className="h-3 w-3" />
+                                        <span>Notes</span>
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <div className="space-y-6">

@@ -54,8 +54,8 @@ export default function CampusHubPage() {
         </div>
       </section>
 
-      {/* PYQ Archive */}
-      <PyqExplorer defaultScope="hit" />
+      {/* PYQ Archive (HIT Autonomous PYQs only) */}
+      <PyqExplorer defaultScope="hit" lockedScope="hit" />
 
       {/* HIT Official Portals */}
       <HitQuickLinks />

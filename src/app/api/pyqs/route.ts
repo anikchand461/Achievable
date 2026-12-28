@@ -104,47 +104,77 @@ export async function POST(request: Request) {
         }
       }
 
-      // Also check makaut.com for direct MAKAUT university PDF links
-      try {
-        const makautRes = await fetch("https://www.makaut.com/", {
-          signal: AbortSignal.timeout(6000),
-        });
-        if (makautRes.ok) {
-          const makautHtml = await makautRes.text();
-          const makautMatches = makautHtml.matchAll(
-            /href="((?:https?:\/\/(?:www\.)?makaut\.com)?\/[^"]+\.pdf)"/gi
-          );
-          for (const match of makautMatches) {
-            const rawHref = match[1];
-            const pdfUrl = rawHref.startsWith("http")
-              ? rawHref
-              : `https://www.makaut.com${rawHref}`;
-            if (existingUrls.has(pdfUrl)) continue;
-            existingUrls.add(pdfUrl);
-            const filename = decodeURIComponent(
-              pdfUrl.split("/").pop() ?? "MAKAUT-PYQ.pdf"
-            );
-            const cleanName = filename
-              .replace(/\.pdf$/i, "")
-              .replace(/[-_]+/g, " ");
-            const sem = inferSemester(filename);
-            const yrMatch = filename.match(/\b(201\d|202\d)\b/);
-            discovered.push({
-              id: `makaut-sync-${Date.now()}-${discovered.length}`,
-              code: `MAKAUT-S${sem}`,
-              subject: cleanName,
-              branch: inferBranchFromText(filename),
-              semester: sem,
-              years: yrMatch ? yrMatch[1] : "2019 – 2025",
-              url: pdfUrl,
-              updatedAt: new Date().toISOString().slice(0, 10),
-              scope: "makaut",
+      // Also check makaut.com B.Tech pages for new B.Tech PYQ links
+      const makautBtechPages: { branch: PyqPaper["branch"]; url: string }[] = [
+        { branch: "Common", url: "https://www.makaut.com/" },
+        { branch: "CSE", url: "https://www.makaut.com/btech-cse-question-papers.html" },
+        { branch: "IT", url: "https://www.makaut.com/btech-it-question-papers.html" },
+        { branch: "ME", url: "https://www.makaut.com/btech-me-question-papers.html" },
+        { branch: "CE", url: "https://www.makaut.com/btech-ce-question-papers.html" },
+        { branch: "ECE", url: "https://www.makaut.com/btech-e-all-question-papers.html" },
+        { branch: "CHE", url: "https://www.makaut.com/btech-che-question-papers.html" },
+      ];
+
+      await Promise.all(
+        makautBtechPages.map(async (page) => {
+          try {
+            const makautRes = await fetch(page.url, {
+              signal: AbortSignal.timeout(6000),
             });
+            if (!makautRes.ok) return;
+            const makautHtml = await makautRes.text();
+            const makautMatches = makautHtml.matchAll(
+              /href="(https:\/\/www\.makaut\.com\/papers\/(btech-[^"]+)\.html)"/gi
+            );
+            for (const match of makautMatches) {
+              const slug = match[2];
+              const pdfUrl = `https://www.makaut.com/papers/${slug}.pdf`;
+              if (existingUrls.has(pdfUrl)) continue;
+              const semMatch = slug.match(/^btech-(?:([a-z0-9-]+?)-)?([1-8])-sem-(.+)$/i);
+              if (!semMatch) continue;
+              existingUrls.add(pdfUrl);
+              const branchPrefix = semMatch[1] ?? "";
+              const sem = Number(semMatch[2]);
+              let rest = semMatch[3];
+              const yrMatch = rest.match(/-((?:19|20)\d{2})$/);
+              const yr = yrMatch ? yrMatch[1] : "2025";
+              if (yrMatch) rest = rest.slice(0, yrMatch.index);
+
+              let code = `BTECH-S${sem}`;
+              const codeMatch = rest.match(
+                /-((?:bs|es|hm|hu|pc|pe|oe|pcc|pec|oec|bsc|esc|hsmc|mc|proj)?-?[a-z]{1,5}-?\d{3}[a-z]?)(?:-part-\d+)?$/i
+              );
+              if (codeMatch) {
+                code = codeMatch[1].toUpperCase();
+                rest = rest.slice(0, codeMatch.index);
+              }
+              const cleanName = rest
+                .replace(/-part-\d+$/i, "")
+                .replace(/-/g, " ")
+                .replace(/\b\w/g, (c) => c.toUpperCase());
+
+              let inferredBranch: PyqPaper["branch"] =
+                !branchPrefix || sem <= 2 ? "Common" : page.branch;
+              if (page.branch === "ECE" && /-(?:ee|es-?ee|pc-?ee|pe-?ee|oe-?ee)\d/i.test(slug)) {
+                inferredBranch = "EE";
+              }
+              discovered.push({
+                id: `makaut-${slug}`,
+                code,
+                subject: cleanName,
+                branch: inferredBranch,
+                semester: sem,
+                years: yr,
+                url: pdfUrl,
+                updatedAt: new Date().toISOString().slice(0, 10),
+                scope: "makaut",
+              });
+            }
+          } catch {
+            // ignore individual makaut.com page timeout
           }
-        }
-      } catch {
-        // ignore makaut.com timeout/unreachable
-      }
+        })
+      );
 
       if (discovered.length > 0) {
         await insertPyqs(discovered);
