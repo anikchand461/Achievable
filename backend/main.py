@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlparse
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, StreamingResponse
 from pydantic import BaseModel
 
 from auth import (
@@ -1312,3 +1313,122 @@ async def search_library(q: str = Query(default="algorithms", min_length=2, max_
     if merged:
         _library_cache[cache_key] = (now_ts + _LIBRARY_CACHE_TTL_SECONDS, result)
     return result
+
+
+_BOOK_ALLOWED_PREFIXES = (
+    "Data_Science/",
+    "cheatsheets/",
+    "programming_language/",
+    "questions/",
+    "mechanical_engg/",
+    "common/",
+)
+
+
+def _validate_book_path(path: str) -> str:
+    clean = path.strip().lstrip("/")
+    if (
+        ".." in clean
+        or not clean.lower().endswith(".pdf")
+        or not any(clean.startswith(p) for p in _BOOK_ALLOWED_PREFIXES)
+    ):
+        raise HTTPException(status_code=400, detail="Invalid book path.")
+    return clean
+
+
+@app.get("/api/books/pdf")
+async def stream_contributor_book_pdf(path: str = Query(..., min_length=5, max_length=300)):
+    clean = _validate_book_path(path)
+    from urllib.parse import quote
+    encoded = "/".join(quote(seg) for seg in clean.split("/"))
+    raw_url = f"https://gitlab.com/anikchand461/books/-/raw/main/{encoded}"
+
+    client = httpx.AsyncClient(timeout=60.0, follow_redirects=True)
+    req = client.build_request("GET", raw_url, headers={"User-Agent": "CampusHive/1.0"})
+    resp = await client.send(req, stream=True)
+    if resp.status_code != 200:
+        await resp.aclose()
+        await client.aclose()
+        raise HTTPException(status_code=502, detail="Could not fetch PDF from GitLab.")
+
+    async def iter_bytes():
+        try:
+            async for chunk in resp.aiter_bytes(chunk_size=65536):
+                yield chunk
+        finally:
+            await resp.aclose()
+            await client.aclose()
+
+    headers = {
+        "Content-Disposition": "inline",
+        "Cache-Control": "public, max-age=86400",
+    }
+    return StreamingResponse(iter_bytes(), media_type="application/pdf", headers=headers)
+
+
+@app.get("/api/books/viewer", response_class=HTMLResponse)
+def contributor_book_viewer(path: str = Query(..., min_length=5, max_length=300)):
+    clean = _validate_book_path(path)
+    from html import escape
+    from urllib.parse import quote
+
+    title = escape(clean.split("/")[-1].replace(".pdf", "").replace("_", " ").replace("-", " "))
+    pdf_url = f"/api/books/pdf?path={quote(clean)}"
+    html = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=3" />
+<title>{title}</title>
+<style>
+  body {{ margin:0; background:#0b1219; color:#ebf2f8; font-family:system-ui,-apple-system,sans-serif; }}
+  .bar {{ position:sticky; top:0; z-index:10; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px; background:#162330; border-bottom:1px solid #30485e; }}
+  .title {{ font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }}
+  .btn {{ background:#4598aa; color:#fff; text-decoration:none; padding:6px 12px; border-radius:999px; font-size:12px; font-weight:600; shrink:0; }}
+  #status {{ text-align:center; padding:24px 16px; font-size:13px; color:#9db4c7; }}
+  #pages {{ display:flex; flex-direction:column; align-items:center; gap:12px; padding:12px 8px 40px; }}
+  canvas {{ max-width:100%; height:auto; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.45); background:#fff; }}
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="title">{title}</div>
+    <a class="btn" href="{pdf_url}" download>Download</a>
+  </div>
+  <div id="status">Loading PDF pages...</div>
+  <div id="pages"></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const status = document.getElementById("status");
+    const pagesEl = document.getElementById("pages");
+    pdfjsLib.getDocument("{pdf_url}").promise.then(async (pdf) => {{
+      status.textContent = pdf.numPages + " pages";
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const maxRender = Math.min(pdf.numPages, 40);
+      for (let i = 1; i <= maxRender; i++) {{
+        const page = await pdf.getPage(i);
+        const vp1 = page.getViewport({{ scale: 1 }});
+        const targetW = Math.min(window.innerWidth - 16, 860);
+        const scale = (targetW / vp1.width) * dpr;
+        const vp = page.getViewport({{ scale }});
+        const c = document.createElement("canvas");
+        c.width = vp.width;
+        c.height = vp.height;
+        c.style.width = targetW + "px";
+        pagesEl.appendChild(c);
+        await page.render({{ canvasContext: c.getContext("2d"), viewport: vp }}).promise;
+      }}
+      if (pdf.numPages > maxRender) {{
+        const more = document.createElement("div");
+        more.style.cssText = "padding:16px;font-size:12px;color:#9db4c7;";
+        more.textContent = "Showing first " + maxRender + " of " + pdf.numPages + " pages. Tap Download for the full PDF.";
+        pagesEl.appendChild(more);
+      }}
+    }}).catch((err) => {{
+      status.textContent = "Could not render inline (" + (err && err.message ? err.message : "error") + "). Tap Download above.";
+    }});
+  </script>
+</body>
+</html>"""
+    return HTMLResponse(content=html)
