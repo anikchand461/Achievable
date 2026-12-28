@@ -197,7 +197,7 @@ function collectYouTubeItems(node: unknown, out: ExternalSearchResult[], limit =
 }
 
 async function searchYouTubeKeyless(query: string): Promise<ExternalSearchResult[]> {
-  try {
+  const tryYoutubeHtml = async (): Promise<ExternalSearchResult[]> => {
     const res = await fetch(
       `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`,
       {
@@ -207,60 +207,58 @@ async function searchYouTubeKeyless(query: string): Promise<ExternalSearchResult
           "Accept-Language": "en-US,en;q=0.9",
           Cookie: "CONSENT=YES+cb.20210328-17-p0.en+FX+667",
         },
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(3500),
       }
     );
-    if (res.ok) {
-      const html = await res.text();
-      const data = extractYtInitialData(html);
-      if (data) {
-        const out: ExternalSearchResult[] = [];
-        collectYouTubeItems(data, out, 5);
-        if (out.length > 0) return out;
-      }
+    if (!res.ok) return [];
+    const html = await res.text();
+    const data = extractYtInitialData(html);
+    if (!data) return [];
+    const out: ExternalSearchResult[] = [];
+    collectYouTubeItems(data, out, 5);
+    return out;
+  };
+
+  const tryPiped = async (base: string): Promise<ExternalSearchResult[]> => {
+    const pipedRes = await fetch(
+      `${base}/search?q=${encodeURIComponent(query)}&filter=videos`,
+      { signal: AbortSignal.timeout(3000) }
+    );
+    if (!pipedRes.ok) return [];
+    const data = await pipedRes.json();
+    if (!Array.isArray(data.items)) return [];
+    const results: ExternalSearchResult[] = [];
+    for (const item of data.items.slice(0, 5)) {
+      const urlPath = typeof item.url === "string" ? item.url : "";
+      const match = urlPath.match(/[?&]v=([^&]+)/);
+      const videoId = match?.[1];
+      const title = typeof item.title === "string" ? item.title : "";
+      if (!videoId || !title) continue;
+      results.push({
+        id: `yt-${videoId}`,
+        kind: "youtube",
+        title,
+        subtitle: typeof item.uploaderName === "string" ? item.uploaderName : "Video",
+        embedUrl: buildYouTubeEmbedUrl(videoId),
+        externalUrl: `https://www.youtube.com/watch?v=${videoId}`,
+        thumbnail: typeof item.thumbnail === "string" ? item.thumbnail : undefined,
+        sourceLabel: "Video",
+      });
     }
+    return results;
+  };
+
+  try {
+    const firstNonEmpty = await Promise.any([
+      tryYoutubeHtml().then((r) => (r.length > 0 ? r : Promise.reject())),
+      tryPiped("https://pipedapi.kavin.rocks").then((r) =>
+        r.length > 0 ? r : Promise.reject()
+      ),
+    ]);
+    return firstNonEmpty;
   } catch {
-    // Fall through to Piped instances
+    return [];
   }
-
-  const pipedInstances = [
-    "https://pipedapi.kavin.rocks",
-    "https://pipedapi.adminforge.de",
-  ];
-  for (const base of pipedInstances) {
-    try {
-      const pipedRes = await fetch(
-        `${base}/search?q=${encodeURIComponent(query)}&filter=videos`,
-        { signal: AbortSignal.timeout(3500) }
-      );
-      if (!pipedRes.ok) continue;
-      const data = await pipedRes.json();
-      if (!Array.isArray(data.items)) continue;
-      const results: ExternalSearchResult[] = [];
-      for (const item of data.items.slice(0, 5)) {
-        const urlPath = typeof item.url === "string" ? item.url : "";
-        const match = urlPath.match(/[?&]v=([^&]+)/);
-        const videoId = match?.[1];
-        const title = typeof item.title === "string" ? item.title : "";
-        if (!videoId || !title) continue;
-        results.push({
-          id: `yt-${videoId}`,
-          kind: "youtube",
-          title,
-          subtitle: typeof item.uploaderName === "string" ? item.uploaderName : "Video",
-          embedUrl: buildYouTubeEmbedUrl(videoId),
-          externalUrl: `https://www.youtube.com/watch?v=${videoId}`,
-          thumbnail: typeof item.thumbnail === "string" ? item.thumbnail : undefined,
-          sourceLabel: "Video",
-        });
-      }
-      if (results.length > 0) return results;
-    } catch {
-      // try next instance
-    }
-  }
-
-  return [];
 }
 
 function normalizeWebResult(
@@ -407,21 +405,30 @@ function parseDuckDuckGoHtml(html: string): ExternalSearchResult[] {
 }
 
 async function searchWebKeyless(query: string): Promise<ExternalSearchResult[]> {
-  const [ddgHtmlRes, wikiRes] = await Promise.allSettled([
+  const [wikiRes, soRes, ddgHtmlRes] = await Promise.allSettled([
+    fetch(
+      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
+        query
+      )}&srlimit=3&format=json`,
+      {
+        headers: { "User-Agent": "CampusHive/1.0 (https://campushive.in)" },
+        signal: AbortSignal.timeout(3500),
+      }
+    ),
+    fetch(
+      `https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q=${encodeURIComponent(
+        query
+      )}&site=stackoverflow&pagesize=3`,
+      { signal: AbortSignal.timeout(3500) }
+    ),
     fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
       headers: {
         "User-Agent":
           "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
         "Accept-Language": "en-US,en;q=0.9",
       },
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(3500),
     }),
-    fetch(
-      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
-        query
-      )}&srlimit=3&format=json`,
-      { signal: AbortSignal.timeout(4000) }
-    ),
   ]);
 
   const results: ExternalSearchResult[] = [];
@@ -441,7 +448,7 @@ async function searchWebKeyless(query: string): Promise<ExternalSearchResult[]> 
     }
   }
 
-  if (results.length < 4 && wikiRes.status === "fulfilled" && wikiRes.value.ok) {
+  if (wikiRes.status === "fulfilled" && wikiRes.value.ok) {
     try {
       const wiki = await wikiRes.value.json();
       const items = wiki?.query?.search;
@@ -460,6 +467,31 @@ async function searchWebKeyless(query: string): Promise<ExternalSearchResult[]> 
               title,
               wikiUrl,
               typeof item.snippet === "string" ? item.snippet : "Wikipedia article"
+            )
+          );
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (soRes.status === "fulfilled" && soRes.value.ok) {
+    try {
+      const so = await soRes.value.json();
+      if (Array.isArray(so?.items)) {
+        for (const item of so.items) {
+          const link = typeof item.link === "string" ? item.link : "";
+          const title = typeof item.title === "string" ? item.title : "";
+          if (!link || !title || seenUrls.has(link)) continue;
+          seenUrls.add(link);
+          const tags = Array.isArray(item.tags) ? item.tags.slice(0, 3).join(", ") : "";
+          results.push(
+            normalizeWebResult(
+              `web-so-${item.question_id ?? results.length}`,
+              title,
+              link,
+              tags ? `Stack Overflow · ${tags}` : "Stack Overflow Q&A"
             )
           );
         }
