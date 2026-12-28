@@ -48,6 +48,20 @@ function extractYearTokens(yearsText: string): string[] {
   return matches ? Array.from(new Set(matches)) : [];
 }
 
+function matchesYearFilter(yearsText: string, targetYear: string): boolean {
+  if (targetYear === "All") return true;
+  if (yearsText.includes(targetYear)) return true;
+  const targetNum = Number(targetYear);
+  if (Number.isNaN(targetNum)) return false;
+  const rangeMatch = yearsText.match(/\b((?:19|20)\d{2})\s*[–-]\s*((?:19|20)\d{2})\b/);
+  if (rangeMatch) {
+    const start = Number(rangeMatch[1]);
+    const end = Number(rangeMatch[2]);
+    return targetNum >= start && targetNum <= end;
+  }
+  return false;
+}
+
 function inferScope(paper: PyqPaper): "hit" | "makaut" {
   if (paper.scope) return paper.scope;
   if (
@@ -127,7 +141,7 @@ export function PyqExplorer({
       .then((r) => r.json())
       .then((d) => {
         if (Array.isArray(d.papers) && d.papers.length > 0) {
-          setPapers(mergePapers(MAKAUT_PYQS, d.papers));
+          setPapers(mergePapers([...MAKAUT_PYQS, ...HIT_PYQS], d.papers));
         }
       })
       .catch(() => {});
@@ -151,12 +165,15 @@ export function PyqExplorer({
     const set = new Set<string>();
     for (const p of papers) {
       if (inferScope(p) !== scope) continue;
+      if (branch !== "All" && p.branch !== branch && p.branch !== "Common") continue;
+      if (semester !== "All" && p.semester !== semester) continue;
+      if (subjectFilter !== "All" && p.subject !== subjectFilter) continue;
       for (const y of extractYearTokens(p.years)) {
         set.add(y);
       }
     }
     return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [papers, scope]);
+  }, [papers, scope, branch, semester, subjectFilter]);
 
   const availableSubjects = useMemo(() => {
     const set = new Set<string>();
@@ -164,10 +181,11 @@ export function PyqExplorer({
       if (inferScope(p) !== scope) continue;
       if (branch !== "All" && p.branch !== branch && p.branch !== "Common") continue;
       if (semester !== "All" && p.semester !== semester) continue;
+      if (!matchesYearFilter(p.years, yearFilter)) continue;
       set.add(p.subject);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [papers, scope, branch, semester]);
+  }, [papers, scope, branch, semester, yearFilter]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -177,10 +195,11 @@ export function PyqExplorer({
         return false;
       }
       if (semester !== "All" && p.semester !== semester) return false;
-      if (yearFilter !== "All" && !p.years.includes(yearFilter)) return false;
+      if (!matchesYearFilter(p.years, yearFilter)) return false;
       if (subjectFilter !== "All" && p.subject !== subjectFilter) return false;
       if (q) {
-        const hay = `${p.subject} ${p.code} ${p.branch} ${p.years} sem ${p.semester}`.toLowerCase();
+        const hay =
+          `${p.subject} ${p.code} ${p.branch} ${p.years} sem ${p.semester} semester ${p.semester} s${p.semester}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -311,7 +330,7 @@ export function PyqExplorer({
         return;
       }
       if (Array.isArray(data.papers)) {
-        setPapers(mergePapers(MAKAUT_PYQS, data.papers));
+        setPapers(mergePapers([...MAKAUT_PYQS, ...HIT_PYQS], data.papers));
       }
       setSyncMessage(
         data.hitReachable
@@ -747,7 +766,10 @@ export function PyqExplorer({
 
         <select
           value={yearFilter}
-          onChange={(e) => setYearFilter(e.target.value)}
+          onChange={(e) => {
+            setYearFilter(e.target.value);
+            setSubjectFilter("All");
+          }}
           aria-label="Filter by year"
           className="h-9 w-full min-w-0 rounded-xl bg-surface-2 px-3 text-xs text-foreground shadow-[inset_0_0_0_1px_var(--line)]"
         >
@@ -894,8 +916,23 @@ export function PyqExplorer({
       )}
 
       {filtered.length === 0 ? (
-        <div className="rounded-2xl bg-surface-2 p-8 text-center text-xs text-muted-foreground">
-          No PYQ papers matched those filters. Try clearing the search, year, or subject filter—or open a PDF directly from your local drive.
+        <div className="rounded-2xl bg-surface-2 p-8 text-center text-xs text-muted-foreground space-y-3">
+          <p>
+            No PYQ papers matched those filters. Try clearing the search, year, or subject filter—or open a PDF directly from your local drive.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setBranch("All");
+              setSemester("All");
+              setYearFilter("All");
+              setSubjectFilter("All");
+              setSearchQuery("");
+            }}
+            className="inline-flex items-center rounded-full bg-background px-3.5 py-1.5 text-xs font-medium text-brand-text shadow-[inset_0_0_0_1px_var(--line)] hover:underline cursor-pointer"
+          >
+            Reset all filters
+          </button>
         </div>
       ) : groupBy === "semester" ? (
         <div className="space-y-3">
