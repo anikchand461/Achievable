@@ -129,6 +129,7 @@ type Hackathon struct {
 	DeadlineISO   string   `json:"deadlineIso"`
 	DeadlineLabel string   `json:"deadlineLabel"`
 	URL           string   `json:"url"`
+	ThumbnailURL  string   `json:"thumbnailUrl,omitempty"`
 	Tags          []string `json:"tags"`
 	Source        string   `json:"source,omitempty"`
 }
@@ -158,4 +159,33 @@ type NewsResponse struct {
 	Live     bool          `json:"live"`
 	Articles []NewsArticle `json:"articles"`
 	SyncedAt string        `json:"syncedAt,omitempty"`
+}
+
+// LibraryBook represents an open-access textbook from GET /api/library.
+type LibraryBook struct {
+	ID       string   `json:"id"`
+	Title    string   `json:"title"`
+	Authors  string   `json:"authors"`
+	Year     string   `json:"year"`
+	Source   string   `json:"source"`
+	CoverURL string   `json:"coverUrl"`
+	ReadURL  string   `json:"readUrl"`
+	EmbedURL string   `json:"embedUrl"`
+	Subjects []string `json:"subjects"`
+}
+
+// LibraryResponse represents GET /api/library.
+type LibraryResponse struct {
+	Query string        `json:"query"`
+	Books []LibraryBook `json:"books"`
+}
+
+// ExternalSearchItem represents a live web/knowledge result for global search.
+type ExternalSearchItem struct {
+	ID        string
+	Title     string
+	Subtitle  string
+	URL       string
+	Source    string
+	Thumbnail string
 }

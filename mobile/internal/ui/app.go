@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"image"
 	"image/color"
@@ -163,6 +165,7 @@ func NewApp(w *app.Window) *App {
 	a.admin = NewAdminScreen(a)
 	a.extras = NewExtrasScreen(a)
 	a.updater = updater.New(st, a.Invalidate)
+	a.th.Thumbs = NewThumbCache(a.Invalidate)
 	a.th.OnScroll = a.onListScroll
 
 	a.checkSession()
@@ -173,7 +176,9 @@ func NewApp(w *app.Window) *App {
 func (a *App) SetTheme(m ThemeMode) {
 	a.store.SetThemePreset(m.Preset)
 	a.store.SetDarkMode(m.Dark)
+	thumbs := a.th.Thumbs
 	a.th = NewThemeFromPreset(m.Preset, m.Dark)
+	a.th.Thumbs = thumbs
 	a.th.OnScroll = a.onListScroll
 	a.barsSynced = false
 	a.Toast("Theme: " + m.Label)
@@ -288,6 +293,21 @@ func (a *App) loadAvatar(rawURL string) {
 	}
 	a.avatarURL = rawURL
 	a.avatarMu.Unlock()
+
+	if strings.HasPrefix(rawURL, "data:image/") {
+		if idx := strings.Index(rawURL, ";base64,"); idx != -1 {
+			if raw, err := base64.StdEncoding.DecodeString(rawURL[idx+8:]); err == nil {
+				if img, _, err := image.Decode(bytes.NewReader(raw)); err == nil {
+					a.avatarMu.Lock()
+					a.avatarImg = paint.NewImageOp(img)
+					a.avatarLoaded = true
+					a.avatarMu.Unlock()
+					a.Invalidate()
+					return
+				}
+			}
+		}
+	}
 
 	go func() {
 		cl := &http.Client{Timeout: 10 * time.Second}
@@ -921,15 +941,27 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
 				sz := gtx.Constraints.Min
-				glow := a.th.P.Brand
-				glow.A = 40
-				strokeBox(gtx, sz, 28, glow, 3)
-				glass := a.th.P.Bg
-				glass.A = 246
-				fillBox(gtx, sz, 28, glass)
-				border := a.th.P.Line
-				border.A = 180
-				strokeBox(gtx, sz, 28, border, 1)
+				// Deeper elevation shadow + translucent glass + stronger top-edge rim for floating Z-plane
+				drawSoftShadow(gtx, sz, 28, a.th.Dark)
+				glassTop := color.NRGBA{R: 222, G: 233, B: 242, A: 236}
+				glassBot := color.NRGBA{R: 204, G: 218, B: 230, A: 242}
+				topRim := color.NRGBA{R: 255, G: 255, B: 255, A: 210}
+				botBorder := color.NRGBA{R: 85, G: 110, B: 130, A: 110}
+				if a.th.Dark {
+					glassTop = color.NRGBA{R: 26, G: 41, B: 56, A: 238}
+					glassBot = color.NRGBA{R: 13, G: 22, B: 32, A: 244}
+					topRim = color.NRGBA{R: 255, G: 255, B: 255, A: 44}
+					botBorder = color.NRGBA{R: 0, G: 0, B: 0, A: 115}
+				}
+				gradientFillBox(gtx, sz, 28, glassTop, glassBot)
+				strokeBox(gtx, sz, 28, botBorder, 1)
+				topBand := clip.Rect{Max: image.Pt(sz.X, gtx.Dp(16))}.Push(gtx.Ops)
+				tr := op.Offset(image.Pt(1, 1)).Push(gtx.Ops)
+				inSz := image.Pt(sz.X-2, sz.Y-2)
+				rr := clip.UniformRRect(image.Rectangle{Max: inSz}, gtx.Dp(27))
+				paint.FillShape(gtx.Ops, topRim, clip.Stroke{Path: rr.Path(gtx.Ops), Width: 1.5}.Op())
+				tr.Pop()
+				topBand.Pop()
 				return layout.Dimensions{Size: sz}
 			},
 			func(gtx layout.Context) layout.Dimensions {

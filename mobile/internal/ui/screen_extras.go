@@ -5,8 +5,10 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
 	"campushive/mobile/internal/store"
 	"gioui.org/font"
@@ -52,10 +54,24 @@ type ExtrasScreen struct {
 	tgtGoalCgpaEd  widget.Editor
 
 	// Library & Tech Labs
-	libCat     string // "All", "Books", "Tech Labs"
-	libCatBtns [3]widget.Clickable
-	libSearch  widget.Editor
-	libBtns    []widget.Clickable
+	libCat        string // "All", "Books", "Tech Labs"
+	libCatBtns    [3]widget.Clickable
+	libSearch     widget.Editor
+	libSearchBtn  widget.Clickable
+	libBtns       []widget.Clickable
+	bookTopic     string
+	bookTopicBtns [7]widget.Clickable
+	bookBtns      []widget.Clickable
+	bookMu        sync.Mutex
+	books         []api.LibraryBook
+	bookLoading   bool
+	booksInit     bool
+
+	// Community GitLab Books
+	contribCat     string
+	contribCatBtns []widget.Clickable
+	contribSearch  widget.Editor
+	contribBtns    []widget.Clickable
 
 	// Cheat Sheets
 	csSearch   widget.Editor
@@ -98,6 +114,11 @@ func NewExtrasScreen(a *App) *ExtrasScreen {
 		libCat:         "All",
 		libSearch:      widget.Editor{SingleLine: true},
 		libBtns:        make([]widget.Clickable, len(data.LibraryItems)),
+		bookTopic:      "Algorithms",
+		contribCat:     "Data_Science",
+		contribCatBtns: make([]widget.Clickable, len(data.ContributorCategories)+1),
+		contribSearch:  widget.Editor{SingleLine: true},
+		contribBtns:    make([]widget.Clickable, len(data.ContributorBooks)),
 		csSearch:       widget.Editor{SingleLine: true},
 		csExpanded:     make(map[string]bool),
 		csTogBtns:      make([]widget.Clickable, len(data.CheatSheets)),
@@ -167,6 +188,69 @@ func (e *ExtrasScreen) layoutTabs(gtx layout.Context, labels []string, btns []wi
 // ---------------------------------------------------------------------------
 // 1. Research Desk (/research)
 // ---------------------------------------------------------------------------
+
+func cheatSheetThumbKey(id string) string {
+	switch id {
+	case "cs-bigo":
+		return "big-o"
+	case "cs-git":
+		return "git"
+	case "cs-linux":
+		return "linux"
+	case "cs-docker":
+		return "docker"
+	case "cs-sql":
+		return "sql"
+	case "cs-sysdesign":
+		return "system-design-primer"
+	case "cs-python":
+		return "python"
+	case "cs-cpp":
+		return "cpp"
+	default:
+		return strings.TrimPrefix(id, "cs-")
+	}
+}
+
+func libraryThumbKey(id string) string {
+	switch id {
+	case "lib-vlabs":
+		return "iit-virtual-labs"
+	case "lib-sqlite":
+		return "sqlime-playground"
+	case "lib-godbolt":
+		return "godbolt-compiler"
+	case "lib-webvm":
+		return "webvm-linux"
+	case "lib-tfplay":
+		return "tf-playground"
+	case "lib-nandgame":
+		return "nandgame-cpu"
+	case "lib-learngit":
+		return "learn-git-branching"
+	case "lib-ekumbh":
+		return "nptel-swayam-moocs"
+	case "lib-openstax":
+		return "harvard-cs50"
+	case "lib-mitocw":
+		return "missing-semester"
+	default:
+		return strings.TrimPrefix(id, "lib-")
+	}
+}
+
+func funThumbKey(id string) string {
+	if strings.Contains(id, "moodist") {
+		return "fun-moodist"
+	}
+	if strings.Contains(id, "music") {
+		return "fun-music-lab"
+	}
+	if strings.Contains(id, "hexgl") {
+		return "fun-hexgl"
+	}
+	return "fun-" + id
+}
 
 func (e *ExtrasScreen) LayoutResearch(gtx layout.Context) layout.Dimensions {
 	th := e.app.th
@@ -240,21 +324,29 @@ func (e *ExtrasScreen) LayoutResearch(gtx layout.Context) layout.Dimensions {
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							return e.facBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 								return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.H2(gtx, fac.Institute)
+											return DrawThumb(gtx, th, "res-"+fac.ID, "", 84, 62, 10)
 										}),
-										layout.Rigid(layout.Spacer{Height: 4}.Layout),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.Body(gtx, fac.Department)
-										}),
-										layout.Rigid(layout.Spacer{Height: 4}.Layout),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.Caption(gtx, fac.Focus)
-										}),
-										layout.Rigid(layout.Spacer{Height: 8}.Layout),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.Badge(gtx, "Open Official Faculty Directory ->", th.P.BrandSoft, th.P.BrandText)
+										layout.Rigid(layout.Spacer{Width: 12}.Layout),
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.H2(gtx, fac.Institute)
+												}),
+												layout.Rigid(layout.Spacer{Height: 3}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.Body(gtx, fac.Department)
+												}),
+												layout.Rigid(layout.Spacer{Height: 3}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.Caption(gtx, fac.Focus)
+												}),
+												layout.Rigid(layout.Spacer{Height: 6}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.Badge(gtx, "Open Faculty Directory ->", th.P.BrandSoft, th.P.BrandText)
+												}),
+											)
 										}),
 									)
 								})
@@ -274,21 +366,25 @@ func (e *ExtrasScreen) LayoutResearch(gtx layout.Context) layout.Dimensions {
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							return e.drdoBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 								return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.Badge(gtx, lab.Code+" · "+lab.City, th.P.BrandSoft, th.P.Success)
+											return DrawThumb(gtx, th, "res-"+lab.ID, "", 84, 62, 10)
 										}),
-										layout.Rigid(layout.Spacer{Height: 6}.Layout),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.H2(gtx, lab.Name)
-										}),
-										layout.Rigid(layout.Spacer{Height: 4}.Layout),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.Caption(gtx, lab.Domain)
-										}),
-										layout.Rigid(layout.Spacer{Height: 8}.Layout),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.Caption(gtx, "Tap to view official DRDO lab page ->")
+										layout.Rigid(layout.Spacer{Width: 12}.Layout),
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.Badge(gtx, lab.Code+" · "+lab.City, th.P.BrandSoft, th.P.Success)
+												}),
+												layout.Rigid(layout.Spacer{Height: 5}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.H2(gtx, lab.Name)
+												}),
+												layout.Rigid(layout.Spacer{Height: 3}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.Caption(gtx, lab.Domain)
+												}),
+											)
 										}),
 									)
 								})
@@ -608,17 +704,101 @@ func (e *ExtrasScreen) LayoutSGPA(gtx layout.Context) layout.Dimensions {
 // 3. Open-Access Library & Tech Labs (/library)
 // ---------------------------------------------------------------------------
 
+var libraryBookTopics = [7]string{
+	"Algorithms",
+	"Operating Systems",
+	"Database Systems",
+	"Computer Networks",
+	"Machine Learning",
+	"Digital Electronics",
+	"Engineering Mathematics",
+}
+
+func (e *ExtrasScreen) loadLibraryBooks(q string) {
+	q = strings.TrimSpace(q)
+	if len(q) < 2 {
+		return
+	}
+	e.bookMu.Lock()
+	e.bookLoading = true
+	e.bookMu.Unlock()
+	go func() {
+		res, err := e.app.client.SearchLibrary(q)
+		e.bookMu.Lock()
+		e.bookLoading = false
+		if err == nil && res != nil {
+			e.books = res.Books
+		}
+		e.bookMu.Unlock()
+		e.app.Invalidate()
+	}()
+}
+
 func (e *ExtrasScreen) LayoutLibrary(gtx layout.Context) layout.Dimensions {
 	th := e.app.th
+	e.bookMu.Lock()
+	if !e.booksInit {
+		e.booksInit = true
+		e.bookMu.Unlock()
+		e.loadLibraryBooks("Algorithms")
+	} else {
+		e.bookMu.Unlock()
+	}
+
 	cats := []string{"All", "Books", "Tech Labs"}
 	for i := range e.libCatBtns {
 		if e.libCatBtns[i].Clicked(gtx) {
 			e.libCat = cats[i]
 		}
 	}
+	for i, topic := range libraryBookTopics {
+		if e.bookTopicBtns[i].Clicked(gtx) {
+			e.bookTopic = topic
+			e.libSearch.SetText(topic)
+			e.loadLibraryBooks(topic)
+		}
+	}
+	if e.libSearchBtn.Clicked(gtx) {
+		sq := strings.TrimSpace(e.libSearch.Text())
+		if sq != "" {
+			e.loadLibraryBooks(sq)
+		}
+	}
 	for i, it := range data.LibraryItems {
 		if e.libBtns[i].Clicked(gtx) {
 			openExternal(e.app, it.URL)
+		}
+	}
+
+	e.bookMu.Lock()
+	liveBooks := append([]api.LibraryBook(nil), e.books...)
+	bookLoading := e.bookLoading
+	e.bookMu.Unlock()
+
+	if len(e.bookBtns) < len(liveBooks) {
+		e.bookBtns = make([]widget.Clickable, len(liveBooks))
+	}
+	for i, bk := range liveBooks {
+		if e.bookBtns[i].Clicked(gtx) {
+			target := bk.EmbedURL
+			if target == "" {
+				target = bk.ReadURL
+			}
+			openExternal(e.app, target)
+		}
+	}
+
+	if e.contribCatBtns[0].Clicked(gtx) {
+		e.contribCat = "all"
+	}
+	for i, cat := range data.ContributorCategories {
+		if e.contribCatBtns[i+1].Clicked(gtx) {
+			e.contribCat = cat.ID
+		}
+	}
+	for i, cb := range data.ContributorBooks {
+		if e.contribBtns[i].Clicked(gtx) {
+			openExternal(e.app, cb.EmbedURL)
 		}
 	}
 
@@ -628,7 +808,7 @@ func (e *ExtrasScreen) LayoutLibrary(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: 14, Bottom: dockClearance, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			kids := []layout.FlexChild{
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return e.layoutHeader(gtx, "Engineering Library", "Open-access textbooks (AICTE e-Kumbh, OpenStax) & interactive tech labs.")
+					return e.layoutHeader(gtx, "Engineering Library", "Open-access textbooks (DOAB & Open Library) & interactive tech labs.")
 				}),
 				layout.Rigid(layout.Spacer{Height: 12}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -638,9 +818,90 @@ func (e *ExtrasScreen) LayoutLibrary(gtx layout.Context) layout.Dimensions {
 				}),
 				layout.Rigid(layout.Spacer{Height: 10}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return th.InputBox(gtx, &e.libSearch, "Search books, labs, SQL, Git, Linux...")
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							return th.InputBox(gtx, &e.libSearch, "Search DOAB / Open Library books or labs...")
+						}),
+						layout.Rigid(layout.Spacer{Width: 8}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.PrimaryBtn(gtx, &e.libSearchBtn, "Search")
+						}),
+					)
 				}),
-				layout.Rigid(layout.Spacer{Height: 12}.Layout),
+				layout.Rigid(layout.Spacer{Height: 10}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.FlowWrap(gtx, 6, 6, len(libraryBookTopics), func(gtx layout.Context, i int) layout.Dimensions {
+						return th.Chip(gtx, &e.bookTopicBtns[i], libraryBookTopics[i], e.bookTopic == libraryBookTopics[i])
+					})
+				}),
+				layout.Rigid(layout.Spacer{Height: 14}.Layout),
+			}
+
+			if e.libCat == "All" || e.libCat == "Books" {
+				kids = append(kids,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						lbl := fmt.Sprintf("OPEN-ACCESS TEXTBOOKS (%d)", len(liveBooks))
+						if bookLoading {
+							lbl = "SEARCHING DOAB & OPEN LIBRARY..."
+						}
+						return th.Caption(gtx, lbl)
+					}),
+					layout.Rigid(layout.Spacer{Height: 8}.Layout),
+				)
+				if bookLoading && len(liveBooks) == 0 {
+					kids = append(kids,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.ShimmerCard(gtx) }),
+						layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					)
+				}
+				for i, bk := range liveBooks {
+					idx := i
+					book := bk
+					meta := book.Authors
+					if book.Year != "" {
+						meta += " · " + book.Year
+					}
+					kids = append(kids,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return e.bookBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return DrawThumb(gtx, th, "", book.CoverURL, 58, 82, 8)
+										}),
+										layout.Rigid(layout.Spacer{Width: 12}.Layout),
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.Badge(gtx, book.Source, th.P.SuccessSoft, th.P.Success)
+												}),
+												layout.Rigid(layout.Spacer{Height: 5}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.H2(gtx, book.Title)
+												}),
+												layout.Rigid(layout.Spacer{Height: 3}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.Muted(gtx, meta)
+												}),
+											)
+										}),
+									)
+								})
+							})
+						}),
+						layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					)
+				}
+			}
+
+			if e.libCat == "All" || e.libCat == "Tech Labs" {
+				kids = append(kids,
+					layout.Rigid(layout.Spacer{Height: 6}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.Caption(gtx, "INTERACTIVE SIMULATORS & CURATED PORTALS")
+					}),
+					layout.Rigid(layout.Spacer{Height: 8}.Layout),
+				)
 			}
 
 			for i, it := range data.LibraryItems {
@@ -656,14 +917,95 @@ func (e *ExtrasScreen) LayoutLibrary(gtx layout.Context) layout.Dimensions {
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return e.libBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 							return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return th.Badge(gtx, item.Category+" · "+item.Provider, th.P.BrandSoft, th.P.BrandText)
+										return DrawThumb(gtx, th, libraryThumbKey(item.ID), "", 80, 58, 10)
 									}),
-									layout.Rigid(layout.Spacer{Height: 6}.Layout),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, item.Title) }),
-									layout.Rigid(layout.Spacer{Height: 4}.Layout),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, item.Summary) }),
+									layout.Rigid(layout.Spacer{Width: 12}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.Badge(gtx, item.Category+" · "+item.Provider, th.P.BrandSoft, th.P.BrandText)
+											}),
+											layout.Rigid(layout.Spacer{Height: 5}.Layout),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, item.Title) }),
+											layout.Rigid(layout.Spacer{Height: 3}.Layout),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, item.Summary) }),
+										)
+									}),
+								)
+							})
+						})
+					}),
+					layout.Rigid(layout.Spacer{Height: 10}.Layout),
+				)
+			}
+
+			// Community Library · Contributor Books (from GitLab) at the bottom of Library
+			cq := strings.ToLower(strings.TrimSpace(e.contribSearch.Text()))
+			kids = append(kids,
+				layout.Rigid(layout.Spacer{Height: 16}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.Caption(gtx, "COMMUNITY LIBRARY · GITLAB BOOKS")
+				}),
+				layout.Rigid(layout.Spacer{Height: 4}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.H2(gtx, "Contributor Resources")
+				}),
+				layout.Rigid(layout.Spacer{Height: 4}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.Muted(gtx, "Curated engineering books, cheatsheets, and question banks shared by contributors.")
+				}),
+				layout.Rigid(layout.Spacer{Height: 10}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.InputBox(gtx, &e.contribSearch, "Search contributor books...")
+				}),
+				layout.Rigid(layout.Spacer{Height: 10}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.FlowWrap(gtx, 6, 6, len(data.ContributorCategories)+1, func(gtx layout.Context, i int) layout.Dimensions {
+						if i == 0 {
+							return th.Chip(gtx, &e.contribCatBtns[0], fmt.Sprintf("All (%d)", len(data.ContributorBooks)), e.contribCat == "all")
+						}
+						cat := data.ContributorCategories[i-1]
+						return th.Chip(gtx, &e.contribCatBtns[i], cat.Label, e.contribCat == cat.ID)
+					})
+				}),
+				layout.Rigid(layout.Spacer{Height: 12}.Layout),
+			)
+
+			for i, cb := range data.ContributorBooks {
+				idx := i
+				book := cb
+				if e.contribCat != "all" && cq == "" && book.Category != e.contribCat {
+					continue
+				}
+				if cq != "" && !strings.Contains(strings.ToLower(book.Title+" "+book.Filename+" "+book.Category), cq) {
+					continue
+				}
+				kids = append(kids,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return e.contribBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return DrawThumb(gtx, th, book.ThumbKey, "", 58, 82, 8)
+									}),
+									layout.Rigid(layout.Spacer{Width: 12}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.Badge(gtx, "PDF · "+book.Category, th.P.BrandSoft, th.P.BrandText)
+											}),
+											layout.Rigid(layout.Spacer{Height: 6}.Layout),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.H2(gtx, book.Title)
+											}),
+											layout.Rigid(layout.Spacer{Height: 3}.Layout),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.Muted(gtx, "Contributed by "+book.Contributor+" · GitLab Books")
+											}),
+										)
+									}),
 								)
 							})
 						})
@@ -719,12 +1061,24 @@ func (e *ExtrasScreen) LayoutCheatSheets(gtx layout.Context) layout.Dimensions {
 						return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
 							cardKids := []layout.FlexChild{
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return th.Badge(gtx, sheet.Category, th.P.BrandSoft, th.P.BrandText)
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return DrawThumb(gtx, th, cheatSheetThumbKey(sheet.ID), "", 76, 54, 10)
+										}),
+										layout.Rigid(layout.Spacer{Width: 12}.Layout),
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.Badge(gtx, sheet.Category, th.P.BrandSoft, th.P.BrandText)
+												}),
+												layout.Rigid(layout.Spacer{Height: 4}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, sheet.Title) }),
+												layout.Rigid(layout.Spacer{Height: 3}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, sheet.Summary) }),
+											)
+										}),
+									)
 								}),
-								layout.Rigid(layout.Spacer{Height: 6}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, sheet.Title) }),
-								layout.Rigid(layout.Spacer{Height: 4}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, sheet.Summary) }),
 							}
 							if expanded {
 								for _, sn := range sheet.Snippets {
@@ -957,14 +1311,22 @@ func (e *ExtrasScreen) LayoutFun(gtx layout.Context) layout.Dimensions {
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return e.funBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 							return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return th.Badge(gtx, item.Tag, th.P.BrandSoft, th.P.BrandText)
+										return DrawThumb(gtx, th, funThumbKey(item.ID), "", 84, 62, 10)
 									}),
-									layout.Rigid(layout.Spacer{Height: 6}.Layout),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, item.Title) }),
-									layout.Rigid(layout.Spacer{Height: 4}.Layout),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, item.Summary) }),
+									layout.Rigid(layout.Spacer{Width: 12}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.Badge(gtx, item.Tag, th.P.BrandSoft, th.P.BrandText)
+											}),
+											layout.Rigid(layout.Spacer{Height: 5}.Layout),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, item.Title) }),
+											layout.Rigid(layout.Spacer{Height: 3}.Layout),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, item.Summary) }),
+										)
+									}),
 								)
 							})
 						})

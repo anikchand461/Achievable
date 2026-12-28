@@ -571,26 +571,48 @@ func (m *MoreScreen) LayoutNews(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: 5, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return m.newsBtns[idx-1].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Badge(gtx, a.Source, th.P.BrandSoft, th.P.BrandText)
+							return DrawThumb(gtx, th, newsThumbKey(a.Source), "", 72, 54, 10)
 						}),
-						layout.Rigid(layout.Spacer{Height: 6}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							l := material.Body1(th.Mat, a.Title)
-							l.Color = th.P.Text
-							l.Font.Weight = font.SemiBold
-							return l.Layout(gtx)
-						}),
-						layout.Rigid(layout.Spacer{Height: 4}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Caption(gtx, fmt.Sprintf("%d pts · %d comments", a.Points, a.Comments))
+						layout.Rigid(layout.Spacer{Width: 12}.Layout),
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return th.Badge(gtx, a.Source, th.P.BrandSoft, th.P.BrandText)
+								}),
+								layout.Rigid(layout.Spacer{Height: 5}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									l := material.Body1(th.Mat, a.Title)
+									l.Color = th.P.Text
+									l.Font.Weight = font.SemiBold
+									return l.Layout(gtx)
+								}),
+								layout.Rigid(layout.Spacer{Height: 4}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return th.Caption(gtx, fmt.Sprintf("%d pts · %d comments", a.Points, a.Comments))
+								}),
+							)
 						}),
 					)
 				})
 			})
 		})
 	})
+}
+
+func newsThumbKey(src string) string {
+	s := strings.ToLower(src)
+	if strings.Contains(s, "hacker") {
+		return "news-hacker-news"
+	}
+	if strings.Contains(s, "dev.to") {
+		return "news-dev-to"
+	}
+	if strings.Contains(s, "lobste") {
+		return "news-lobsters"
+	}
+	return ""
 }
 
 func (m *MoreScreen) LayoutThisWeek(gtx layout.Context) layout.Dimensions {
@@ -657,10 +679,18 @@ func (m *MoreScreen) layoutResourceList(gtx layout.Context, title, sub string, i
 		return layout.Inset{Top: 5, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return m.resItemBtns[idx-1].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, r.Title) }),
-						layout.Rigid(layout.Spacer{Height: 4}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, r.Summary) }),
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return DrawThumb(gtx, th, r.Slug, "", 76, 56, 10)
+						}),
+						layout.Rigid(layout.Spacer{Width: 12}.Layout),
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, r.Title) }),
+								layout.Rigid(layout.Spacer{Height: 4}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, r.Summary) }),
+							)
+						}),
 					)
 				})
 			})
