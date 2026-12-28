@@ -5,6 +5,9 @@ import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, Circle, FlaskConical, GraduationCap, Search } from "lucide-react";
 import { useSession } from "@/components/AuthProvider";
 import { UnlockMoreCard } from "@/components/UnlockMoreCard";
+import researchThumbnails from "@/data/research-thumbnails.json";
+
+const RESEARCH_THUMBNAILS = researchThumbnails as Record<string, string | undefined>;
 
 const GUEST_RESEARCH_LIMIT = 2;
 
@@ -334,32 +337,48 @@ export default function ResearchDeskPage() {
       {tab === "faculty" && (
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleFaculty.map((f) => (
+            {visibleFaculty.map((f) => {
+              const thumb = RESEARCH_THUMBNAILS[f.id];
+              return (
             <a
               key={f.id}
               href={f.portalUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 transition-all hover:border-indigo-500/40 hover:bg-surface-2"
+              className="card-surface group flex flex-col justify-between overflow-hidden rounded-2xl p-5"
             >
-              <div className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <GraduationCap className="h-4 w-4 text-indigo-500" />
-                    <h2 className="text-base font-semibold text-foreground group-hover:text-brand-text">
-                      {f.institute}
-                    </h2>
+              <div>
+                {thumb && (
+                  <div className="-mx-5 -mt-5 mb-4 h-32 overflow-hidden border-b border-line bg-surface-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={thumb}
+                      alt={f.institute}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
                   </div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                )}
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <GraduationCap className="h-4 w-4 text-indigo-500" />
+                      <h2 className="text-base font-semibold text-foreground group-hover:text-brand-text">
+                        {f.institute}
+                      </h2>
+                    </div>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                  </div>
+                  <p className="text-xs font-medium text-foreground/90">{f.department}</p>
+                  <p className="text-xs text-muted-foreground">{f.focus}</p>
                 </div>
-                <p className="text-xs font-medium text-foreground/90">{f.department}</p>
-                <p className="text-xs text-muted-foreground">{f.focus}</p>
               </div>
               <div className="mt-4 border-t border-line/60 pt-3 text-[11px] font-medium text-brand-text">
                 Open Official Faculty Directory →
               </div>
             </a>
-            ))}
+              );
+            })}
           </div>
           {!isAuthenticated && filteredFaculty.length > visibleFaculty.length && (
             <UnlockMoreCard
@@ -374,31 +393,47 @@ export default function ResearchDeskPage() {
       {tab === "drdo" && (
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {visibleDrdo.map((d) => (
+            {visibleDrdo.map((d) => {
+              const thumb = RESEARCH_THUMBNAILS[d.id];
+              return (
             <a
               key={d.id}
               href={d.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="group flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 transition-all hover:border-emerald-500/40 hover:bg-surface-2"
+              className="card-surface group flex flex-col justify-between overflow-hidden rounded-2xl p-5"
             >
-              <div className="space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                    {d.code} · {d.city}
-                  </span>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+              <div>
+                {thumb && (
+                  <div className="-mx-5 -mt-5 mb-4 h-32 overflow-hidden border-b border-line bg-surface-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={thumb}
+                      alt={d.name}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                      {d.code} · {d.city}
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" />
+                  </div>
+                  <h2 className="text-base font-semibold text-foreground group-hover:text-brand-text">
+                    {d.name}
+                  </h2>
+                  <p className="text-xs text-muted-foreground">{d.domain}</p>
                 </div>
-                <h2 className="text-base font-semibold text-foreground group-hover:text-brand-text">
-                  {d.name}
-                </h2>
-                <p className="text-xs text-muted-foreground">{d.domain}</p>
               </div>
               <div className="mt-4 border-t border-line/60 pt-3 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                 View Official DRDO Lab &amp; Director Page →
               </div>
             </a>
-            ))}
+              );
+            })}
           </div>
           {!isAuthenticated && filteredDrdo.length > visibleDrdo.length && (
             <UnlockMoreCard

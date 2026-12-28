@@ -2,6 +2,9 @@
 
 import { useState } from "react";
 import { Globe } from "lucide-react";
+import resourceThumbnails from "@/data/resource-thumbnails.json";
+
+const THUMBNAIL_MAP = resourceThumbnails as Record<string, string | null>;
 
 interface PreviewProps {
   shelf: string;
@@ -73,6 +76,8 @@ export function ResourcePreviewSvg({
   const variant = seed % 2;
   const cleanDomain = (domain ?? "").replace(/^www\./, "");
   const [iconOk, setIconOk] = useState(Boolean(cleanDomain));
+  const realThumb = slug ? THUMBNAIL_MAP[slug] ?? null : null;
+  const [thumbOk, setThumbOk] = useState(Boolean(realThumb));
 
   return (
     <div
@@ -106,39 +111,53 @@ export function ResourcePreviewSvg({
         </span>
       </div>
 
-      {/* Visual SVG Canvas */}
-      <div className="relative flex-1 overflow-hidden">
-        <div
-          aria-hidden="true"
-          style={{
-            background: `radial-gradient(circle at ${
-              variant === 0 ? "82% 22%" : "20% 24%"
-            }, ${palette.glow}, transparent 62%)`,
-          }}
-          className="pointer-events-none absolute inset-0"
-        />
+      {/* Visual Preview Canvas: Real Thumbnail with SVG fallback */}
+      <div className="relative flex-1 overflow-hidden bg-surface-2/60">
+        {realThumb && thumbOk ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={realThumb}
+            alt={title ? `Thumbnail for ${title}` : "Resource thumbnail"}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setThumbOk(false)}
+            className="h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+          />
+        ) : (
+          <>
+            <div
+              aria-hidden="true"
+              style={{
+                background: `radial-gradient(circle at ${
+                  variant === 0 ? "82% 22%" : "20% 24%"
+                }, ${palette.glow}, transparent 62%)`,
+              }}
+              className="pointer-events-none absolute inset-0"
+            />
 
-        <svg
-          viewBox="0 0 320 110"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className="h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.03]"
-          aria-label={title ? `Preview illustration for ${title}` : undefined}
-        >
-          <defs>
-            <pattern id={patternId} width="16" height="16" patternUnits="userSpaceOnUse">
-              <circle
-                cx="1"
-                cy="1"
-                r="0.8"
-                fill="currentColor"
-                className="text-foreground/10"
-              />
-            </pattern>
-          </defs>
-          <rect width="320" height="110" fill={`url(#${patternId})`} />
-          {renderDiagram(shelf, type, variant, palette)}
-        </svg>
+            <svg
+              viewBox="0 0 320 110"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.03]"
+              aria-label={title ? `Preview illustration for ${title}` : undefined}
+            >
+              <defs>
+                <pattern id={patternId} width="16" height="16" patternUnits="userSpaceOnUse">
+                  <circle
+                    cx="1"
+                    cy="1"
+                    r="0.8"
+                    fill="currentColor"
+                    className="text-foreground/10"
+                  />
+                </pattern>
+              </defs>
+              <rect width="320" height="110" fill={`url(#${patternId})`} />
+              {renderDiagram(shelf, type, variant, palette)}
+            </svg>
+          </>
+        )}
       </div>
     </div>
   );

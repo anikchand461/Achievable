@@ -24,9 +24,8 @@ function GitHubMark({ className = "h-4 w-4" }: { className?: string }) {
 export function SiteFooter() {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const showFullFooter = pathname !== "/login";
 
-  if (!showFullFooter) {
+  if (pathname === "/login") {
     return (
       <footer className="mt-16 border-t border-line bg-surface/50">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-2 px-4 py-6 text-xs text-faint sm:flex-row sm:items-center sm:px-6">
@@ -49,6 +48,10 @@ export function SiteFooter() {
         </div>
       </footer>
     );
+  }
+
+  if (pathname !== "/") {
+    return null;
   }
 
   return (

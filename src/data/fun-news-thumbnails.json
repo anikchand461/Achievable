@@ -1,0 +1,12 @@
+{
+  "fun": {
+    "moodist": "/thumbnails/fun/moodist.png",
+    "music-lab": "/thumbnails/fun/music-lab.jpg",
+    "hexgl": "/thumbnails/fun/hexgl.png"
+  },
+  "news": {
+    "hacker-news": "/thumbnails/news/hacker-news.jpg",
+    "dev-to": "/thumbnails/news/dev-to.jpg",
+    "lobsters": "/thumbnails/news/lobsters.png"
+  }
+}

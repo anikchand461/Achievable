@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Circle, Clock, Users } from "lucide-react";
 import type { LearningPath } from "@/data/paths";
+import resourceThumbnails from "@/data/resource-thumbnails.json";
+
+const THUMBNAIL_MAP = resourceThumbnails as Record<string, string | null>;
 
 export interface EnrichedPathStep {
   stepTitle: string;
@@ -51,12 +54,36 @@ export function PathsInteractiveClient({ paths }: { paths: EnrichedPath[] }) {
           doneIds.includes(`${path.slug}::${s.stepTitle}`)
         ).length;
         const pct = totalSteps > 0 ? Math.round((completedCount / totalSteps) * 100) : 0;
+        const pathThumbs = path.steps
+          .flatMap((s) => s.resources)
+          .map((r) => ({ slug: r.slug, title: r.title, thumb: THUMBNAIL_MAP[r.slug] }))
+          .filter((item): item is { slug: string; title: string; thumb: string } => Boolean(item.thumb))
+          .slice(0, 3);
 
         return (
           <section
             key={path.slug}
-            className="rounded-3xl bg-surface p-6 sm:p-7 shadow-[var(--shadow-card)] space-y-6"
+            className="card-surface overflow-hidden rounded-3xl p-6 sm:p-7 space-y-6"
           >
+            {pathThumbs.length > 0 && (
+              <div className="grid grid-cols-3 gap-2 -mx-6 -mt-6 sm:-mx-7 sm:-mt-7 mb-1 h-28 bg-surface-2 p-2 border-b border-line">
+                {pathThumbs.map((item) => (
+                  <div
+                    key={item.slug}
+                    className="relative overflow-hidden rounded-2xl bg-background/60"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={item.thumb}
+                      alt={item.title}
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
@@ -131,16 +158,29 @@ export function PathsInteractiveClient({ paths }: { paths: EnrichedPath[] }) {
                       {step.description}
                     </p>
                     <div className="flex flex-wrap gap-2 pl-0 sm:pl-6 pt-1">
-                      {step.resources.map((res) => (
-                        <Link
-                          key={res.slug}
-                          href={`/r/${res.slug}`}
-                          className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-brand-text"
-                        >
-                          <span>{res.title}</span>
-                          <ArrowRight className="h-3 w-3 opacity-60" />
-                        </Link>
-                      ))}
+                      {step.resources.map((res) => {
+                        const thumb = THUMBNAIL_MAP[res.slug];
+                        return (
+                          <Link
+                            key={res.slug}
+                            href={`/r/${res.slug}`}
+                            className="inline-flex items-center gap-2 rounded-full bg-surface pl-1.5 pr-3 py-1 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-brand-text transition-colors"
+                          >
+                            {thumb && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={thumb}
+                                alt=""
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                className="h-5 w-5 rounded-full object-cover shrink-0"
+                              />
+                            )}
+                            <span>{res.title}</span>
+                            <ArrowRight className="h-3 w-3 opacity-60" />
+                          </Link>
+                        );
+                      })}
                     </div>
                   </div>
                 );

@@ -1,8 +1,38 @@
 from contextlib import contextmanager
 import json
 from pathlib import Path
+from queue import Empty, Full, LifoQueue
 import sqlite3
+import threading
 from config import DATA_DIR, DATABASE_URL, DB_PATH
+
+_PG_POOL_MAX = 10
+_pg_pool: LifoQueue = LifoQueue(maxsize=_PG_POOL_MAX)
+_pg_pool_lock = threading.Lock()
+
+
+def _create_pg_connection():
+    import psycopg
+    from psycopg.rows import dict_row
+
+    return psycopg.connect(
+        DATABASE_URL,
+        row_factory=dict_row,
+        prepare_threshold=None,
+    )
+
+
+def close_pool() -> None:
+    """Close all pooled Postgres connections on shutdown."""
+    while True:
+        try:
+            conn = _pg_pool.get_nowait()
+        except Empty:
+            break
+        try:
+            conn.close()
+        except Exception:
+            pass
 
 
 class _PgConnection:
@@ -26,29 +56,58 @@ class _PgConnection:
 
 @contextmanager
 def get_connection():
-    """Yield a database connection (Neon Postgres when DATABASE_URL is set, else SQLite)."""
+    """Yield a pooled database connection (Neon Postgres when DATABASE_URL is set, else SQLite)."""
     if DATABASE_URL:
         try:
-            import psycopg
-            from psycopg.rows import dict_row
+            import psycopg  # noqa: F401
         except ImportError as exc:
             raise RuntimeError(
                 "DATABASE_URL is set, but 'psycopg' is not installed. Run: pip install -r requirements.txt"
             ) from exc
 
-        conn = psycopg.connect(
-            DATABASE_URL,
-            row_factory=dict_row,
-            prepare_threshold=None,
-        )
+        conn = None
+        while conn is None:
+            try:
+                candidate = _pg_pool.get_nowait()
+            except Empty:
+                break
+            if getattr(candidate, "closed", True) or getattr(candidate, "broken", False):
+                try:
+                    candidate.close()
+                except Exception:
+                    pass
+                continue
+            conn = candidate
+
+        if conn is None:
+            conn = _create_pg_connection()
+
         try:
             yield _PgConnection(conn)
             conn.commit()
         except Exception:
-            conn.rollback()
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+            try:
+                conn.close()
+            except Exception:
+                pass
+            conn = None
             raise
         finally:
-            conn.close()
+            if conn is not None:
+                if getattr(conn, "closed", True) or getattr(conn, "broken", False):
+                    try:
+                        conn.close()
+                    except Exception:
+                        pass
+                else:
+                    try:
+                        _pg_pool.put_nowait(conn)
+                    except Full:
+                        conn.close()
         return
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)

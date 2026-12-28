@@ -24,33 +24,46 @@ export default function CampusHubPage() {
     <CampusGate>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-14">
       {/* Hero */}
-      <section className="rounded-3xl bg-surface p-7 sm:p-10 shadow-[var(--shadow-card)] space-y-5">
-        <div className="inline-flex items-center gap-2 rounded-full bg-honey-soft px-3 py-1 text-xs font-medium text-honey-text">
-          <GraduationCap className="h-3.5 w-3.5" />
-          <span>Haldia Institute of Technology · MAKAUT</span>
+      <section className="card-surface rounded-3xl p-7 sm:p-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+        <div className="space-y-5">
+          <div className="inline-flex items-center gap-2 rounded-full bg-honey-soft px-3 py-1 text-xs font-medium text-honey-text">
+            <GraduationCap className="h-3.5 w-3.5" />
+            <span>Haldia Institute of Technology · MAKAUT</span>
+          </div>
+
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">
+            HIT Haldia Student Hub
+          </h1>
+
+          <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
+            Built for HIT students: MAKAUT PYQs &amp; NPTEL MOOCs, a 100-point MAR
+            checklist, campus placement tracks (TCS NQT, Infosys, Product), and
+            West Bengal / India hackathons.
+          </p>
+
+          <div className="flex flex-wrap gap-3">
+            <Link href="/s/hit-makaut" className="btn-hive px-5 py-2.5 text-sm">
+              <span>HIT &amp; MAKAUT Shelf</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/paths"
+              className="inline-flex items-center rounded-full bg-surface-2 px-5 py-2.5 text-sm font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:bg-background"
+            >
+              Placement &amp; Learning Paths
+            </Link>
+          </div>
         </div>
 
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">
-          HIT Haldia Student Hub
-        </h1>
-
-        <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
-          Built for HIT students: MAKAUT PYQs &amp; NPTEL MOOCs, a 100-point MAR
-          checklist, campus placement tracks (TCS NQT, Infosys, Product), and
-          West Bengal / India hackathons.
-        </p>
-
-        <div className="flex flex-wrap gap-3">
-          <Link href="/s/hit-makaut" className="btn-hive px-5 py-2.5 text-sm">
-            <span>HIT &amp; MAKAUT Shelf</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-          <Link
-            href="/paths"
-            className="inline-flex items-center rounded-full bg-surface-2 px-5 py-2.5 text-sm font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:bg-background"
-          >
-            Placement &amp; Learning Paths
-          </Link>
+        <div className="shrink-0 self-start md:self-center">
+          <div className="flex h-28 w-28 sm:h-36 sm:w-36 items-center justify-center overflow-hidden rounded-3xl border border-line bg-white p-2.5 shadow-[var(--shadow-card)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/thumbnails/hit-haldia-logo.jpg"
+              alt="Haldia Institute of Technology logo"
+              className="h-full w-full object-contain"
+            />
+          </div>
         </div>
       </section>
 

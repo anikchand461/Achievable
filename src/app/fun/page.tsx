@@ -4,6 +4,9 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { ArrowUpRight, Gamepad2, Sparkles, X } from "lucide-react";
+import funNewsThumbnails from "@/data/fun-news-thumbnails.json";
+
+const FUN_THUMBNAILS = funNewsThumbnails.fun as Record<string, string | undefined>;
 
 interface FunApp {
   id: string;
@@ -68,33 +71,49 @@ export default function FunZonePage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {FUN_APPS.map((app) => (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {FUN_APPS.map((app) => {
+          const thumb = FUN_THUMBNAILS[app.id];
+          return (
           <button
             key={app.id}
             type="button"
             onClick={() => setActiveApp(app)}
-            className="group flex flex-col justify-between rounded-2xl border border-line bg-surface p-5 text-left transition-all hover:border-indigo-500/40 hover:bg-surface-2 cursor-pointer"
+            className="card-surface group flex flex-col justify-between overflow-hidden rounded-2xl p-5 text-left cursor-pointer"
           >
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-brand-text">
-                  {app.badge}
-                </span>
-                <Sparkles className="h-3.5 w-3.5 text-muted-foreground group-hover:text-amber-400" />
+            <div>
+              {thumb && (
+                <div className="-mx-5 -mt-5 mb-4 h-36 overflow-hidden border-b border-line bg-surface-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={thumb}
+                    alt={app.title}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+              )}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="rounded-full bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-brand-text">
+                    {app.badge}
+                  </span>
+                  <Sparkles className="h-3.5 w-3.5 text-muted-foreground group-hover:text-amber-400" />
+                </div>
+                <h2 className="text-base font-semibold text-foreground group-hover:text-brand-text">
+                  {app.title}
+                </h2>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {app.tagline}
+                </p>
               </div>
-              <h2 className="text-base font-semibold text-foreground group-hover:text-brand-text">
-                {app.title}
-              </h2>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {app.tagline}
-              </p>
             </div>
             <div className="mt-4 border-t border-line/60 pt-3 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
               Launch Inside CampusHive →
             </div>
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {activeApp &&

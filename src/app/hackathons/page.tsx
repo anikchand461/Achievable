@@ -1,9 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, CalendarClock, MapPin } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarClock,
+  Check,
+  ChevronDown,
+  MapPin,
+  X,
+} from "lucide-react";
 import { HACKATHONS, Hackathon, Region, getHackathonStatus } from "@/data/events";
+import hackathonThumbnails from "@/data/hackathon-thumbnails.json";
+
+const HACKATHON_THUMBNAILS = hackathonThumbnails as Record<string, string | undefined>;
+
+function getHackathonThumb(hack: Hackathon): string | undefined {
+  if (HACKATHON_THUMBNAILS[hack.id]) return HACKATHON_THUMBNAILS[hack.id];
+  if (hack.thumbnailUrl) return hack.thumbnailUrl;
+  const org = `${hack.organizer} ${hack.url}`.toLowerCase();
+  if (org.includes("devfolio")) return HACKATHON_THUMBNAILS["platform-devfolio"];
+  if (org.includes("devpost")) return HACKATHON_THUMBNAILS["platform-devpost"];
+  if (org.includes("unstop")) return HACKATHON_THUMBNAILS["platform-unstop"];
+  return HACKATHON_THUMBNAILS["platform-devfolio"];
+}
 
 const REGIONS: Array<Region | "Everywhere"> = [
   "Everywhere",
@@ -15,12 +35,69 @@ const REGIONS: Array<Region | "Everywhere"> = [
   "Asia-Pacific",
 ];
 
+interface LocationOption {
+  id: string;
+  label: string;
+  group: "West Bengal" | "India";
+  keywords: string[];
+}
+
+const LOCATION_OPTIONS: LocationOption[] = [
+  // West Bengal famous locations
+  { id: "kolkata", label: "Kolkata", group: "West Bengal", keywords: ["kolkata", "salt lake", "new town", "jadavpur", "rajarhat", "bidhannagar", "sector v", "calcutta"] },
+  { id: "haldia", label: "Haldia", group: "West Bengal", keywords: ["haldia"] },
+  { id: "durgapur", label: "Durgapur", group: "West Bengal", keywords: ["durgapur"] },
+  { id: "kharagpur", label: "Kharagpur", group: "West Bengal", keywords: ["kharagpur", "kgp"] },
+  { id: "siliguri", label: "Siliguri", group: "West Bengal", keywords: ["siliguri"] },
+  { id: "howrah", label: "Howrah", group: "West Bengal", keywords: ["howrah", "shibpur"] },
+  { id: "kalyani", label: "Kalyani", group: "West Bengal", keywords: ["kalyani"] },
+  { id: "asansol", label: "Asansol", group: "West Bengal", keywords: ["asansol"] },
+  { id: "west-bengal", label: "All West Bengal", group: "West Bengal", keywords: ["west bengal", "kolkata", "haldia", "durgapur", "kharagpur", "siliguri", "howrah", "kalyani", "asansol"] },
+  // Major Indian tech & campus cities
+  { id: "bengaluru", label: "Bengaluru", group: "India", keywords: ["bengaluru", "bangalore"] },
+  { id: "delhi-ncr", label: "Delhi / NCR", group: "India", keywords: ["delhi", "noida", "gurgaon", "gurugram", "ghaziabad", "faridabad"] },
+  { id: "mumbai", label: "Mumbai", group: "India", keywords: ["mumbai", "navi mumbai", "thane"] },
+  { id: "pune", label: "Pune", group: "India", keywords: ["pune"] },
+  { id: "hyderabad", label: "Hyderabad", group: "India", keywords: ["hyderabad"] },
+  { id: "chennai", label: "Chennai", group: "India", keywords: ["chennai"] },
+  { id: "roorkee", label: "Roorkee", group: "India", keywords: ["roorkee"] },
+  { id: "thrissur", label: "Thrissur", group: "India", keywords: ["thrissur"] },
+  { id: "india-all", label: "Pan-India", group: "India", keywords: ["india"] },
+];
+
 export default function HackathonsPage() {
   const [region, setRegion] = useState<Region | "Everywhere">("Everywhere");
+  const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
+  const [locDropdownOpen, setLocDropdownOpen] = useState(false);
+  const [locSearch, setLocSearch] = useState("");
+  const locDropdownRef = useRef<HTMLDivElement>(null);
   const [showEnded, setShowEnded] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [liveHackathons, setLiveHackathons] = useState<Hackathon[]>([]);
   const [isLive, setIsLive] = useState(false);
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (locDropdownRef.current && !locDropdownRef.current.contains(e.target as Node)) {
+        setLocDropdownOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLocDropdownOpen(false);
+    };
+    window.addEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onEsc);
+    return () => {
+      window.removeEventListener("mousedown", onOutside);
+      window.removeEventListener("keydown", onEsc);
+    };
+  }, []);
+
+  const toggleLocation = (id: string) => {
+    setSelectedLocations((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => setNow(new Date()));
@@ -56,12 +133,19 @@ export default function HackathonsPage() {
   const activeList = enriched.filter((h) => !h.status.isExpired);
 
   const filtered = useMemo(() => {
+    const activeLocKeywords = selectedLocations.flatMap(
+      (id) => LOCATION_OPTIONS.find((opt) => opt.id === id)?.keywords ?? []
+    );
     return enriched.filter((h) => {
       if (!showEnded && h.status.isExpired) return false;
       if (region !== "Everywhere" && h.region !== region) return false;
+      if (activeLocKeywords.length > 0) {
+        const hay = `${h.location} ${h.title} ${h.organizer}`.toLowerCase();
+        if (!activeLocKeywords.some((kw) => hay.includes(kw))) return false;
+      }
       return true;
     });
-  }, [enriched, region, showEnded]);
+  }, [enriched, region, selectedLocations, showEnded]);
 
   const closesSoonCount = activeList.filter((h) => h.status.daysLeft <= 7).length;
   const onlineCount = activeList.filter((h) => h.region === "Online").length;
@@ -125,31 +209,135 @@ export default function HackathonsPage() {
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowEnded((v) => !v)}
-          className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-            showEnded
-              ? "bg-primary text-primary-foreground"
-              : "bg-surface text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
-          }`}
-        >
-          {showEnded ? "Showing ended" : "Show ended"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Multi-select Location Dropdown (West Bengal & India) */}
+          <div className="relative" ref={locDropdownRef}>
+            <button
+              type="button"
+              onClick={() => setLocDropdownOpen((v) => !v)}
+              aria-expanded={locDropdownOpen}
+              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                selectedLocations.length > 0 || locDropdownOpen
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-surface text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
+              }`}
+            >
+              <MapPin className="h-3.5 w-3.5" />
+              <span>
+                {selectedLocations.length === 0
+                  ? "India & WB Locations"
+                  : `${selectedLocations.length} location${selectedLocations.length > 1 ? "s" : ""}`}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  locDropdownOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {locDropdownOpen && (
+              <div className="animate-pop-in absolute right-0 top-10 z-40 w-72 rounded-2xl border border-[var(--border)] bg-surface p-3 shadow-[var(--shadow-lift)] space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <input
+                    type="text"
+                    value={locSearch}
+                    onChange={(e) => setLocSearch(e.target.value)}
+                    placeholder="Search WB or Indian city..."
+                    className="h-8 flex-1 rounded-full neu-inset px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+                  />
+                  {selectedLocations.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLocations([])}
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                <div className="max-h-64 overflow-y-auto space-y-3 pr-1">
+                  {(["West Bengal", "India"] as const).map((groupName) => {
+                    const q = locSearch.trim().toLowerCase();
+                    const groupItems = LOCATION_OPTIONS.filter(
+                      (o) =>
+                        o.group === groupName &&
+                        (!q || o.label.toLowerCase().includes(q))
+                    );
+                    if (groupItems.length === 0) return null;
+                    return (
+                      <div key={groupName} className="space-y-1">
+                        <div className="px-2 text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+                          {groupName}
+                        </div>
+                        <div className="grid grid-cols-1 gap-0.5">
+                          {groupItems.map((opt) => {
+                            const checked = selectedLocations.includes(opt.id);
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => toggleLocation(opt.id)}
+                                className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                                  checked
+                                    ? "bg-brand-soft font-semibold text-brand-text"
+                                    : "text-foreground hover:bg-surface-2"
+                                }`}
+                              >
+                                <span>{opt.label}</span>
+                                {checked && <Check className="h-3.5 w-3.5 shrink-0" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowEnded((v) => !v)}
+            className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              showEnded
+                ? "bg-primary text-primary-foreground"
+                : "bg-surface text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
+            }`}
+          >
+            {showEnded ? "Showing ended" : "Show ended"}
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        {filtered.map((hack) => (
+        {filtered.map((hack) => {
+          const thumb = getHackathonThumb(hack);
+          return (
           <a
             key={hack.id}
             href={hack.url}
             target="_blank"
             rel="noopener noreferrer"
-            className={`card-surface group flex flex-col justify-between rounded-2xl p-5 ${
+            className={`card-surface group flex flex-col justify-between overflow-hidden rounded-2xl p-5 ${
               hack.status.isExpired ? "opacity-65" : ""
             }`}
           >
             <div>
+              {thumb && (
+                <div className="-mx-5 -mt-5 mb-4 h-32 overflow-hidden border-b border-line bg-surface-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={thumb}
+                    alt={hack.title}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+              )}
               <div className="mb-3 flex items-center justify-between gap-2 text-xs">
                 <span className="inline-flex items-center gap-1 text-muted-foreground">
                   <MapPin className="h-3.5 w-3.5" />
@@ -190,7 +378,8 @@ export default function HackathonsPage() {
               <span>Apply by {hack.deadlineLabel}</span>
             </div>
           </a>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

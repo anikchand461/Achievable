@@ -20,6 +20,11 @@ import { HACKATHONS } from "@/data/events";
 import { HIT_PYQS, MAKAUT_PYQS } from "@/data/makaut";
 import type { ExternalSearchResult } from "@/app/api/search/route";
 import { InAppViewerModal } from "./InAppViewerModal";
+import resourceThumbnails from "@/data/resource-thumbnails.json";
+import hackathonThumbnails from "@/data/hackathon-thumbnails.json";
+
+const RES_THUMBS = resourceThumbnails as Record<string, string | undefined>;
+const HACK_THUMBS = hackathonThumbnails as Record<string, string | undefined>;
 
 interface SiteItem {
   id: string;
@@ -266,36 +271,38 @@ export function CommandPalette({
           aria-label="Quick search"
         >
           <div
-            className="w-full max-w-2xl overflow-hidden rounded-2xl bg-surface shadow-2xl ring-1 ring-line"
+            className="animate-pop-in w-full max-w-2xl overflow-hidden rounded-[28px] border border-[var(--border)] bg-surface shadow-[var(--shadow-lift)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-3 border-b border-line px-4 py-3">
-              <Search className="h-4 w-4 text-faint shrink-0" />
-              <input
-                autoFocus
-                type="text"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setActiveIndex(0);
-                }}
-                placeholder="Search CampusHive, PYQs, YouTube lectures, or the web..."
-                className="w-full bg-transparent text-sm text-foreground placeholder:text-faint focus:outline-none"
-              />
-              {internetLoading && (
-                <Loader2 className="h-4 w-4 animate-spin text-brand-text shrink-0" />
-              )}
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close search"
-                className="rounded-lg p-1 text-faint hover:text-foreground cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
+            <div className="border-b border-line p-3.5">
+              <div className="flex items-center gap-3 rounded-full neu-inset px-4 py-2.5">
+                <Search className="h-4 w-4 text-brand-text shrink-0" />
+                <input
+                  autoFocus
+                  type="text"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setActiveIndex(0);
+                  }}
+                  placeholder="Search CampusHive, PYQs, YouTube lectures, or the web..."
+                  className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+                />
+                {internetLoading && (
+                  <Loader2 className="h-4 w-4 animate-spin text-brand-text shrink-0" />
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close search"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full neu-pill text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
-            <div className="max-h-[min(28rem,calc(100dvh-10rem))] overflow-y-auto p-2 space-y-3">
+            <div className="max-h-[min(28rem,calc(100dvh-10rem))] overflow-y-auto p-3 space-y-3">
               {/* Top Section: On CampusHive */}
               <div>
                 <div className="px-3 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-faint">
@@ -306,33 +313,51 @@ export function CommandPalette({
                     No CampusHive matches for &ldquo;{query}&rdquo;
                   </div>
                 ) : (
-                  <div className="space-y-0.5">
+                  <div className="space-y-1">
                     {siteResults.map((item, idx) => {
                       const active = idx === safeActiveIndex;
+                      const thumb =
+                        item.kind === "Resource"
+                          ? RES_THUMBS[item.id.replace(/^r-/, "")]
+                          : item.kind === "Hackathon"
+                          ? HACK_THUMBS[item.id.replace(/^h-/, "")]
+                          : undefined;
                       return (
                         <button
                           key={item.id}
                           type="button"
                           onMouseEnter={() => setActiveIndex(idx)}
                           onClick={() => activateItem(item)}
-                          className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors cursor-pointer ${
-                            active ? "bg-surface-2" : "hover:bg-surface-2/60"
+                          className={`flex w-full items-center justify-between gap-3 rounded-2xl px-3 py-2 text-left transition-all cursor-pointer ${
+                            active
+                              ? "bg-brand-soft ring-1 ring-brand/35 shadow-xs"
+                              : "hover:bg-surface-2/70"
                           }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)]">
-                              {item.kind === "Shelf" ? (
-                                <Layers className="h-3.5 w-3.5" />
-                              ) : item.kind === "Hackathon" ? (
-                                <CalendarClock className="h-3.5 w-3.5" />
-                              ) : item.kind === "HIT PYQ" || item.kind === "MAKAUT PYQ" ? (
-                                <FileText className="h-3.5 w-3.5" />
-                              ) : (
-                                <Search className="h-3.5 w-3.5" />
-                              )}
-                            </span>
+                            {thumb ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={thumb}
+                                alt=""
+                                loading="lazy"
+                                className="h-9 w-12 shrink-0 rounded-xl object-cover border border-line bg-surface-2"
+                              />
+                            ) : (
+                              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl neu-inset text-brand-text">
+                                {item.kind === "Shelf" ? (
+                                  <Layers className="h-4 w-4" />
+                                ) : item.kind === "Hackathon" ? (
+                                  <CalendarClock className="h-4 w-4" />
+                                ) : item.kind === "HIT PYQ" || item.kind === "MAKAUT PYQ" ? (
+                                  <FileText className="h-4 w-4" />
+                                ) : (
+                                  <Search className="h-4 w-4" />
+                                )}
+                              </span>
+                            )}
                             <div className="min-w-0">
-                              <div className="truncate text-sm font-medium text-foreground">
+                              <div className="truncate text-sm font-semibold text-foreground">
                                 {item.title}
                               </div>
                               <div className="truncate text-xs text-muted-foreground">
@@ -341,10 +366,10 @@ export function CommandPalette({
                             </div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="rounded-full bg-background px-2 py-0.5 text-[11px] font-medium text-faint shadow-[inset_0_0_0_1px_var(--line)]">
+                            <span className="rounded-full neu-pill px-2.5 py-0.5 text-[10.5px] font-semibold text-muted-foreground">
                               {item.kind}
                             </span>
-                            <ArrowRight className="h-3.5 w-3.5 text-faint" />
+                            <ArrowRight className="h-3.5 w-3.5 text-brand-text" />
                           </div>
                         </button>
                       );
@@ -355,7 +380,7 @@ export function CommandPalette({
 
               {/* Lower Section: From the Internet */}
               {trimmedQuery.length >= 2 && (
-                <div className="border-t border-line pt-2">
+                <div className="border-t border-line pt-2.5">
                   <div className="flex items-center justify-between px-3 py-1">
                     <span className="text-[10.5px] font-semibold uppercase tracking-wider text-brand-text">
                       From the Internet (YouTube &amp; Web)
@@ -368,7 +393,7 @@ export function CommandPalette({
                   </div>
 
                   {internetItems.length > 0 ? (
-                    <div className="space-y-0.5">
+                    <div className="space-y-1">
                       {internetItems.map((item, idx) => {
                         const flatIdx = siteResults.length + idx;
                         const active = flatIdx === safeActiveIndex;
@@ -376,8 +401,10 @@ export function CommandPalette({
                           <div
                             key={item.id}
                             onMouseEnter={() => setActiveIndex(flatIdx)}
-                            className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 transition-colors ${
-                              active ? "bg-surface-2" : "hover:bg-surface-2/60"
+                            className={`flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 transition-all ${
+                              active
+                                ? "bg-brand-soft ring-1 ring-brand/35 shadow-xs"
+                                : "hover:bg-surface-2/70"
                             }`}
                           >
                             <button
@@ -386,20 +413,20 @@ export function CommandPalette({
                               className="flex flex-1 items-center gap-3 min-w-0 text-left cursor-pointer"
                             >
                               <span
-                                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-[inset_0_0_0_1px_var(--line)] ${
+                                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl neu-inset ${
                                   item.kind === "youtube"
-                                    ? "bg-indigo-500/15 text-brand-text"
-                                    : "bg-background text-indigo-400"
+                                    ? "text-brand-text"
+                                    : "text-honey-text"
                                 }`}
                               >
                                 {item.kind === "youtube" ? (
-                                  <Play className="h-3.5 w-3.5 fill-current" />
+                                  <Play className="h-4 w-4 fill-current" />
                                 ) : (
-                                  <Globe className="h-3.5 w-3.5" />
+                                  <Globe className="h-4 w-4" />
                                 )}
                               </span>
                               <div className="min-w-0">
-                                <div className="truncate text-sm font-medium text-foreground">
+                                <div className="truncate text-sm font-semibold text-foreground">
                                   {item.title}
                                 </div>
                                 <div className="truncate text-xs text-muted-foreground">
@@ -414,7 +441,7 @@ export function CommandPalette({
                               <button
                                 type="button"
                                 onClick={() => activateItem(item)}
-                                className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-medium text-brand-text hover:bg-indigo-500/25 cursor-pointer"
+                                className="rounded-full bg-brand px-3 py-1 text-[11px] font-semibold text-white shadow-xs hover:brightness-110 cursor-pointer"
                               >
                                 {item.kind === "youtube" ? "Play here" : "Open inside"}
                               </button>
@@ -424,7 +451,7 @@ export function CommandPalette({
                                 rel="noopener noreferrer"
                                 title="Open externally"
                                 onClick={(e) => e.stopPropagation()}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-background text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-full neu-pill text-muted-foreground hover:text-foreground"
                               >
                                 <ArrowUpRight className="h-3.5 w-3.5" />
                               </a>
