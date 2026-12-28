@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useSession } from "./AuthProvider";
 import { useHiddenItems } from "./HiddenItemsProvider";
+import { ConfirmDialog } from "./ConfirmDialog";
 import {
   DEPARTMENT_HUBS,
   HIT_BRANCHES,
@@ -123,6 +124,8 @@ export function PyqExplorer({
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [showAdd, setShowAdd] = useState(false);
+  const [pendingRemovePaper, setPendingRemovePaper] = useState<PyqPaper | null>(null);
+  const [removingPaper, setRemovingPaper] = useState(false);
 
   const [activeDoc, setActiveDoc] = useState<ActiveDocument | null>(null);
   const [splitOpen, setSplitOpen] = useState(false);
@@ -388,11 +391,17 @@ export function PyqExplorer({
     }
   };
 
-  const handleRemovePyq = async (paper: PyqPaper) => {
-    if (!window.confirm(`Remove "${paper.subject}" (${paper.code})?`)) return;
-    const ok = await hideItem("pyq", paper.id);
-    if (ok) {
-      setPapers((prev) => prev.filter((p) => p.id !== paper.id));
+  const confirmRemovePyq = async () => {
+    if (!pendingRemovePaper) return;
+    setRemovingPaper(true);
+    try {
+      const ok = await hideItem("pyq", pendingRemovePaper.id);
+      if (ok) {
+        setPapers((prev) => prev.filter((p) => p.id !== pendingRemovePaper.id));
+        setPendingRemovePaper(null);
+      }
+    } finally {
+      setRemovingPaper(false);
     }
   };
 
@@ -1112,7 +1121,7 @@ export function PyqExplorer({
                                       {isOwner && (
                                         <button
                                           type="button"
-                                          onClick={() => handleRemovePyq(paper)}
+                                          onClick={() => setPendingRemovePaper(paper)}
                                           title={`Remove ${paper.subject}`}
                                           aria-label={`Remove ${paper.subject}`}
                                           className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
@@ -1211,7 +1220,7 @@ export function PyqExplorer({
                         {isOwner && (
                           <button
                             type="button"
-                            onClick={() => handleRemovePyq(paper)}
+                            onClick={() => setPendingRemovePaper(paper)}
                             title={`Remove ${paper.subject}`}
                             aria-label={`Remove ${paper.subject}`}
                             className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
@@ -1229,6 +1238,20 @@ export function PyqExplorer({
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingRemovePaper)}
+        title="Remove PYQ paper?"
+        description={
+          pendingRemovePaper
+            ? `Are you sure you want to remove "${pendingRemovePaper.subject}" (${pendingRemovePaper.code})? You can restore it later from the Admin Console.`
+            : ""
+        }
+        confirmLabel="Yes, remove"
+        busy={removingPaper}
+        onConfirm={confirmRemovePyq}
+        onCancel={() => setPendingRemovePaper(null)}
+      />
     </div>
   );
 }

@@ -7,6 +7,7 @@ import type { StoredSubmission, SubmissionStatus } from "@/lib/submissions-store
 import type { TrackedUser, VerificationStatus } from "@/lib/users-store";
 import { getShelfBySlug } from "@/data/shelves";
 import { useHiddenItems } from "./HiddenItemsProvider";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 type PyqReviewStatus = "pending" | "approved" | "rejected";
 
@@ -62,6 +63,12 @@ export function AdminClient() {
   const [users, setUsers] = useState<TrackedUser[]>([]);
   const [userQuery, setUserQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  const [pendingDelete, setPendingDelete] = useState<{
+    kind: "submission" | "user" | "pyq";
+    id: string;
+    label: string;
+  } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = async () => {
     try {
@@ -98,16 +105,8 @@ export function AdminClient() {
     }
   };
 
-  const deleteSubmission = async (id: string, title: string) => {
-    if (!window.confirm(`Delete submission "${title}"?`)) {
-      return;
-    }
-    const res = await fetch(`/api/submissions?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      setSubmissions((prev) => prev.filter((s) => s.id !== id));
-    }
+  const deleteSubmission = (id: string, title: string) => {
+    setPendingDelete({ kind: "submission", id, label: title });
   };
 
   const setUserStatus = async (id: string, verificationStatus: VerificationStatus) => {
@@ -123,16 +122,8 @@ export function AdminClient() {
     }
   };
 
-  const deleteUser = async (id: string, email: string) => {
-    if (!window.confirm(`Delete user ${email}? This removes their login and profile.`)) {
-      return;
-    }
-    const res = await fetch(`/api/users?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      setUsers((prev) => prev.filter((u) => u.id !== id));
-    }
+  const deleteUser = (id: string, email: string) => {
+    setPendingDelete({ kind: "user", id, label: email });
   };
 
   const setPyqStatus = async (id: string, status: PyqReviewStatus) => {
@@ -148,15 +139,42 @@ export function AdminClient() {
     }
   };
 
-  const deletePyq = async (id: string, subject: string) => {
-    if (!window.confirm(`Delete PYQ "${subject}"?`)) {
-      return;
-    }
-    const res = await fetch(`/api/pyqs?id=${encodeURIComponent(id)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      setPyqs((prev) => prev.filter((p) => p.id !== id));
+  const deletePyq = (id: string, subject: string) => {
+    setPendingDelete({ kind: "pyq", id, label: subject });
+  };
+
+  const confirmPendingDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      if (pendingDelete.kind === "submission") {
+        const res = await fetch(
+          `/api/submissions?id=${encodeURIComponent(pendingDelete.id)}`,
+          { method: "DELETE" }
+        );
+        if (res.ok) {
+          setSubmissions((prev) => prev.filter((s) => s.id !== pendingDelete.id));
+        }
+      } else if (pendingDelete.kind === "user") {
+        const res = await fetch(
+          `/api/users?id=${encodeURIComponent(pendingDelete.id)}`,
+          { method: "DELETE" }
+        );
+        if (res.ok) {
+          setUsers((prev) => prev.filter((u) => u.id !== pendingDelete.id));
+        }
+      } else if (pendingDelete.kind === "pyq") {
+        const res = await fetch(
+          `/api/pyqs?id=${encodeURIComponent(pendingDelete.id)}`,
+          { method: "DELETE" }
+        );
+        if (res.ok) {
+          setPyqs((prev) => prev.filter((p) => p.id !== pendingDelete.id));
+        }
+      }
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -661,6 +679,27 @@ export function AdminClient() {
           </div>
         </section>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={
+          pendingDelete?.kind === "user"
+            ? "Delete user account?"
+            : pendingDelete?.kind === "pyq"
+            ? "Delete PYQ paper?"
+            : "Delete submission?"
+        }
+        description={
+          pendingDelete
+            ? pendingDelete.kind === "user"
+              ? `Are you sure you want to delete user "${pendingDelete.label}"? This removes their login and profile.`
+              : `Are you sure you want to permanently delete "${pendingDelete.label}"?`
+            : ""
+        }
+        confirmLabel="Yes, delete"
+        busy={deleting}
+        onConfirm={confirmPendingDelete}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { useHiddenItems } from "./HiddenItemsProvider";
 import { useSession } from "./AuthProvider";
 import { ResourcePreviewSvg } from "./ResourcePreviewSvg";
 import { InAppViewerModal } from "./InAppViewerModal";
+import { ConfirmDialog } from "./ConfirmDialog";
 
 const PRICING_STYLES: Record<Resource["pricing"], string> = {
   Free: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/20",
@@ -33,6 +34,8 @@ export function ResourceCard({
   const loginHref = `/login?next=${encodeURIComponent(`/r/${resource.slug}`)}`;
   const [previewOpen, setPreviewOpen] = useState(false);
   const [viewerOpen, setViewerOpen] = useState(false);
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
 
   useEffect(() => {
     if (!previewOpen) return;
@@ -55,8 +58,13 @@ export function ResourceCard({
   }
 
   const handleRemoveResource = async () => {
-    if (!window.confirm(`Remove "${resource.title}" from CampusHive?`)) return;
-    await hideItem("resource", resource.slug);
+    setRemoving(true);
+    try {
+      await hideItem("resource", resource.slug);
+      setConfirmRemoveOpen(false);
+    } finally {
+      setRemoving(false);
+    }
   };
 
   return (
@@ -177,7 +185,7 @@ export function ResourceCard({
             {isOwner && (
               <button
                 type="button"
-                onClick={handleRemoveResource}
+                onClick={() => setConfirmRemoveOpen(true)}
                 title={`Remove ${resource.title}`}
                 aria-label={`Remove ${resource.title}`}
                 className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 transition-colors cursor-pointer"
@@ -242,6 +250,16 @@ export function ResourceCard({
         subtitle={`${resource.domain} · ${resource.type}`}
         url={resource.url}
         onClose={() => setViewerOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={confirmRemoveOpen}
+        title="Remove resource?"
+        description={`Are you sure you want to remove "${resource.title}"? You can restore it later from the Admin Console.`}
+        confirmLabel="Yes, remove"
+        busy={removing}
+        onConfirm={handleRemoveResource}
+        onCancel={() => setConfirmRemoveOpen(false)}
       />
 
       {previewOpen &&
