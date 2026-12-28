@@ -422,6 +422,8 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 	switch st.Status {
 	case updater.StatusChecking:
 		statusText = "Checking GitHub Releases..."
+	case updater.StatusAvailable:
+		statusText = fmt.Sprintf("Update %s available — tap Download", st.LatestVersion)
 	case updater.StatusDownloading:
 		if st.TotalBytes > 0 {
 			statusText = fmt.Sprintf("Downloading %s (%d%%)...", st.LatestVersion, int(st.Progress*100))
@@ -464,6 +466,9 @@ func (m *MoreScreen) layoutUpdateCard(gtx layout.Context, th *Theme) layout.Dime
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					if st.Status == updater.StatusReady {
 						return th.PrimaryBtn(gtx, &m.updInstBtn, "Install")
+					}
+					if st.Status == updater.StatusAvailable {
+						return th.PrimaryBtn(gtx, &m.updChkBtn, "Download")
 					}
 					if st.Status == updater.StatusChecking || st.Status == updater.StatusDownloading {
 						return th.Badge(gtx, "Working...", th.P.BrandSoft, th.P.BrandText)
