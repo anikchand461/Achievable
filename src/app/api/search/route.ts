@@ -405,7 +405,7 @@ function parseDuckDuckGoHtml(html: string): ExternalSearchResult[] {
 }
 
 async function searchWebKeyless(query: string): Promise<ExternalSearchResult[]> {
-  const [wikiRes, soRes, ddgHtmlRes] = await Promise.allSettled([
+  const [wikiRes, hnRes, soRes, ddgHtmlRes] = await Promise.allSettled([
     fetch(
       `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
         query
@@ -414,6 +414,12 @@ async function searchWebKeyless(query: string): Promise<ExternalSearchResult[]> 
         headers: { "User-Agent": "CampusHive/1.0 (https://campushive.in)" },
         signal: AbortSignal.timeout(3500),
       }
+    ),
+    fetch(
+      `https://hn.algolia.com/api/v1/search?query=${encodeURIComponent(
+        query
+      )}&tags=story&hitsPerPage=3`,
+      { signal: AbortSignal.timeout(3500) }
     ),
     fetch(
       `https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q=${encodeURIComponent(
@@ -467,6 +473,35 @@ async function searchWebKeyless(query: string): Promise<ExternalSearchResult[]> 
               title,
               wikiUrl,
               typeof item.snippet === "string" ? item.snippet : "Wikipedia article"
+            )
+          );
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (hnRes.status === "fulfilled" && hnRes.value.ok) {
+    try {
+      const hn = await hnRes.value.json();
+      if (Array.isArray(hn?.hits)) {
+        for (const hit of hn.hits) {
+          const title = typeof hit.title === "string" ? hit.title : "";
+          const link =
+            typeof hit.url === "string" && hit.url
+              ? hit.url
+              : hit.objectID
+              ? `https://news.ycombinator.com/item?id=${hit.objectID}`
+              : "";
+          if (!title || !link || seenUrls.has(link)) continue;
+          seenUrls.add(link);
+          results.push(
+            normalizeWebResult(
+              `web-hn-${hit.objectID ?? results.length}`,
+              title,
+              link,
+              `${hit.points ?? 0} pts · Hacker News`
             )
           );
         }
