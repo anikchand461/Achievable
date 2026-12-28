@@ -104,6 +104,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(false);
+  const [hoverSuppressed, setHoverSuppressed] = useState(false);
   const [moreExpanded, setMoreExpanded] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -222,14 +223,25 @@ export function AppShell({
     );
   }
 
-  const sidebarExpanded = sidebarPinned || sidebarHovered;
+  const sidebarExpanded = sidebarPinned || (sidebarHovered && !hoverSuppressed);
+
+  const handleSidebarToggle = () => {
+    if (sidebarExpanded) {
+      setSidebarPinned(false);
+      setSidebarHovered(false);
+      setHoverSuppressed(true);
+    } else {
+      setHoverSuppressed(false);
+      setSidebarPinned(true);
+    }
+  };
 
   const sidebarContent = (onNavigate?: () => void, collapsed = false) => (
     <div className={`flex h-full flex-col justify-between gap-5 ${collapsed ? "p-2.5 items-center" : "p-4"}`}>
       <div className={`space-y-5 ${collapsed ? "w-full flex flex-col items-center" : ""}`}>
         {/* Brand & User Profile */}
         <div className={`flex flex-col items-center text-center pt-1 pb-2 border-b border-white/10 ${collapsed ? "w-full" : ""}`}>
-          <div className={`flex items-center ${collapsed ? "justify-center" : "justify-between w-full"}`}>
+          <div className={`flex ${collapsed ? "flex-col items-center gap-2" : "items-center justify-between w-full"}`}>
             <Link
               href="/"
               onClick={onNavigate}
@@ -243,15 +255,15 @@ export function AppShell({
                 <BrandWordmark tone="dark" className="h-8 w-auto" />
               )}
             </Link>
-            {!collapsed && !onNavigate && (
+            {!onNavigate && (
               <button
                 type="button"
-                onClick={() => setSidebarPinned((v) => !v)}
-                title={sidebarPinned ? "Auto-hide sidebar on unhover" : "Pin sidebar open"}
-                aria-label={sidebarPinned ? "Auto-hide sidebar on unhover" : "Pin sidebar open"}
+                onClick={handleSidebarToggle}
+                title={sidebarExpanded ? "Collapse sidebar" : "Expand & pin sidebar"}
+                aria-label={sidebarExpanded ? "Collapse sidebar" : "Expand & pin sidebar"}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#98b0c4] hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
               >
-                {sidebarPinned ? (
+                {sidebarExpanded ? (
                   <PanelLeftClose className="h-4 w-4" />
                 ) : (
                   <PanelLeftOpen className="h-4 w-4" />
@@ -464,8 +476,14 @@ export function AppShell({
         {/* Desktop Hover-to-Open / Toggle Sidebar */}
         {showNav && (
           <aside
-            onMouseEnter={() => setSidebarHovered(true)}
-            onMouseLeave={() => setSidebarHovered(false)}
+            onMouseEnter={() => {
+              setHoverSuppressed(false);
+              setSidebarHovered(true);
+            }}
+            onMouseLeave={() => {
+              setSidebarHovered(false);
+              setHoverSuppressed(false);
+            }}
             className={`hidden lg:block shrink-0 sticky top-6 max-h-[calc(100vh-3rem)] overflow-y-auto overflow-x-hidden rounded-[28px] sidebar-shell transition-[width] duration-300 ease-in-out ${
               sidebarExpanded ? "w-64" : "w-[72px]"
             }`}
