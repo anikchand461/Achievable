@@ -406,9 +406,21 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 	}
 
 	c.mu.Lock()
-	hitPapers := append([]api.PyqPaper(nil), c.papers...)
+	customPapers := append([]api.PyqPaper(nil), c.papers...)
 	syncMsg := c.syncMsg
 	c.mu.Unlock()
+
+	hitPapers := make([]api.PyqPaper, 0, len(data.HitDrivePyqs)+len(customPapers))
+	seenIDs := make(map[string]bool, len(data.HitDrivePyqs))
+	for _, p := range data.HitDrivePyqs {
+		seenIDs[p.ID] = true
+		hitPapers = append(hitPapers, p)
+	}
+	for _, p := range customPapers {
+		if !seenIDs[p.ID] && !strings.HasPrefix(p.ID, "hit-2526") && !strings.HasPrefix(p.ID, "hit-it-") && !strings.HasPrefix(p.ID, "hit-cse-") {
+			hitPapers = append(hitPapers, p)
+		}
+	}
 
 	var papers []api.PyqPaper
 	switch c.pyqScope {
