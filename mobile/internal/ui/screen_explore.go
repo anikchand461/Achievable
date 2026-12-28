@@ -388,25 +388,25 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
 								switch idx % 4 {
-								case 0: // Mint
-									return color.NRGBA{R: 20, G: 38, B: 34, A: 255}, color.NRGBA{R: 45, G: 110, B: 92, A: 140}, color.NRGBA{R: 16, G: 185, B: 129, A: 40}, th.P.Success
-								case 1: // Peach / Amber
-									return color.NRGBA{R: 42, G: 32, B: 22, A: 255}, color.NRGBA{R: 140, G: 98, B: 45, A: 140}, color.NRGBA{R: 245, G: 158, B: 11, A: 40}, th.P.Warn
-								case 2: // Lavender
-									return color.NRGBA{R: 29, G: 28, B: 50, A: 255}, color.NRGBA{R: 99, G: 102, B: 241, A: 140}, th.P.BrandSoft, th.P.BrandText
-								default: // Rose
-									return color.NRGBA{R: 44, G: 26, B: 36, A: 255}, color.NRGBA{R: 160, G: 72, B: 112, A: 140}, color.NRGBA{R: 244, G: 63, B: 94, A: 40}, color.NRGBA{R: 251, G: 113, B: 133, A: 255}
+								case 0: // Teal-Mint
+									return color.NRGBA{R: 35, G: 74, B: 82, A: 255}, color.NRGBA{R: 75, G: 150, B: 166, A: 160}, color.NRGBA{R: 156, G: 208, B: 214, A: 42}, color.NRGBA{R: 156, G: 208, B: 214, A: 255}
+								case 1: // Frosted Slate
+									return color.NRGBA{R: 37, G: 55, B: 70, A: 255}, color.NRGBA{R: 100, G: 135, B: 162, A: 160}, color.NRGBA{R: 203, G: 216, B: 227, A: 36}, color.NRGBA{R: 203, G: 216, B: 227, A: 255}
+								case 2: // Icy Slate-Blue
+									return color.NRGBA{R: 41, G: 64, B: 84, A: 255}, color.NRGBA{R: 115, G: 160, B: 195, A: 160}, color.NRGBA{R: 228, G: 238, B: 245, A: 36}, color.NRGBA{R: 157, G: 210, B: 230, A: 255}
+								default: // Periwinkle
+									return color.NRGBA{R: 50, G: 54, B: 99, A: 255}, color.NRGBA{R: 125, G: 130, B: 205, A: 160}, color.NRGBA{R: 161, G: 166, B: 217, A: 42}, color.NRGBA{R: 192, G: 196, B: 242, A: 255}
 								}
 							}
 							switch idx % 4 {
-							case 0: // Soft Mint
-								return color.NRGBA{R: 224, G: 245, B: 238, A: 255}, color.NRGBA{R: 167, G: 224, B: 204, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 5, G: 150, B: 105, A: 255}
-							case 1: // Soft Peach
-								return color.NRGBA{R: 255, G: 240, B: 221, A: 255}, color.NRGBA{R: 245, G: 210, B: 168, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 217, G: 119, B: 6, A: 255}
-							case 2: // Soft Lavender
-								return color.NRGBA{R: 233, G: 231, B: 255, A: 255}, color.NRGBA{R: 196, G: 193, B: 252, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, th.P.BrandText
-							default: // Soft Rose
-								return color.NRGBA{R: 252, G: 231, B: 240, A: 255}, color.NRGBA{R: 244, G: 192, B: 215, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 225, G: 29, B: 72, A: 255}
+							case 0: // Teal-Mint
+								return color.NRGBA{R: 156, G: 208, B: 214, A: 255}, color.NRGBA{R: 118, G: 180, B: 188, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 200}, color.NRGBA{R: 35, G: 84, B: 95, A: 255}
+							case 1: // Frosted Slate
+								return color.NRGBA{R: 203, G: 216, B: 227, A: 255}, color.NRGBA{R: 165, G: 185, B: 202, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 210}, color.NRGBA{R: 46, G: 72, B: 93, A: 255}
+							case 2: // Icy White-Blue
+								return color.NRGBA{R: 228, G: 238, B: 245, A: 255}, color.NRGBA{R: 185, G: 206, B: 222, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 230}, color.NRGBA{R: 41, G: 87, B: 110, A: 255}
+							default: // Periwinkle
+								return color.NRGBA{R: 161, G: 166, B: 217, A: 255}, color.NRGBA{R: 128, G: 133, B: 192, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 200}, color.NRGBA{R: 51, G: 56, B: 107, A: 255}
 							}
 						}
 						renderTile := func(gtx layout.Context, idx int) layout.Dimensions {
@@ -420,7 +420,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 											return layout.Stack{Alignment: layout.Center}.Layout(
 												layout.Context{Ops: gtx.Ops, Now: gtx.Now, Metric: gtx.Metric, Constraints: layout.Exact(image.Pt(sz, sz))},
 												layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-													fillBox(gtx, image.Pt(sz, sz), 16, iconBg)
+													th.neuRaised3D(gtx, image.Pt(sz, sz), 16, iconBg, color.NRGBA{R: 255, G: 255, B: 255, A: 40})
 													return layout.Dimensions{Size: image.Pt(sz, sz)}
 												}),
 												layout.Stacked(func(gtx layout.Context) layout.Dimensions {
@@ -521,41 +521,49 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: 6, Bottom: bottomPad(idx, len(items)), Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return e.itemBtns[idx-1].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return th.AccentCard(gtx, 14, accent, func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							return DrawThumb(gtx, th, r.Slug, "", 92, 68, 10)
+						}),
+						layout.Rigid(layout.Spacer{Width: 12}.Layout),
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return th.Badge(gtx, fmt.Sprintf("%s · %s", r.Type, r.Pricing), th.P.BrandSoft, th.P.BrandText)
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return th.Badge(gtx, fmt.Sprintf("%s · %s", r.Type, r.Pricing), th.P.BrandSoft, th.P.BrandText)
+										}),
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
+										}),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return th.Badge(gtx, fmt.Sprintf("%d/9", r.Score), th.P.SuccessSoft, th.P.Success)
+										}),
+									)
 								}),
-								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-									return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
-								}),
+								layout.Rigid(layout.Spacer{Height: 6}.Layout),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return th.Badge(gtx, fmt.Sprintf("%d/9", r.Score), th.P.SuccessSoft, th.P.Success)
+									l := material.Label(th.Mat, unit.Sp(15), r.Title)
+									l.Color = th.P.Text
+									l.Font.Weight = font.SemiBold
+									l.MaxLines = 2
+									l.Truncator = "..."
+									return l.Layout(gtx)
+								}),
+								layout.Rigid(layout.Spacer{Height: 4}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									l := material.Label(th.Mat, unit.Sp(12.5), r.Summary)
+									l.Color = th.P.Muted
+									l.LineHeight = unit.Sp(17)
+									l.MaxLines = 2
+									l.Truncator = "..."
+									return l.Layout(gtx)
+								}),
+								layout.Rigid(layout.Spacer{Height: 5}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return th.Caption(gtx, fmt.Sprintf("%s · %s", data.ShelfName(r.Shelf), r.Domain))
 								}),
 							)
-						}),
-						layout.Rigid(layout.Spacer{Height: 8}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							l := material.Label(th.Mat, unit.Sp(15), r.Title)
-							l.Color = th.P.Text
-							l.Font.Weight = font.SemiBold
-							l.MaxLines = 2
-							l.Truncator = "..."
-							return l.Layout(gtx)
-						}),
-						layout.Rigid(layout.Spacer{Height: 4}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							l := material.Label(th.Mat, unit.Sp(13), r.Summary)
-							l.Color = th.P.Muted
-							l.LineHeight = unit.Sp(18)
-							l.MaxLines = 2
-							l.Truncator = "..."
-							return l.Layout(gtx)
-						}),
-						layout.Rigid(layout.Spacer{Height: 6}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Caption(gtx, fmt.Sprintf("%s · %s", data.ShelfName(r.Shelf), r.Domain))
 						}),
 					)
 				})
@@ -606,25 +614,25 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
 								switch idx % 4 {
-								case 0: // Mint
-									return color.NRGBA{R: 20, G: 38, B: 34, A: 255}, color.NRGBA{R: 45, G: 110, B: 92, A: 140}, color.NRGBA{R: 16, G: 185, B: 129, A: 40}, th.P.Success
-								case 1: // Peach / Amber
-									return color.NRGBA{R: 42, G: 32, B: 22, A: 255}, color.NRGBA{R: 140, G: 98, B: 45, A: 140}, color.NRGBA{R: 245, G: 158, B: 11, A: 40}, th.P.Warn
-								case 2: // Lavender
-									return color.NRGBA{R: 29, G: 28, B: 50, A: 255}, color.NRGBA{R: 99, G: 102, B: 241, A: 140}, th.P.BrandSoft, th.P.BrandText
-								default: // Rose
-									return color.NRGBA{R: 44, G: 26, B: 36, A: 255}, color.NRGBA{R: 160, G: 72, B: 112, A: 140}, color.NRGBA{R: 244, G: 63, B: 94, A: 40}, color.NRGBA{R: 251, G: 113, B: 133, A: 255}
+								case 0: // Teal-Mint
+									return color.NRGBA{R: 35, G: 74, B: 82, A: 255}, color.NRGBA{R: 75, G: 150, B: 166, A: 160}, color.NRGBA{R: 156, G: 208, B: 214, A: 42}, color.NRGBA{R: 156, G: 208, B: 214, A: 255}
+								case 1: // Frosted Slate
+									return color.NRGBA{R: 37, G: 55, B: 70, A: 255}, color.NRGBA{R: 100, G: 135, B: 162, A: 160}, color.NRGBA{R: 203, G: 216, B: 227, A: 36}, color.NRGBA{R: 203, G: 216, B: 227, A: 255}
+								case 2: // Icy Slate-Blue
+									return color.NRGBA{R: 41, G: 64, B: 84, A: 255}, color.NRGBA{R: 115, G: 160, B: 195, A: 160}, color.NRGBA{R: 228, G: 238, B: 245, A: 36}, color.NRGBA{R: 157, G: 210, B: 230, A: 255}
+								default: // Periwinkle
+									return color.NRGBA{R: 50, G: 54, B: 99, A: 255}, color.NRGBA{R: 125, G: 130, B: 205, A: 160}, color.NRGBA{R: 161, G: 166, B: 217, A: 42}, color.NRGBA{R: 192, G: 196, B: 242, A: 255}
 								}
 							}
 							switch idx % 4 {
-							case 0: // Soft Mint
-								return color.NRGBA{R: 224, G: 245, B: 238, A: 255}, color.NRGBA{R: 167, G: 224, B: 204, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 5, G: 150, B: 105, A: 255}
-							case 1: // Soft Peach
-								return color.NRGBA{R: 255, G: 240, B: 221, A: 255}, color.NRGBA{R: 245, G: 210, B: 168, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 217, G: 119, B: 6, A: 255}
-							case 2: // Soft Lavender
-								return color.NRGBA{R: 233, G: 231, B: 255, A: 255}, color.NRGBA{R: 196, G: 193, B: 252, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, th.P.BrandText
-							default: // Soft Rose
-								return color.NRGBA{R: 252, G: 231, B: 240, A: 255}, color.NRGBA{R: 244, G: 192, B: 215, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 225, G: 29, B: 72, A: 255}
+							case 0: // Teal-Mint
+								return color.NRGBA{R: 156, G: 208, B: 214, A: 255}, color.NRGBA{R: 118, G: 180, B: 188, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 200}, color.NRGBA{R: 35, G: 84, B: 95, A: 255}
+							case 1: // Frosted Slate
+								return color.NRGBA{R: 203, G: 216, B: 227, A: 255}, color.NRGBA{R: 165, G: 185, B: 202, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 210}, color.NRGBA{R: 46, G: 72, B: 93, A: 255}
+							case 2: // Icy White-Blue
+								return color.NRGBA{R: 228, G: 238, B: 245, A: 255}, color.NRGBA{R: 185, G: 206, B: 222, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 230}, color.NRGBA{R: 41, G: 87, B: 110, A: 255}
+							default: // Periwinkle
+								return color.NRGBA{R: 161, G: 166, B: 217, A: 255}, color.NRGBA{R: 128, G: 133, B: 192, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 200}, color.NRGBA{R: 51, G: 56, B: 107, A: 255}
 							}
 						}
 						renderTile := func(gtx layout.Context, idx int) layout.Dimensions {
@@ -638,7 +646,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 											return layout.Stack{Alignment: layout.Center}.Layout(
 												layout.Context{Ops: gtx.Ops, Now: gtx.Now, Metric: gtx.Metric, Constraints: layout.Exact(image.Pt(sz, sz))},
 												layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-													fillBox(gtx, image.Pt(sz, sz), 16, iconBg)
+													th.neuRaised3D(gtx, image.Pt(sz, sz), 16, iconBg, color.NRGBA{R: 255, G: 255, B: 255, A: 40})
 													return layout.Dimensions{Size: image.Pt(sz, sz)}
 												}),
 												layout.Stacked(func(gtx layout.Context) layout.Dimensions {
@@ -711,25 +719,25 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
 								switch idx % 4 {
-								case 0: // Mint
-									return color.NRGBA{R: 20, G: 38, B: 34, A: 255}, color.NRGBA{R: 45, G: 110, B: 92, A: 140}, color.NRGBA{R: 16, G: 185, B: 129, A: 40}, th.P.Success
-								case 1: // Peach / Amber
-									return color.NRGBA{R: 42, G: 32, B: 22, A: 255}, color.NRGBA{R: 140, G: 98, B: 45, A: 140}, color.NRGBA{R: 245, G: 158, B: 11, A: 40}, th.P.Warn
-								case 2: // Lavender
-									return color.NRGBA{R: 29, G: 28, B: 50, A: 255}, color.NRGBA{R: 99, G: 102, B: 241, A: 140}, th.P.BrandSoft, th.P.BrandText
-								default: // Rose
-									return color.NRGBA{R: 44, G: 26, B: 36, A: 255}, color.NRGBA{R: 160, G: 72, B: 112, A: 140}, color.NRGBA{R: 244, G: 63, B: 94, A: 40}, color.NRGBA{R: 251, G: 113, B: 133, A: 255}
+								case 0: // Teal-Mint
+									return color.NRGBA{R: 35, G: 74, B: 82, A: 255}, color.NRGBA{R: 75, G: 150, B: 166, A: 160}, color.NRGBA{R: 156, G: 208, B: 214, A: 42}, color.NRGBA{R: 156, G: 208, B: 214, A: 255}
+								case 1: // Frosted Slate
+									return color.NRGBA{R: 37, G: 55, B: 70, A: 255}, color.NRGBA{R: 100, G: 135, B: 162, A: 160}, color.NRGBA{R: 203, G: 216, B: 227, A: 36}, color.NRGBA{R: 203, G: 216, B: 227, A: 255}
+								case 2: // Icy Slate-Blue
+									return color.NRGBA{R: 41, G: 64, B: 84, A: 255}, color.NRGBA{R: 115, G: 160, B: 195, A: 160}, color.NRGBA{R: 228, G: 238, B: 245, A: 36}, color.NRGBA{R: 157, G: 210, B: 230, A: 255}
+								default: // Periwinkle
+									return color.NRGBA{R: 50, G: 54, B: 99, A: 255}, color.NRGBA{R: 125, G: 130, B: 205, A: 160}, color.NRGBA{R: 161, G: 166, B: 217, A: 42}, color.NRGBA{R: 192, G: 196, B: 242, A: 255}
 								}
 							}
 							switch idx % 4 {
-							case 0: // Soft Mint
-								return color.NRGBA{R: 224, G: 245, B: 238, A: 255}, color.NRGBA{R: 167, G: 224, B: 204, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 5, G: 150, B: 105, A: 255}
-							case 1: // Soft Peach
-								return color.NRGBA{R: 255, G: 240, B: 221, A: 255}, color.NRGBA{R: 245, G: 210, B: 168, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 217, G: 119, B: 6, A: 255}
-							case 2: // Soft Lavender
-								return color.NRGBA{R: 233, G: 231, B: 255, A: 255}, color.NRGBA{R: 196, G: 193, B: 252, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, th.P.BrandText
-							default: // Soft Rose
-								return color.NRGBA{R: 252, G: 231, B: 240, A: 255}, color.NRGBA{R: 244, G: 192, B: 215, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 225, G: 29, B: 72, A: 255}
+							case 0: // Teal-Mint
+								return color.NRGBA{R: 156, G: 208, B: 214, A: 255}, color.NRGBA{R: 118, G: 180, B: 188, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 200}, color.NRGBA{R: 35, G: 84, B: 95, A: 255}
+							case 1: // Frosted Slate
+								return color.NRGBA{R: 203, G: 216, B: 227, A: 255}, color.NRGBA{R: 165, G: 185, B: 202, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 210}, color.NRGBA{R: 46, G: 72, B: 93, A: 255}
+							case 2: // Icy White-Blue
+								return color.NRGBA{R: 228, G: 238, B: 245, A: 255}, color.NRGBA{R: 185, G: 206, B: 222, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 230}, color.NRGBA{R: 41, G: 87, B: 110, A: 255}
+							default: // Periwinkle
+								return color.NRGBA{R: 161, G: 166, B: 217, A: 255}, color.NRGBA{R: 128, G: 133, B: 192, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 200}, color.NRGBA{R: 51, G: 56, B: 107, A: 255}
 							}
 						}
 						renderTile := func(gtx layout.Context, idx int) layout.Dimensions {
@@ -743,7 +751,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 											return layout.Stack{Alignment: layout.Center}.Layout(
 												layout.Context{Ops: gtx.Ops, Now: gtx.Now, Metric: gtx.Metric, Constraints: layout.Exact(image.Pt(sz, sz))},
 												layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-													fillBox(gtx, image.Pt(sz, sz), 16, iconBg)
+													th.neuRaised3D(gtx, image.Pt(sz, sz), 16, iconBg, color.NRGBA{R: 255, G: 255, B: 255, A: 40})
 													return layout.Dimensions{Size: image.Pt(sz, sz)}
 												}),
 												layout.Stacked(func(gtx layout.Context) layout.Dimensions {
@@ -816,25 +824,25 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
 								switch idx % 4 {
-								case 0: // Mint
-									return color.NRGBA{R: 20, G: 38, B: 34, A: 255}, color.NRGBA{R: 45, G: 110, B: 92, A: 140}, color.NRGBA{R: 16, G: 185, B: 129, A: 40}, th.P.Success
-								case 1: // Peach / Amber
-									return color.NRGBA{R: 42, G: 32, B: 22, A: 255}, color.NRGBA{R: 140, G: 98, B: 45, A: 140}, color.NRGBA{R: 245, G: 158, B: 11, A: 40}, th.P.Warn
-								case 2: // Lavender
-									return color.NRGBA{R: 29, G: 28, B: 50, A: 255}, color.NRGBA{R: 99, G: 102, B: 241, A: 140}, th.P.BrandSoft, th.P.BrandText
-								default: // Rose
-									return color.NRGBA{R: 44, G: 26, B: 36, A: 255}, color.NRGBA{R: 160, G: 72, B: 112, A: 140}, color.NRGBA{R: 244, G: 63, B: 94, A: 40}, color.NRGBA{R: 251, G: 113, B: 133, A: 255}
+								case 0: // Teal-Mint
+									return color.NRGBA{R: 35, G: 74, B: 82, A: 255}, color.NRGBA{R: 75, G: 150, B: 166, A: 160}, color.NRGBA{R: 156, G: 208, B: 214, A: 42}, color.NRGBA{R: 156, G: 208, B: 214, A: 255}
+								case 1: // Frosted Slate
+									return color.NRGBA{R: 37, G: 55, B: 70, A: 255}, color.NRGBA{R: 100, G: 135, B: 162, A: 160}, color.NRGBA{R: 203, G: 216, B: 227, A: 36}, color.NRGBA{R: 203, G: 216, B: 227, A: 255}
+								case 2: // Icy Slate-Blue
+									return color.NRGBA{R: 41, G: 64, B: 84, A: 255}, color.NRGBA{R: 115, G: 160, B: 195, A: 160}, color.NRGBA{R: 228, G: 238, B: 245, A: 36}, color.NRGBA{R: 157, G: 210, B: 230, A: 255}
+								default: // Periwinkle
+									return color.NRGBA{R: 50, G: 54, B: 99, A: 255}, color.NRGBA{R: 125, G: 130, B: 205, A: 160}, color.NRGBA{R: 161, G: 166, B: 217, A: 42}, color.NRGBA{R: 192, G: 196, B: 242, A: 255}
 								}
 							}
 							switch idx % 4 {
-							case 0: // Soft Mint
-								return color.NRGBA{R: 224, G: 245, B: 238, A: 255}, color.NRGBA{R: 167, G: 224, B: 204, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 5, G: 150, B: 105, A: 255}
-							case 1: // Soft Peach
-								return color.NRGBA{R: 255, G: 240, B: 221, A: 255}, color.NRGBA{R: 245, G: 210, B: 168, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 217, G: 119, B: 6, A: 255}
-							case 2: // Soft Lavender
-								return color.NRGBA{R: 233, G: 231, B: 255, A: 255}, color.NRGBA{R: 196, G: 193, B: 252, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, th.P.BrandText
-							default: // Soft Rose
-								return color.NRGBA{R: 252, G: 231, B: 240, A: 255}, color.NRGBA{R: 244, G: 192, B: 215, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 235}, color.NRGBA{R: 225, G: 29, B: 72, A: 255}
+							case 0: // Teal-Mint
+								return color.NRGBA{R: 156, G: 208, B: 214, A: 255}, color.NRGBA{R: 118, G: 180, B: 188, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 200}, color.NRGBA{R: 35, G: 84, B: 95, A: 255}
+							case 1: // Frosted Slate
+								return color.NRGBA{R: 203, G: 216, B: 227, A: 255}, color.NRGBA{R: 165, G: 185, B: 202, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 210}, color.NRGBA{R: 46, G: 72, B: 93, A: 255}
+							case 2: // Icy White-Blue
+								return color.NRGBA{R: 228, G: 238, B: 245, A: 255}, color.NRGBA{R: 185, G: 206, B: 222, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 230}, color.NRGBA{R: 41, G: 87, B: 110, A: 255}
+							default: // Periwinkle
+								return color.NRGBA{R: 161, G: 166, B: 217, A: 255}, color.NRGBA{R: 128, G: 133, B: 192, A: 255}, color.NRGBA{R: 255, G: 255, B: 255, A: 200}, color.NRGBA{R: 51, G: 56, B: 107, A: 255}
 							}
 						}
 						renderTile := func(gtx layout.Context, idx int) layout.Dimensions {
@@ -848,7 +856,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 											return layout.Stack{Alignment: layout.Center}.Layout(
 												layout.Context{Ops: gtx.Ops, Now: gtx.Now, Metric: gtx.Metric, Constraints: layout.Exact(image.Pt(sz, sz))},
 												layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-													fillBox(gtx, image.Pt(sz, sz), 16, iconBg)
+													th.neuRaised3D(gtx, image.Pt(sz, sz), 16, iconBg, color.NRGBA{R: 255, G: 255, B: 255, A: 40})
 													return layout.Dimensions{Size: image.Pt(sz, sz)}
 												}),
 												layout.Stacked(func(gtx layout.Context) layout.Dimensions {

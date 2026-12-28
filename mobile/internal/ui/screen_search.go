@@ -3,7 +3,10 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"sync"
+	"time"
 
+	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -21,16 +24,26 @@ type SearchScreen struct {
 	catIdx    int
 	catBtns   [6]widget.Clickable
 	itemBtns  []widget.Clickable
+
+	extMu      sync.Mutex
+	lastQuery  string
+	extQuery   string
+	extLoading bool
+	extItems   []api.ExternalSearchItem
+	extBooks   []api.LibraryBook
+	debounce   *time.Timer
 }
 
 var searchCats = [6]string{"All", "Resources", "Library", "Cheat Sheets", "Research", "Tools & Perks"}
 
 type searchResult struct {
-	Category string
-	Badge    string
-	Title    string
-	Subtitle string
-	onTap    func()
+	Category    string
+	Badge       string
+	Title       string
+	Subtitle    string
+	ThumbKey    string
+	RemoteThumb string
+	onTap       func()
 }
 
 func NewSearchScreen(a *App) *SearchScreen {
@@ -63,6 +76,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 					Badge:    fmt.Sprintf("%s · %s · %d/9", data.ShelfName(res.Shelf), res.Type, res.Score),
 					Title:    res.Title,
 					Subtitle: res.Summary,
+					ThumbKey: res.Slug,
 					onTap:    func() { s.app.OpenResource(res) },
 				})
 			}
@@ -88,7 +102,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		}
 	}
 
-	// 2. Engineering Library & Tech Labs
+	// 2. Engineering Library & Tech Labs + Contributor GitLab Books
 	if cat == "All" || cat == "Library" {
 		for _, it := range data.LibraryItems {
 			item := it
@@ -98,7 +112,21 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 					Badge:    item.Category + " · " + item.Provider,
 					Title:    item.Title,
 					Subtitle: item.Summary,
+					ThumbKey: libraryThumbKey(item.ID),
 					onTap:    func() { openExternal(s.app, item.URL) },
+				})
+			}
+		}
+		for _, cb := range data.ContributorBooks {
+			book := cb
+			if match(book.Title, book.Filename, book.Category, book.Contributor) {
+				out = append(out, searchResult{
+					Category: "Library",
+					Badge:    "PDF · " + book.Category,
+					Title:    book.Title,
+					Subtitle: "Contributed by " + book.Contributor + " · GitLab Books",
+					ThumbKey: book.ThumbKey,
+					onTap:    func() { openExternal(s.app, book.EmbedURL) },
 				})
 			}
 		}
@@ -114,6 +142,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 					Badge:    "Cheat Sheet · " + sheet.Category,
 					Title:    sheet.Title,
 					Subtitle: sheet.Summary,
+					ThumbKey: cheatSheetThumbKey(sheet.ID),
 					onTap:    func() { openExternal(s.app, sheet.URL) },
 				})
 			}
@@ -251,6 +280,60 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 	return out
 }
 
+func (s *SearchScreen) triggerExternalSearch(q string) {
+	s.extMu.Lock()
+	if q == s.lastQuery {
+		s.extMu.Unlock()
+		return
+	}
+	s.lastQuery = q
+	if s.debounce != nil {
+		s.debounce.Stop()
+	}
+	if len(q) < 2 {
+		s.extLoading = false
+		s.extQuery = ""
+		s.extItems = nil
+		s.extBooks = nil
+		s.extMu.Unlock()
+		return
+	}
+	s.extLoading = true
+	s.debounce = time.AfterFunc(320*time.Millisecond, func() {
+		var wg sync.WaitGroup
+		var webRes []api.ExternalSearchItem
+		var bookRes []api.LibraryBook
+
+		wg.Add(2)
+		go func() {
+			defer wg.Done()
+			webRes = s.app.client.SearchInternet(q)
+		}()
+		go func() {
+			defer wg.Done()
+			if res, err := s.app.client.SearchLibrary(q); err == nil && res != nil {
+				if len(res.Books) > 5 {
+					bookRes = res.Books[:5]
+				} else {
+					bookRes = res.Books
+				}
+			}
+		}()
+		wg.Wait()
+
+		s.extMu.Lock()
+		if s.lastQuery == q {
+			s.extQuery = q
+			s.extItems = webRes
+			s.extBooks = bookRes
+			s.extLoading = false
+		}
+		s.extMu.Unlock()
+		s.app.Invalidate()
+	})
+	s.extMu.Unlock()
+}
+
 func (s *SearchScreen) Layout(gtx layout.Context) layout.Dimensions {
 	th := s.app.th
 
@@ -264,7 +347,45 @@ func (s *SearchScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 
 	q := strings.ToLower(strings.TrimSpace(s.queryEd.Text()))
+	s.triggerExternalSearch(q)
 	results := s.collectResults(q)
+
+	s.extMu.Lock()
+	extLoading := s.extLoading
+	extBooks := append([]api.LibraryBook(nil), s.extBooks...)
+	extItems := append([]api.ExternalSearchItem(nil), s.extItems...)
+	s.extMu.Unlock()
+
+	if len(q) >= 2 && (s.catIdx == 0 || s.catIdx == 2) {
+		for _, bk := range extBooks {
+			book := bk
+			target := book.EmbedURL
+			if target == "" {
+				target = book.ReadURL
+			}
+			results = append(results, searchResult{
+				Category:    "Library",
+				Badge:       "Book · " + book.Source,
+				Title:       book.Title,
+				Subtitle:    book.Authors,
+				RemoteThumb: book.CoverURL,
+				onTap:       func() { openExternal(s.app, target) },
+			})
+		}
+	}
+	if len(q) >= 2 && s.catIdx == 0 {
+		for _, it := range extItems {
+			item := it
+			results = append(results, searchResult{
+				Category:    "Web",
+				Badge:       "Web · " + item.Source,
+				Title:       item.Title,
+				Subtitle:    item.Subtitle,
+				RemoteThumb: item.Thumbnail,
+				onTap:       func() { openExternal(s.app, item.URL) },
+			})
+		}
+	}
 	const maxDisplay = 60
 	truncated := len(results) > maxDisplay
 	if truncated {
@@ -316,7 +437,9 @@ func (s *SearchScreen) Layout(gtx layout.Context) layout.Dimensions {
 					layout.Rigid(layout.Spacer{Height: 10}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						lbl := fmt.Sprintf("%d results", len(results))
-						if truncated {
+						if extLoading {
+							lbl += " · Searching web & books..."
+						} else if truncated {
 							lbl = fmt.Sprintf("Showing top %d results — refine search to narrow", maxDisplay)
 						}
 						return th.Caption(gtx, lbl)
@@ -333,27 +456,39 @@ func (s *SearchScreen) Layout(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: 4, Bottom: padBottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return s.itemBtns[idx-1].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					textCol := func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Badge(gtx, res.Badge, th.P.BrandSoft, th.P.BrandText)
+							}),
+							layout.Rigid(layout.Spacer{Height: 6}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								l := material.Label(th.Mat, unit.Sp(15), res.Title)
+								l.Color = th.P.Text
+								l.Font.Weight = font.SemiBold
+								l.MaxLines = 2
+								l.Truncator = "..."
+								return l.Layout(gtx)
+							}),
+							layout.Rigid(layout.Spacer{Height: 3}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								l := material.Label(th.Mat, unit.Sp(12.5), res.Subtitle)
+								l.Color = th.P.Muted
+								l.MaxLines = 2
+								l.Truncator = "..."
+								return l.Layout(gtx)
+							}),
+						)
+					}
+					if res.ThumbKey == "" && res.RemoteThumb == "" {
+						return textCol(gtx)
+					}
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Badge(gtx, res.Badge, th.P.BrandSoft, th.P.BrandText)
+							return DrawThumb(gtx, th, res.ThumbKey, res.RemoteThumb, 76, 56, 10)
 						}),
-						layout.Rigid(layout.Spacer{Height: 6}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							l := material.Label(th.Mat, unit.Sp(15), res.Title)
-							l.Color = th.P.Text
-							l.Font.Weight = font.SemiBold
-							l.MaxLines = 2
-							l.Truncator = "..."
-							return l.Layout(gtx)
-						}),
-						layout.Rigid(layout.Spacer{Height: 3}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							l := material.Label(th.Mat, unit.Sp(12.5), res.Subtitle)
-							l.Color = th.P.Muted
-							l.MaxLines = 2
-							l.Truncator = "..."
-							return l.Layout(gtx)
-						}),
+						layout.Rigid(layout.Spacer{Width: 12}.Layout),
+						layout.Flexed(1, textCol),
 					)
 				})
 			})

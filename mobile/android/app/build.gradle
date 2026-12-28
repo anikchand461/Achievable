@@ -10,8 +10,8 @@ android {
         applicationId "com.campushive.app"
         minSdk 21
         targetSdk 34
-        versionCode System.getenv("VERSION_CODE")?.toInteger() ?: 22
-        versionName System.getenv("VERSION_NAME") ?: "1.0.22"
+        versionCode System.getenv("VERSION_CODE")?.toInteger() ?: 23
+        versionName System.getenv("VERSION_NAME") ?: "1.0.23"
     }
 
     signingConfigs {

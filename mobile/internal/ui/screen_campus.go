@@ -259,11 +259,23 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 				subNames := [4]string{"PYQs", "MAR 100", "SGPA Calc", "Portals"}
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.H1(gtx, "HIT Campus Hub")
-					}),
-					layout.Rigid(layout.Spacer{Height: 4}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.Muted(gtx, "Haldia Institute of Technology · MAKAUT")
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return DrawThumb(gtx, th, "hit-haldia-logo", "", 48, 48, 12)
+							}),
+							layout.Rigid(layout.Spacer{Width: 12}.Layout),
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.H1(gtx, "HIT Campus Hub")
+									}),
+									layout.Rigid(layout.Spacer{Height: 2}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.Muted(gtx, "Haldia Institute of Technology · MAKAUT")
+									}),
+								)
+							}),
+						)
 					}),
 					layout.Rigid(layout.Spacer{Height: 12}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {

@@ -272,3 +272,144 @@ func (c *Client) ListNews() (*NewsResponse, error) {
 	err := c.doJSON(http.MethodGet, "/api/news", nil, &res)
 	return &res, err
 }
+
+func (c *Client) SearchLibrary(q string) (*LibraryResponse, error) {
+	var res LibraryResponse
+	err := c.doJSON(http.MethodGet, "/api/library?q="+url.QueryEscape(strings.TrimSpace(q)), nil, &res)
+	return &res, err
+}
+
+// SearchInternet queries keyless engineering/educational sources (Wikipedia, Hacker News, StackOverflow)
+// in parallel so global search works everywhere on mobile.
+func (c *Client) SearchInternet(q string) []ExternalSearchItem {
+	q = strings.TrimSpace(q)
+	if len(q) < 2 {
+		return nil
+	}
+	var (
+		wg  sync.WaitGroup
+		mu  sync.Mutex
+		out []ExternalSearchItem
+	)
+	cl := &http.Client{Timeout: 6 * time.Second}
+
+	// 1. Wikipedia Opensearch
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		u := "https://en.wikipedia.org/w/api.php?action=opensearch&limit=4&namespace=0&format=json&search=" + url.QueryEscape(q)
+		req, err := http.NewRequest(http.MethodGet, u, nil)
+		if err != nil {
+			return
+		}
+		req.Header.Set("User-Agent", "CampusHive-Android/1.0")
+		resp, err := cl.Do(req)
+		if err != nil || resp.StatusCode != 200 {
+			return
+		}
+		defer resp.Body.Close()
+		var raw []json.RawMessage
+		if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil || len(raw) < 4 {
+			return
+		}
+		var titles, descs, urls []string
+		_ = json.Unmarshal(raw[1], &titles)
+		_ = json.Unmarshal(raw[2], &descs)
+		_ = json.Unmarshal(raw[3], &urls)
+		mu.Lock()
+		for i := range titles {
+			if i >= len(urls) {
+				break
+			}
+			sub := "Wikipedia Reference"
+			if i < len(descs) && strings.TrimSpace(descs[i]) != "" {
+				sub = descs[i]
+			}
+			out = append(out, ExternalSearchItem{
+				ID:       "wiki-" + titles[i],
+				Title:    titles[i],
+				Subtitle: sub,
+				URL:      urls[i],
+				Source:   "Wikipedia",
+			})
+		}
+		mu.Unlock()
+	}()
+
+	// 2. Hacker News Algolia
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		u := "https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=4&query=" + url.QueryEscape(q)
+		resp, err := cl.Get(u)
+		if err != nil || resp.StatusCode != 200 {
+			return
+		}
+		defer resp.Body.Close()
+		var data struct {
+			Hits []struct {
+				ObjectID string `json:"objectID"`
+				Title    string `json:"title"`
+				URL      string `json:"url"`
+				Points   int    `json:"points"`
+			} `json:"hits"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+			return
+		}
+		mu.Lock()
+		for _, h := range data.Hits {
+			if h.Title == "" || h.URL == "" {
+				continue
+			}
+			out = append(out, ExternalSearchItem{
+				ID:       "hn-" + h.ObjectID,
+				Title:    h.Title,
+				Subtitle: fmt.Sprintf("Hacker News · %d pts", h.Points),
+				URL:      h.URL,
+				Source:   "HN",
+			})
+		}
+		mu.Unlock()
+	}()
+
+	// 3. StackOverflow
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		u := "https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&site=stackoverflow&pagesize=4&q=" + url.QueryEscape(q)
+		resp, err := cl.Get(u)
+		if err != nil || resp.StatusCode != 200 {
+			return
+		}
+		defer resp.Body.Close()
+		var data struct {
+			Items []struct {
+				QuestionID int    `json:"question_id"`
+				Title      string `json:"title"`
+				Link       string `json:"link"`
+				Score      int    `json:"score"`
+			} `json:"items"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
+			return
+		}
+		mu.Lock()
+		for _, it := range data.Items {
+			if it.Title == "" || it.Link == "" {
+				continue
+			}
+			out = append(out, ExternalSearchItem{
+				ID:       fmt.Sprintf("so-%d", it.QuestionID),
+				Title:    it.Title,
+				Subtitle: fmt.Sprintf("StackOverflow · %d votes", it.Score),
+				URL:      it.Link,
+				Source:   "StackOverflow",
+			})
+		}
+		mu.Unlock()
+	}()
+
+	wg.Wait()
+	return out
+}

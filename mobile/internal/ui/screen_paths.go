@@ -96,7 +96,34 @@ func (p *PathsScreen) Layout(gtx layout.Context) layout.Dimensions {
 						doneSteps++
 					}
 				}
+				var pathSlugs []string
+				for _, st := range lp.Steps {
+					for _, slug := range st.ResourceSlugs {
+						if len(pathSlugs) < 3 {
+							pathSlugs = append(pathSlugs, slug)
+						}
+					}
+				}
 				children := []layout.FlexChild{
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						if len(pathSlugs) == 0 {
+							return layout.Dimensions{}
+						}
+						return layout.Inset{Bottom: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							var cols []layout.FlexChild
+							for i, slug := range pathSlugs {
+								s := slug
+								if i > 0 {
+									cols = append(cols, layout.Rigid(layout.Spacer{Width: 6}.Layout))
+								}
+								cols = append(cols, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+									w := unit.Dp(float32(gtx.Constraints.Max.X) / gtx.Metric.PxPerDp)
+									return DrawThumb(gtx, th, s, "", w, 60, 10)
+								}))
+							}
+							return layout.Flex{Axis: layout.Horizontal}.Layout(gtx, cols...)
+						})
+					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return th.FlowWrap(gtx, 6, 6, 2, func(gtx layout.Context, i int) layout.Dimensions {
 							if i == 0 {

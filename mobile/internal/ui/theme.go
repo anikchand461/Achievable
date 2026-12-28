@@ -41,44 +41,44 @@ type Palette struct {
 }
 
 var DarkPalette = Palette{
-	Bg:          color.NRGBA{R: 8, G: 9, B: 10, A: 255},      // Linear canvas #08090a
-	Surface:     color.NRGBA{R: 17, G: 18, B: 21, A: 255},    // M3 Surface Container #111215
-	Surface2:    color.NRGBA{R: 25, G: 27, B: 32, A: 255},    // M3 Surface Container High #191b20
-	Line:        color.NRGBA{R: 46, G: 49, B: 58, A: 255},    // Hairline #2e313a
-	Text:        color.NRGBA{R: 247, G: 248, B: 248, A: 255}, // #f7f8f8
-	Muted:       color.NRGBA{R: 138, G: 143, B: 152, A: 255}, // #8a8f98
-	Faint:       color.NRGBA{R: 92, G: 97, B: 108, A: 255},   // #5c616c
-	Brand:       color.NRGBA{R: 94, G: 106, B: 210, A: 255},  // Linear Indigo #5e6ad2
-	BrandSoft:   color.NRGBA{R: 94, G: 106, B: 210, A: 36},
-	BrandText:   color.NRGBA{R: 135, G: 146, B: 245, A: 255}, // #8792f5
+	Bg:          color.NRGBA{R: 11, G: 18, B: 25, A: 255},     // Deep Navy Canvas #0B1219
+	Surface:     color.NRGBA{R: 22, G: 35, B: 48, A: 255},     // Elevated Slate Card #162330
+	Surface2:    color.NRGBA{R: 7, G: 12, B: 18, A: 255},      // Recessed Inset #070C12 (darker than Bg)
+	Line:        color.NRGBA{R: 48, G: 72, B: 94, A: 255},     // Slate Line #30485e
+	Text:        color.NRGBA{R: 235, G: 242, B: 248, A: 255},  // #ebf2f8
+	Muted:       color.NRGBA{R: 157, G: 180, B: 199, A: 255},  // #9db4c7
+	Faint:       color.NRGBA{R: 118, G: 144, B: 166, A: 255},  // #7690a6
+	Brand:       color.NRGBA{R: 69, G: 152, B: 170, A: 255},   // Teal #4598aa
+	BrandSoft:   color.NRGBA{R: 69, G: 152, B: 170, A: 48},
+	BrandText:   color.NRGBA{R: 115, G: 194, B: 212, A: 255},  // #73c2d4
 	Success:     color.NRGBA{R: 38, G: 181, B: 125, A: 255},
 	SuccessSoft: color.NRGBA{R: 38, G: 181, B: 125, A: 32},
 	Warn:        color.NRGBA{R: 229, G: 160, B: 46, A: 255},
 	WarnSoft:    color.NRGBA{R: 229, G: 160, B: 46, A: 32},
 	Danger:      color.NRGBA{R: 229, G: 72, B: 77, A: 255},
 	DangerSoft:  color.NRGBA{R: 229, G: 72, B: 77, A: 32},
-	Cyan:        color.NRGBA{R: 56, G: 189, B: 248, A: 255},
+	Cyan:        color.NRGBA{R: 115, G: 194, B: 212, A: 255},
 	White:       color.NRGBA{R: 255, G: 255, B: 255, A: 255},
 }
 
 var LightPalette = Palette{
-	Bg:          color.NRGBA{R: 248, G: 248, B: 250, A: 255},
-	Surface:     color.NRGBA{R: 255, G: 255, B: 255, A: 255},
-	Surface2:    color.NRGBA{R: 241, G: 242, B: 246, A: 255},
-	Line:        color.NRGBA{R: 226, G: 228, B: 233, A: 255},
-	Text:        color.NRGBA{R: 20, G: 20, B: 24, A: 255},
-	Muted:       color.NRGBA{R: 105, G: 108, B: 118, A: 255},
-	Faint:       color.NRGBA{R: 155, G: 158, B: 168, A: 255},
-	Brand:       color.NRGBA{R: 79, G: 70, B: 229, A: 255},
-	BrandSoft:   color.NRGBA{R: 79, G: 70, B: 229, A: 26},
-	BrandText:   color.NRGBA{R: 79, G: 70, B: 229, A: 255},
+	Bg:          color.NRGBA{R: 196, G: 211, B: 222, A: 255}, // Slate Mist #c4d3de
+	Surface:     color.NRGBA{R: 212, G: 225, B: 234, A: 255}, // Raised Slate #d4e1ea
+	Surface2:    color.NRGBA{R: 194, G: 210, B: 222, A: 255}, // Recessed Slate #c2d2de
+	Line:        color.NRGBA{R: 166, G: 187, B: 201, A: 255}, // Slate Border
+	Text:        color.NRGBA{R: 23, G: 42, B: 58, A: 255},    // Slate Ink #172a3a
+	Muted:       color.NRGBA{R: 67, G: 92, B: 112, A: 255},   // #435c70
+	Faint:       color.NRGBA{R: 91, G: 116, B: 136, A: 255},  // #5b7488
+	Brand:       color.NRGBA{R: 54, G: 125, B: 141, A: 255},  // Teal #367d8d
+	BrandSoft:   color.NRGBA{R: 54, G: 125, B: 141, A: 36},
+	BrandText:   color.NRGBA{R: 38, G: 97, B: 111, A: 255},   // #26616f
 	Success:     color.NRGBA{R: 5, G: 150, B: 105, A: 255},
 	SuccessSoft: color.NRGBA{R: 16, G: 185, B: 129, A: 28},
 	Warn:        color.NRGBA{R: 217, G: 119, B: 6, A: 255},
 	WarnSoft:    color.NRGBA{R: 245, G: 158, B: 11, A: 28},
 	Danger:      color.NRGBA{R: 220, G: 38, B: 38, A: 255},
 	DangerSoft:  color.NRGBA{R: 239, G: 68, B: 68, A: 28},
-	Cyan:        color.NRGBA{R: 8, G: 145, B: 178, A: 255},
+	Cyan:        color.NRGBA{R: 54, G: 125, B: 141, A: 255},
 	White:       color.NRGBA{R: 255, G: 255, B: 255, A: 255},
 }
 
@@ -164,6 +164,7 @@ type Theme struct {
 	P        Palette
 	Preset   string
 	Dark     bool
+	Thumbs   *ThumbCache
 	OnScroll func(delta int)
 }
 
@@ -280,7 +281,173 @@ func hairlineBorder(c color.NRGBA) color.NRGBA {
 	return c
 }
 
-// Card draws a full-width rounded surface card with a crisp 1dp hairline border.
+func offsetFillBox(gtx layout.Context, size image.Point, radius unit.Dp, dx, dy unit.Dp, c color.NRGBA) {
+	if size.X <= 0 || size.Y <= 0 || c.A == 0 {
+		return
+	}
+	r := clampRadius(gtx, size, radius)
+	tr := op.Offset(image.Pt(gtx.Dp(dx), gtx.Dp(dy))).Push(gtx.Ops)
+	rr := clip.UniformRRect(image.Rectangle{Max: size}, r)
+	paint.FillShape(gtx.Ops, c, rr.Op(gtx.Ops))
+	tr.Pop()
+}
+
+func darkenColor(c color.NRGBA, amount uint8) color.NRGBA {
+	sub := func(v, a uint8) uint8 {
+		if v > a {
+			return v - a
+		}
+		return 0
+	}
+	return color.NRGBA{R: sub(c.R, amount), G: sub(c.G, amount), B: sub(c.B, amount), A: c.A}
+}
+
+func lightenColor(c color.NRGBA, amount uint8) color.NRGBA {
+	add := func(v, a uint8) uint8 {
+		if int(v)+int(a) > 255 {
+			return 255
+		}
+		return v + a
+	}
+	return color.NRGBA{R: add(c.R, amount), G: add(c.G, amount), B: add(c.B, amount), A: c.A}
+}
+
+func gradientFillBox(gtx layout.Context, size image.Point, radius unit.Dp, topCol, botCol color.NRGBA) {
+	if size.X <= 0 || size.Y <= 0 {
+		return
+	}
+	r := clampRadius(gtx, size, radius)
+	rr := clip.UniformRRect(image.Rectangle{Max: size}, r)
+	defer rr.Push(gtx.Ops).Pop()
+	paint.LinearGradientOp{
+		Stop1:  f32.Pt(0, 0),
+		Color1: topCol,
+		Stop2:  f32.Pt(0, float32(size.Y)),
+		Color2: botCol,
+	}.Add(gtx.Ops)
+	paint.PaintOp{}.Add(gtx.Ops)
+}
+
+func drawSoftShadow(gtx layout.Context, size image.Point, radius unit.Dp, dark bool) {
+	if size.X <= 0 || size.Y <= 0 {
+		return
+	}
+	// Multi-layered ambient shadow (offset Y 4-6dp, stepped spread simulating 12-16dp blur)
+	layers := []struct {
+		dy     unit.Dp
+		spread int
+		alpha  uint8
+	}{
+		{6, gtx.Dp(5), 22},
+		{5, gtx.Dp(3), 34},
+		{3, gtx.Dp(1), 52},
+		{1.5, 0, 128}, // Tight contact shadow (offset Y 1-2dp, 50% opacity)
+	}
+	baseRGB := color.NRGBA{R: 75, G: 98, B: 118}
+	if dark {
+		baseRGB = color.NRGBA{R: 2, G: 5, B: 10}
+	}
+	for _, l := range layers {
+		s := l.spread
+		shSz := image.Pt(size.X+s*2, size.Y+s*2)
+		tr := op.Offset(image.Pt(-s, gtx.Dp(l.dy)-s)).Push(gtx.Ops)
+		c := baseRGB
+		c.A = l.alpha
+		if dark {
+			c.A = uint8(min(255, int(l.alpha)*11/10))
+		}
+		r := clampRadius(gtx, shSz, radius+unit.Dp(float32(s)/2))
+		rr := clip.UniformRRect(image.Rectangle{Max: shSz}, r)
+		paint.FillShape(gtx.Ops, c, rr.Op(gtx.Ops))
+		tr.Pop()
+	}
+}
+
+// neuRaised3D draws a tactile 3D surface with multi-layered drop shadows,
+// vertical linear gradient, darker bottom/side rim, and specular top-edge highlight.
+func (t *Theme) neuRaised3D(gtx layout.Context, size image.Point, radius unit.Dp, bg, border color.NRGBA) {
+	if size.X <= 0 || size.Y <= 0 {
+		return
+	}
+	// 1. Multi-layered ambient + tight contact drop shadows
+	drawSoftShadow(gtx, size, radius, t.Dark)
+
+	// 2. Subtle vertical linear gradient (~6-8% lighter at top, darker at bottom)
+	topCol := lightenColor(bg, 11)
+	botCol := darkenColor(bg, 8)
+	gradientFillBox(gtx, size, radius, topCol, botCol)
+
+	// 3. Darker bottom/side bevel border
+	darkRim := color.NRGBA{R: 75, G: 98, B: 118, A: 95}
+	if t.Dark {
+		darkRim = color.NRGBA{R: 0, G: 0, B: 0, A: 92} // ~36% opacity dark bottom/side border
+	}
+	_ = border
+	strokeBox(gtx, size, radius, darkRim, 1)
+
+	// 4. Crisp 1dp inner specular highlight along the top edge
+	topSpec := color.NRGBA{R: 255, G: 255, B: 255, A: 195}
+	if t.Dark {
+		topSpec = color.NRGBA{R: 255, G: 255, B: 255, A: 30} // ~12% opacity top-edge specular
+	}
+	topClipH := gtx.Dp(3)
+	if topClipH < 2 {
+		topClipH = 2
+	}
+	r := clampRadius(gtx, size, radius)
+	inSz := image.Pt(size.X-2, size.Y-2)
+	if inSz.X > 4 && inSz.Y > 4 {
+		// Clip to top strip so only the top edge gets the bright overhead light rim
+		topBand := clip.Rect{Max: image.Pt(size.X, topClipH+r/2)}.Push(gtx.Ops)
+		tr := op.Offset(image.Pt(1, 1)).Push(gtx.Ops)
+		rr := clip.UniformRRect(image.Rectangle{Max: inSz}, r)
+		paint.FillShape(gtx.Ops, topSpec, clip.Stroke{Path: rr.Path(gtx.Ops), Width: 1}.Op())
+		tr.Pop()
+		topBand.Pop()
+	}
+}
+
+// neuInset3D draws an inverted-depth recessed input/pill surface with inner top shadow and bottom rim light.
+func (t *Theme) neuInset3D(gtx layout.Context, size image.Point, radius unit.Dp, bg, border color.NRGBA, borderW unit.Dp) {
+	if size.X <= 0 || size.Y <= 0 {
+		return
+	}
+	// Recessed gradient (slightly darker at top, slightly lighter toward bottom)
+	topCol := darkenColor(bg, 4)
+	botCol := lightenColor(bg, 4)
+	gradientFillBox(gtx, size, radius, topCol, botCol)
+
+	r := clampRadius(gtx, size, radius)
+	inSz := image.Pt(size.X-2, size.Y-2)
+	if inSz.X > 4 && inSz.Y > 4 {
+		// Inner top shadow
+		innerShadow := color.NRGBA{R: 90, G: 112, B: 132, A: 95}
+		if t.Dark {
+			innerShadow = color.NRGBA{R: 0, G: 0, B: 0, A: 135}
+		}
+		topBand := clip.Rect{Max: image.Pt(size.X, gtx.Dp(4)+r/2)}.Push(gtx.Ops)
+		tr := op.Offset(image.Pt(1, 1)).Push(gtx.Ops)
+		rr := clip.UniformRRect(image.Rectangle{Max: inSz}, r)
+		paint.FillShape(gtx.Ops, innerShadow, clip.Stroke{Path: rr.Path(gtx.Ops), Width: 1.5}.Op())
+		tr.Pop()
+		topBand.Pop()
+
+		// Faint bottom-edge highlight
+		botLight := color.NRGBA{R: 255, G: 255, B: 255, A: 165}
+		if t.Dark {
+			botLight = color.NRGBA{R: 255, G: 255, B: 255, A: 22}
+		}
+		botBand := clip.Rect{Min: image.Pt(0, size.Y-gtx.Dp(4)-r/2), Max: size}.Push(gtx.Ops)
+		tr2 := op.Offset(image.Pt(1, 1)).Push(gtx.Ops)
+		rr2 := clip.UniformRRect(image.Rectangle{Max: inSz}, r)
+		paint.FillShape(gtx.Ops, botLight, clip.Stroke{Path: rr2.Path(gtx.Ops), Width: 1}.Op())
+		tr2.Pop()
+		botBand.Pop()
+	}
+	strokeBox(gtx, size, radius, border, borderW)
+}
+
+// Card draws a full-width rounded surface card with tactile 3D neumorphic depth.
 func (t *Theme) Card(gtx layout.Context, pad unit.Dp, w layout.Widget) layout.Dimensions {
 	return t.CardBg(gtx, pad, t.P.Surface, hairlineBorder(t.P.Line), w)
 }
@@ -289,8 +456,7 @@ func (t *Theme) CardBg(gtx layout.Context, pad unit.Dp, bg, border color.NRGBA, 
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	return layout.Background{}.Layout(gtx,
 		func(gtx layout.Context) layout.Dimensions {
-			fillBox(gtx, gtx.Constraints.Min, 16, bg)
-			strokeBox(gtx, gtx.Constraints.Min, 16, border, 1)
+			t.neuRaised3D(gtx, gtx.Constraints.Min, 18, bg, border)
 			return layout.Dimensions{Size: gtx.Constraints.Min}
 		},
 		func(gtx layout.Context) layout.Dimensions {
@@ -323,8 +489,7 @@ func (t *Theme) GroupedSection(gtx layout.Context, title string, rows []layout.W
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
 			return layout.Background{}.Layout(gtx,
 				func(gtx layout.Context) layout.Dimensions {
-					fillBox(gtx, gtx.Constraints.Min, 16, t.P.Surface)
-					strokeBox(gtx, gtx.Constraints.Min, 16, hairlineBorder(t.P.Line), 1)
+					t.neuRaised3D(gtx, gtx.Constraints.Min, 18, t.P.Surface, hairlineBorder(t.P.Line))
 					return layout.Dimensions{Size: gtx.Constraints.Min}
 				},
 				func(gtx layout.Context) layout.Dimensions {
@@ -420,7 +585,7 @@ func (t *Theme) SolidBtn(gtx layout.Context, clk *widget.Clickable, label string
 	return clk.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
-				fillBox(gtx, gtx.Constraints.Min, 12, bg)
+				t.neuRaised3D(gtx, gtx.Constraints.Min, 18, bg, color.NRGBA{R: 255, G: 255, B: 255, A: 55})
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			},
 			func(gtx layout.Context) layout.Dimensions {
@@ -442,8 +607,7 @@ func (t *Theme) OutlinedBtn(gtx layout.Context, clk *widget.Clickable, label str
 	return clk.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
-				fillBox(gtx, gtx.Constraints.Min, 12, bg)
-				strokeBox(gtx, gtx.Constraints.Min, 12, border, 1)
+				t.neuRaised3D(gtx, gtx.Constraints.Min, 18, bg, hairlineBorder(border))
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			},
 			func(gtx layout.Context) layout.Dimensions {
@@ -475,8 +639,11 @@ func (t *Theme) Chip(gtx layout.Context, clk *widget.Clickable, label string, ac
 		gtx.Constraints.Min = image.Point{}
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
-				fillBox(gtx, gtx.Constraints.Min, 20, bg)
-				strokeBox(gtx, gtx.Constraints.Min, 20, border, 1)
+				if active {
+					t.neuRaised3D(gtx, gtx.Constraints.Min, 20, bg, border)
+				} else {
+					t.neuInset3D(gtx, gtx.Constraints.Min, 20, bg, hairlineBorder(border), 1)
+				}
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			},
 			func(gtx layout.Context) layout.Dimensions {
@@ -521,8 +688,7 @@ func (t *Theme) InputBox(gtx layout.Context, ed *widget.Editor, hint string) lay
 	}
 	return layout.Background{}.Layout(gtx,
 		func(gtx layout.Context) layout.Dimensions {
-			fillBox(gtx, gtx.Constraints.Min, 12, t.P.Surface2)
-			strokeBox(gtx, gtx.Constraints.Min, 12, border, borderW)
+			t.neuInset3D(gtx, gtx.Constraints.Min, 18, t.P.Surface2, border, borderW)
 			return layout.Dimensions{Size: gtx.Constraints.Min}
 		},
 		func(gtx layout.Context) layout.Dimensions {
