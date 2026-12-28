@@ -721,11 +721,12 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 									})
 								})
 							}
-							return layout.Inset{Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								return a.th.BrandMark(gtx, 26)
-							})
+							return a.th.BrandWordmark(gtx, 28)
 						}),
 						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							if a.sub == SubNone {
+								return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
+							}
 							title := "CampusHive"
 							switch a.sub {
 							case SubResourceDetail:

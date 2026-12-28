@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="mobile/cmd/CampusHive/appicon.png" alt="CampusHive Logo" width="120" height="120" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/campushive-logo-dark.png" />
+    <source media="(prefers-color-scheme: light)" srcset="public/campushive-logo-light.png" />
+    <img src="public/campushive-logo-light.png" alt="CampusHive Logo" width="380" />
+  </picture>
 </p>
 
 <h1 align="center">CampusHive</h1>

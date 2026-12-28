@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "@/components/AuthProvider";
-import { BrandMark } from "./BrandMark";
+import { BrandWordmark } from "./BrandMark";
 import { useTheme } from "./ThemeProvider";
 import { useSaved } from "./SavedProvider";
 import { CommandPalette } from "./CommandPalette";
@@ -226,10 +226,10 @@ export function AppShell({
           <Link
             href="/"
             onClick={onNavigate}
-            className="flex items-center gap-2 text-sm font-semibold tracking-tight text-white/90 hover:text-white"
+            className="flex items-center hover:opacity-90 transition-opacity"
+            aria-label="CampusHive home"
           >
-            <BrandMark className="h-6 w-6" />
-            <span>CampusHive</span>
+            <BrandWordmark tone="dark" className="h-8 w-auto" />
           </Link>
 
           <div className="mt-4 relative group">
@@ -421,10 +421,10 @@ export function AppShell({
               ) : (
                 <Link
                   href="/"
-                  className="flex items-center gap-2 text-sm font-semibold tracking-tight text-foreground shrink-0"
+                  className="flex items-center shrink-0"
+                  aria-label="CampusHive home"
                 >
-                  <BrandMark className="h-7 w-7" />
-                  <span>CampusHive</span>
+                  <BrandWordmark className="h-8 w-auto" />
                 </Link>
               )}
               {showNav && (

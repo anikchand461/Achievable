@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "@/components/AuthProvider";
-import { BrandMark } from "./BrandMark";
+import { BrandWordmark } from "./BrandMark";
 import { useTheme } from "./ThemeProvider";
 import { useSaved } from "./SavedProvider";
 import { CommandPalette } from "./CommandPalette";
@@ -123,10 +123,10 @@ export function SiteHeader() {
           {/* Left: Brand */}
           <Link
             href="/"
-            className="flex items-center gap-2 sm:gap-2.5 text-[14px] sm:text-[15px] font-semibold tracking-tight text-foreground shrink-0"
+            className="flex items-center shrink-0"
+            aria-label="CampusHive home"
           >
-            <BrandMark className="h-7 w-7" />
-            <span>CampusHive</span>
+            <BrandWordmark className="h-8 sm:h-9 w-auto" />
           </Link>
 
           {/* Center: Spacious Nav Links */}
