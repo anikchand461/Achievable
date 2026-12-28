@@ -49,7 +49,7 @@ const PUBLIC_PATHS = new Set([
   "/opengraph-image",
 ]);
 
-const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health"];
+const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health", "/api/search"];
 
 function isPublicApi(pathname: string) {
   return PUBLIC_API_PREFIXES.some(
