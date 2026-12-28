@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, Globe, X } from "lucide-react";
+import { ArrowUpRight, Globe, Play, X } from "lucide-react";
 
 interface InAppViewerModalProps {
   open: boolean;
@@ -10,11 +10,13 @@ interface InAppViewerModalProps {
   subtitle?: string;
   url: string;
   officialUrl?: string;
+  isVideo?: boolean;
   onClose: () => void;
 }
 
 /**
- * Renders an embedded in-app iframe viewer with an explicit button to open the official external tab.
+ * Renders an embedded in-app iframe viewer (or masked CampusHive video player)
+ * with an explicit button to open the external link.
  */
 export function InAppViewerModal({
   open,
@@ -22,6 +24,7 @@ export function InAppViewerModal({
   subtitle,
   url,
   officialUrl,
+  isVideo = false,
   onClose,
 }: InAppViewerModalProps) {
   const externalHref = officialUrl ?? url;
@@ -50,18 +53,27 @@ export function InAppViewerModal({
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-0.5">
-            {subtitle && (
-              <div className="truncate text-xs font-medium text-brand-text">
-                {subtitle}
+            {isVideo ? (
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-text">
+                <Play className="h-3 w-3 fill-current" />
+                <span>CampusHive Player{subtitle ? ` · ${subtitle}` : ""}</span>
               </div>
+            ) : (
+              subtitle && (
+                <div className="truncate text-xs font-medium text-brand-text">
+                  {subtitle}
+                </div>
+              )
             )}
             <h2 className="truncate text-base sm:text-lg font-semibold text-foreground">
               {title}
             </h2>
-            <div className="inline-flex max-w-full items-center gap-1.5 text-[11px] font-mono text-muted-foreground">
-              <Globe className="h-3 w-3 shrink-0 text-indigo-500 dark:text-indigo-400" />
-              <span className="truncate">{externalHref}</span>
-            </div>
+            {!isVideo && (
+              <div className="inline-flex max-w-full items-center gap-1.5 text-[11px] font-mono text-muted-foreground">
+                <Globe className="h-3 w-3 shrink-0 text-indigo-500 dark:text-indigo-400" />
+                <span className="truncate">{externalHref}</span>
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -69,9 +81,13 @@ export function InAppViewerModal({
               href={externalHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-95 transition-opacity"
+              className={
+                isVideo
+                  ? "inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  : "inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-95 transition-opacity"
+              }
             >
-              <span>Open Official Tab</span>
+              <span>{isVideo ? "Open externally" : "Open Official Tab"}</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </a>
             <button
@@ -88,21 +104,25 @@ export function InAppViewerModal({
         <iframe
           src={url}
           title={title}
-          className="w-full flex-1 rounded-2xl border border-line bg-white dark:bg-black"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          className="w-full flex-1 rounded-2xl border border-line bg-black"
         />
 
-        <p className="text-center text-[11px] text-muted-foreground">
-          Viewing inside CampusHive. If a site restricts embedded framing, use{" "}
-          <a
-            href={externalHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="font-medium text-brand-text hover:underline"
-          >
-            Open Official Tab
-          </a>{" "}
-          above.
-        </p>
+        {!isVideo && (
+          <p className="text-center text-[11px] text-muted-foreground">
+            Viewing inside CampusHive. If a site restricts embedded framing, use{" "}
+            <a
+              href={externalHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-brand-text hover:underline"
+            >
+              Open Official Tab
+            </a>{" "}
+            above.
+          </p>
+        )}
       </div>
     </div>,
     document.body

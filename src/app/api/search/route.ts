@@ -5,6 +5,7 @@ export interface ExternalSearchResult {
   kind: "youtube" | "web";
   title: string;
   subtitle: string;
+  snippet?: string;
   embedUrl: string;
   externalUrl: string;
   thumbnail?: string;
@@ -42,6 +43,49 @@ function setCached(key: string, payload: SearchPayload) {
   searchCache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, payload });
 }
 
+function buildYouTubeEmbedUrl(videoId: string): string {
+  return `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&modestbranding=1&rel=0&iv_load_policy=3&playsinline=1`;
+}
+
+function buildYouTubePlaylistEmbedUrl(playlistId: string): string {
+  return `https://www.youtube-nocookie.com/embed/videoseries?list=${playlistId}&modestbranding=1&rel=0`;
+}
+
+function extractYouTubeIds(rawUrl: string): { videoId?: string; playlistId?: string } | null {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.replace(/^www\./, "");
+    if (host === "youtu.be") {
+      const id = u.pathname.slice(1).split("/")[0];
+      return id ? { videoId: id } : null;
+    }
+    if (host === "youtube.com" || host === "m.youtube.com") {
+      const v = u.searchParams.get("v");
+      if (v) return { videoId: v };
+      const list = u.searchParams.get("list");
+      if (list) return { playlistId: list };
+      const shorts = u.pathname.match(/^\/shorts\/([^/]+)/);
+      if (shorts?.[1]) return { videoId: shorts[1] };
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return null;
+}
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&#x27;/g, "'")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 async function searchYouTubeWithApi(
   query: string,
   apiKey: string
@@ -63,7 +107,7 @@ async function searchYouTubeWithApi(
     const videoId = item.id?.videoId as string | undefined;
     const playlistId = item.id?.playlistId as string | undefined;
     const title = (item.snippet?.title as string | undefined) ?? "";
-    const channel = (item.snippet?.channelTitle as string | undefined) ?? "YouTube";
+    const channel = (item.snippet?.channelTitle as string | undefined) ?? "CampusHive Video";
     const thumb =
       (item.snippet?.thumbnails?.medium?.url as string | undefined) ??
       (item.snippet?.thumbnails?.default?.url as string | undefined);
@@ -72,23 +116,23 @@ async function searchYouTubeWithApi(
       results.push({
         id: `yt-${videoId}`,
         kind: "youtube",
-        title,
+        title: decodeHtmlEntities(title),
         subtitle: `${channel} · Video`,
-        embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1`,
+        embedUrl: buildYouTubeEmbedUrl(videoId),
         externalUrl: `https://www.youtube.com/watch?v=${videoId}`,
         thumbnail: thumb,
-        sourceLabel: "YouTube",
+        sourceLabel: "Video",
       });
     } else if (playlistId && title) {
       results.push({
         id: `yt-pl-${playlistId}`,
         kind: "youtube",
-        title,
+        title: decodeHtmlEntities(title),
         subtitle: `${channel} · Playlist`,
-        embedUrl: `https://www.youtube.com/embed/videoseries?list=${playlistId}`,
+        embedUrl: buildYouTubePlaylistEmbedUrl(playlistId),
         externalUrl: `https://www.youtube.com/playlist?list=${playlistId}`,
         thumbnail: thumb,
-        sourceLabel: "YouTube",
+        sourceLabel: "Playlist",
       });
     }
   }
@@ -126,7 +170,7 @@ function collectYouTubeItems(node: unknown, out: ExternalSearchResult[], limit =
     const titleRuns = (v.title as { runs?: { text?: string }[] } | undefined)?.runs;
     const title = titleRuns?.map((r) => r.text ?? "").join("").trim();
     const channelRuns = (v.ownerText as { runs?: { text?: string }[] } | undefined)?.runs;
-    const channel = channelRuns?.map((r) => r.text ?? "").join("").trim() || "YouTube";
+    const channel = channelRuns?.map((r) => r.text ?? "").join("").trim() || "Lecture";
     const duration = (v.lengthText as { simpleText?: string } | undefined)?.simpleText;
     const thumbs = (v.thumbnail as { thumbnails?: { url?: string }[] } | undefined)?.thumbnails;
     const thumb = thumbs?.[0]?.url;
@@ -137,10 +181,10 @@ function collectYouTubeItems(node: unknown, out: ExternalSearchResult[], limit =
         kind: "youtube",
         title,
         subtitle: duration ? `${channel} · ${duration}` : channel,
-        embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1`,
+        embedUrl: buildYouTubeEmbedUrl(videoId),
         externalUrl: `https://www.youtube.com/watch?v=${videoId}`,
         thumbnail: thumb,
-        sourceLabel: "YouTube",
+        sourceLabel: "Video",
       });
     }
     return;
@@ -161,8 +205,9 @@ async function searchYouTubeKeyless(query: string): Promise<ExternalSearchResult
           "User-Agent":
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
           "Accept-Language": "en-US,en;q=0.9",
+          Cookie: "CONSENT=YES+cb.20210328-17-p0.en+FX+667",
         },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(4500),
       }
     );
     if (res.ok) {
@@ -175,39 +220,96 @@ async function searchYouTubeKeyless(query: string): Promise<ExternalSearchResult
       }
     }
   } catch {
-    // Fall through to Piped fallback
+    // Fall through to Piped instances
   }
 
-  try {
-    const pipedRes = await fetch(
-      `https://pipedapi.kavin.rocks/search?q=${encodeURIComponent(query)}&filter=videos`,
-      { signal: AbortSignal.timeout(4000) }
-    );
-    if (!pipedRes.ok) return [];
-    const data = await pipedRes.json();
-    if (!Array.isArray(data.items)) return [];
-    const results: ExternalSearchResult[] = [];
-    for (const item of data.items.slice(0, 5)) {
-      const urlPath = typeof item.url === "string" ? item.url : "";
-      const match = urlPath.match(/[?&]v=([^&]+)/);
-      const videoId = match?.[1];
-      const title = typeof item.title === "string" ? item.title : "";
-      if (!videoId || !title) continue;
-      results.push({
-        id: `yt-${videoId}`,
-        kind: "youtube",
-        title,
-        subtitle: typeof item.uploaderName === "string" ? item.uploaderName : "YouTube",
-        embedUrl: `https://www.youtube.com/embed/${videoId}?autoplay=1`,
-        externalUrl: `https://www.youtube.com/watch?v=${videoId}`,
-        thumbnail: typeof item.thumbnail === "string" ? item.thumbnail : undefined,
-        sourceLabel: "YouTube",
-      });
+  const pipedInstances = [
+    "https://pipedapi.kavin.rocks",
+    "https://pipedapi.adminforge.de",
+  ];
+  for (const base of pipedInstances) {
+    try {
+      const pipedRes = await fetch(
+        `${base}/search?q=${encodeURIComponent(query)}&filter=videos`,
+        { signal: AbortSignal.timeout(3500) }
+      );
+      if (!pipedRes.ok) continue;
+      const data = await pipedRes.json();
+      if (!Array.isArray(data.items)) continue;
+      const results: ExternalSearchResult[] = [];
+      for (const item of data.items.slice(0, 5)) {
+        const urlPath = typeof item.url === "string" ? item.url : "";
+        const match = urlPath.match(/[?&]v=([^&]+)/);
+        const videoId = match?.[1];
+        const title = typeof item.title === "string" ? item.title : "";
+        if (!videoId || !title) continue;
+        results.push({
+          id: `yt-${videoId}`,
+          kind: "youtube",
+          title,
+          subtitle: typeof item.uploaderName === "string" ? item.uploaderName : "Video",
+          embedUrl: buildYouTubeEmbedUrl(videoId),
+          externalUrl: `https://www.youtube.com/watch?v=${videoId}`,
+          thumbnail: typeof item.thumbnail === "string" ? item.thumbnail : undefined,
+          sourceLabel: "Video",
+        });
+      }
+      if (results.length > 0) return results;
+    } catch {
+      // try next instance
     }
-    return results;
-  } catch {
-    return [];
   }
+
+  return [];
+}
+
+function normalizeWebResult(
+  id: string,
+  title: string,
+  rawUrl: string,
+  snippet?: string
+): ExternalSearchResult {
+  const yt = extractYouTubeIds(rawUrl);
+  if (yt?.videoId) {
+    return {
+      id: `yt-${yt.videoId}`,
+      kind: "youtube",
+      title: decodeHtmlEntities(title),
+      subtitle: snippet ? decodeHtmlEntities(snippet) : "Video lecture",
+      embedUrl: buildYouTubeEmbedUrl(yt.videoId),
+      externalUrl: rawUrl,
+      sourceLabel: "Video",
+    };
+  }
+  if (yt?.playlistId) {
+    return {
+      id: `yt-pl-${yt.playlistId}`,
+      kind: "youtube",
+      title: decodeHtmlEntities(title),
+      subtitle: snippet ? decodeHtmlEntities(snippet) : "Video playlist",
+      embedUrl: buildYouTubePlaylistEmbedUrl(yt.playlistId),
+      externalUrl: rawUrl,
+      sourceLabel: "Playlist",
+    };
+  }
+
+  let host = "Web";
+  try {
+    host = new URL(rawUrl).hostname.replace(/^www\./, "");
+  } catch {
+    // ignore invalid URL
+  }
+  const cleanSnippet = snippet ? decodeHtmlEntities(snippet) : "";
+  return {
+    id,
+    kind: "web",
+    title: decodeHtmlEntities(title),
+    subtitle: cleanSnippet ? `${host} · ${cleanSnippet}` : host,
+    snippet: cleanSnippet,
+    embedUrl: rawUrl,
+    externalUrl: rawUrl,
+    sourceLabel: host,
+  };
 }
 
 async function searchWebWithSerper(
@@ -220,7 +322,7 @@ async function searchWebWithSerper(
       "X-API-KEY": apiKey,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ q: query, num: 5 }),
+    body: JSON.stringify({ q: query, num: 6 }),
     signal: AbortSignal.timeout(5000),
   });
   if (!res.ok) return [];
@@ -228,25 +330,11 @@ async function searchWebWithSerper(
   if (!Array.isArray(data.organic)) return [];
 
   return data.organic
-    .slice(0, 5)
+    .slice(0, 6)
     .filter((r: { link?: string; title?: string }) => r.link && r.title)
-    .map((r: { link: string; title: string; snippet?: string }, idx: number) => {
-      let host = "Web";
-      try {
-        host = new URL(r.link).hostname.replace(/^www\./, "");
-      } catch {
-        // ignore invalid URL
-      }
-      return {
-        id: `web-serper-${idx}-${r.link}`,
-        kind: "web" as const,
-        title: r.title,
-        subtitle: r.snippet ? `${host} · ${r.snippet}` : host,
-        embedUrl: r.link,
-        externalUrl: r.link,
-        sourceLabel: host,
-      };
-    });
+    .map((r: { link: string; title: string; snippet?: string }, idx: number) =>
+      normalizeWebResult(`web-serper-${idx}`, r.title, r.link, r.snippet)
+    );
 }
 
 async function searchWebWithBrave(
@@ -255,7 +343,7 @@ async function searchWebWithBrave(
 ): Promise<ExternalSearchResult[]> {
   const url = new URL("https://api.search.brave.com/res/v1/web/search");
   url.searchParams.set("q", query);
-  url.searchParams.set("count", "5");
+  url.searchParams.set("count", "6");
 
   const res = await fetch(url.toString(), {
     headers: {
@@ -270,108 +358,118 @@ async function searchWebWithBrave(
   if (!Array.isArray(items)) return [];
 
   return items
-    .slice(0, 5)
+    .slice(0, 6)
     .filter((r: { url?: string; title?: string }) => r.url && r.title)
-    .map((r: { url: string; title: string; description?: string }, idx: number) => {
-      let host = "Web";
-      try {
-        host = new URL(r.url).hostname.replace(/^www\./, "");
-      } catch {
-        // ignore invalid URL
-      }
-      return {
-        id: `web-brave-${idx}-${r.url}`,
-        kind: "web" as const,
-        title: r.title,
-        subtitle: r.description ? `${host} · ${r.description}` : host,
-        embedUrl: r.url,
-        externalUrl: r.url,
-        sourceLabel: host,
-      };
-    });
+    .map((r: { url: string; title: string; description?: string }, idx: number) =>
+      normalizeWebResult(`web-brave-${idx}`, r.title, r.url, r.description)
+    );
+}
+
+function parseDuckDuckGoHtml(html: string): ExternalSearchResult[] {
+  const results: ExternalSearchResult[] = [];
+  const seen = new Set<string>();
+  const linkRegex =
+    /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+  const snippetRegex =
+    /<a[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/a>|<div[^>]*class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
+
+  const snippets: string[] = [];
+  let sMatch: RegExpExecArray | null;
+  while ((sMatch = snippetRegex.exec(html)) !== null) {
+    snippets.push(decodeHtmlEntities(sMatch[1] ?? sMatch[2] ?? ""));
+  }
+
+  let match: RegExpExecArray | null;
+  let idx = 0;
+  while ((match = linkRegex.exec(html)) !== null && results.length < 6) {
+    let rawHref = match[1];
+    const title = decodeHtmlEntities(match[2]);
+    if (!rawHref || !title) continue;
+
+    if (rawHref.startsWith("//")) {
+      rawHref = `https:${rawHref}`;
+    }
+    try {
+      const parsed = new URL(rawHref, "https://duckduckgo.com");
+      const uddg = parsed.searchParams.get("uddg");
+      if (uddg) rawHref = uddg;
+    } catch {
+      // keep rawHref
+    }
+
+    if (!rawHref.startsWith("http") || seen.has(rawHref)) continue;
+    seen.add(rawHref);
+    results.push(normalizeWebResult(`web-ddg-${idx}`, title, rawHref, snippets[idx]));
+    idx++;
+  }
+
+  return results;
 }
 
 async function searchWebKeyless(query: string): Promise<ExternalSearchResult[]> {
-  const results: ExternalSearchResult[] = [];
-  const seenUrls = new Set<string>();
-
-  const [wikiRes, ddgRes] = await Promise.allSettled([
+  const [ddgHtmlRes, wikiRes] = await Promise.allSettled([
+    fetch(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept-Language": "en-US,en;q=0.9",
+      },
+      signal: AbortSignal.timeout(4500),
+    }),
     fetch(
-      `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(
+      `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(
         query
-      )}&limit=3&namespace=0&format=json`,
-      { signal: AbortSignal.timeout(4000) }
-    ),
-    fetch(
-      `https://api.duckduckgo.com/?q=${encodeURIComponent(
-        query
-      )}&format=json&no_html=1&skip_disambig=1`,
+      )}&srlimit=3&format=json`,
       { signal: AbortSignal.timeout(4000) }
     ),
   ]);
 
-  if (ddgRes.status === "fulfilled" && ddgRes.value.ok) {
+  const results: ExternalSearchResult[] = [];
+  const seenUrls = new Set<string>();
+
+  if (ddgHtmlRes.status === "fulfilled" && ddgHtmlRes.value.ok) {
     try {
-      const ddg = await ddgRes.value.json();
-      if (ddg.AbstractURL && ddg.Heading && !seenUrls.has(ddg.AbstractURL)) {
-        seenUrls.add(ddg.AbstractURL);
-        results.push({
-          id: `web-ddg-abs`,
-          kind: "web",
-          title: ddg.Heading,
-          subtitle: ddg.AbstractText || ddg.AbstractSource || "DuckDuckGo",
-          embedUrl: ddg.AbstractURL,
-          externalUrl: ddg.AbstractURL,
-          sourceLabel: ddg.AbstractSource || "Web",
-        });
-      }
-      if (Array.isArray(ddg.RelatedTopics)) {
-        for (const topic of ddg.RelatedTopics.slice(0, 3)) {
-          if (topic.FirstURL && topic.Text && !seenUrls.has(topic.FirstURL)) {
-            seenUrls.add(topic.FirstURL);
-            results.push({
-              id: `web-ddg-${results.length}`,
-              kind: "web",
-              title: topic.Text.split(" - ")[0] || topic.Text,
-              subtitle: topic.Text,
-              embedUrl: topic.FirstURL,
-              externalUrl: topic.FirstURL,
-              sourceLabel: "DuckDuckGo",
-            });
-          }
+      const html = await ddgHtmlRes.value.text();
+      for (const item of parseDuckDuckGoHtml(html)) {
+        if (!seenUrls.has(item.externalUrl)) {
+          seenUrls.add(item.externalUrl);
+          results.push(item);
         }
       }
     } catch {
-      // ignore parse errors
+      // ignore
     }
   }
 
-  if (wikiRes.status === "fulfilled" && wikiRes.value.ok) {
+  if (results.length < 4 && wikiRes.status === "fulfilled" && wikiRes.value.ok) {
     try {
       const wiki = await wikiRes.value.json();
-      const titles: string[] = Array.isArray(wiki[1]) ? wiki[1] : [];
-      const descriptions: string[] = Array.isArray(wiki[2]) ? wiki[2] : [];
-      const urls: string[] = Array.isArray(wiki[3]) ? wiki[3] : [];
-      for (let i = 0; i < titles.length; i++) {
-        const u = urls[i];
-        if (!u || seenUrls.has(u)) continue;
-        seenUrls.add(u);
-        results.push({
-          id: `web-wiki-${i}`,
-          kind: "web",
-          title: titles[i],
-          subtitle: descriptions[i] || "Wikipedia article",
-          embedUrl: u,
-          externalUrl: u,
-          sourceLabel: "Wikipedia",
-        });
+      const items = wiki?.query?.search;
+      if (Array.isArray(items)) {
+        for (const item of items) {
+          const title = typeof item.title === "string" ? item.title : "";
+          if (!title) continue;
+          const wikiUrl = `https://en.wikipedia.org/wiki/${encodeURIComponent(
+            title.replace(/ /g, "_")
+          )}`;
+          if (seenUrls.has(wikiUrl)) continue;
+          seenUrls.add(wikiUrl);
+          results.push(
+            normalizeWebResult(
+              `web-wiki-${item.pageid ?? results.length}`,
+              title,
+              wikiUrl,
+              typeof item.snippet === "string" ? item.snippet : "Wikipedia article"
+            )
+          );
+        }
       }
     } catch {
-      // ignore parse errors
+      // ignore
     }
   }
 
-  return results.slice(0, 5);
+  return results.slice(0, 6);
 }
 
 export async function GET(request: Request) {
@@ -396,7 +494,7 @@ export async function GET(request: Request) {
   const serperKey = process.env.SERPER_API_KEY?.trim();
   const braveKey = process.env.BRAVE_SEARCH_API_KEY?.trim();
 
-  const [youtube, web] = await Promise.all([
+  const [ytRaw, webRaw] = await Promise.all([
     ytKey ? searchYouTubeWithApi(q, ytKey) : searchYouTubeKeyless(q),
     serperKey
       ? searchWebWithSerper(q, serperKey)
@@ -405,9 +503,25 @@ export async function GET(request: Request) {
       : searchWebKeyless(q),
   ]);
 
+  // Promote any YouTube URLs discovered in web results into the YouTube list
+  const youtube: ExternalSearchResult[] = [...ytRaw];
+  const web: ExternalSearchResult[] = [];
+  const seenIds = new Set(youtube.map((y) => y.id));
+
+  for (const item of webRaw) {
+    if (item.kind === "youtube") {
+      if (!seenIds.has(item.id)) {
+        seenIds.add(item.id);
+        youtube.push(item);
+      }
+    } else {
+      web.push(item);
+    }
+  }
+
   const payload: SearchPayload = {
-    youtube,
-    web,
+    youtube: youtube.slice(0, 5),
+    web: web.slice(0, 5),
     mode: {
       youtube: ytKey ? "api" : "keyless",
       web: serperKey || braveKey ? "api" : "keyless",

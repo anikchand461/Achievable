@@ -66,6 +66,7 @@ export function CommandPalette({
     subtitle: string;
     embedUrl: string;
     officialUrl: string;
+    isVideo?: boolean;
   } | null>(null);
 
   const allSiteItems = useMemo<SiteItem[]>(() => {
@@ -201,10 +202,11 @@ export function CommandPalette({
         title: item.title,
         subtitle:
           item.kind === "youtube"
-            ? `${item.sourceLabel} · Playing inside CampusHive`
+            ? item.subtitle
             : `${item.sourceLabel} · Viewing inside CampusHive`,
         embedUrl: item.embedUrl,
         officialUrl: item.externalUrl,
+        isVideo: item.kind === "youtube",
       });
       onClose();
       return;
@@ -386,7 +388,7 @@ export function CommandPalette({
                               <span
                                 className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg shadow-[inset_0_0_0_1px_var(--line)] ${
                                   item.kind === "youtube"
-                                    ? "bg-red-500/15 text-red-500"
+                                    ? "bg-indigo-500/15 text-brand-text"
                                     : "bg-background text-indigo-400"
                                 }`}
                               >
@@ -401,7 +403,9 @@ export function CommandPalette({
                                   {item.title}
                                 </div>
                                 <div className="truncate text-xs text-muted-foreground">
-                                  {item.subtitle}
+                                  {item.kind === "youtube"
+                                    ? `CampusHive Video · ${item.subtitle}`
+                                    : item.subtitle}
                                 </div>
                               </div>
                             </button>
@@ -412,13 +416,13 @@ export function CommandPalette({
                                 onClick={() => activateItem(item)}
                                 className="rounded-full bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-medium text-brand-text hover:bg-indigo-500/25 cursor-pointer"
                               >
-                                {item.kind === "youtube" ? "Watch inside" : "Open inside"}
+                                {item.kind === "youtube" ? "Play here" : "Open inside"}
                               </button>
                               <a
                                 href={item.externalUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                title={`Open ${item.sourceLabel} externally`}
+                                title="Open externally"
                                 onClick={(e) => e.stopPropagation()}
                                 className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-background text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
                               >
@@ -477,6 +481,7 @@ export function CommandPalette({
         subtitle={viewerItem?.subtitle}
         url={viewerItem?.embedUrl ?? ""}
         officialUrl={viewerItem?.officialUrl}
+        isVideo={viewerItem?.isVideo}
         onClose={() => setViewerItem(null)}
       />
     </>
