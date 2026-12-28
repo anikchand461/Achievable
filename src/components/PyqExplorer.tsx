@@ -85,7 +85,7 @@ function mergePapers(base: PyqPaper[], remote: PyqPaper[]): PyqPaper[] {
   }
   const seen = new Set<string>();
   const merged: PyqPaper[] = [];
-  for (const p of [...remote, ...base]) {
+  for (const p of [...base, ...remote]) {
     if (seen.has(p.url)) continue;
     seen.add(p.url);
     const resolvedScope = p.scope ?? scopeByUrl.get(p.url) ?? inferScope(p);
@@ -110,7 +110,7 @@ export function PyqExplorer({
     ...HIT_PYQS,
   ]);
   const [scope, setScope] = useState<ScopeMode>(effectiveDefaultScope);
-  const [branch, setBranch] = useState<HitBranch | "All">("All");
+  const [branch, setBranch] = useState<string>("All");
   const [semester, setSemester] = useState<number | "All">("All");
   const [yearFilter, setYearFilter] = useState<string>("All");
   const [subjectFilter, setSubjectFilter] = useState<string>("All");
@@ -166,6 +166,20 @@ export function PyqExplorer({
       workspaceRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
   }, [activeDoc]);
+
+  const availableBranches = useMemo(() => {
+    if (scope === "makaut") return ["All", ...HIT_BRANCHES];
+    const extras = new Set<string>();
+    for (const p of papers) {
+      if (inferScope(p) !== scope) continue;
+      if (p.branch && p.branch !== "Common" && !HIT_BRANCHES.includes(p.branch as HitBranch)) {
+        extras.add(p.branch);
+      }
+    }
+    return ["All", ...HIT_BRANCHES, ...Array.from(extras).sort()];
+  }, [papers, scope]);
+
+  const activeHub = branch !== "All" ? DEPARTMENT_HUBS[branch as HitBranch] : undefined;
 
   const availableYears = useMemo(() => {
     const set = new Set<string>();
@@ -731,6 +745,7 @@ export function PyqExplorer({
                 type="button"
                 onClick={() => {
                   setScope(item.id);
+                  setBranch("All");
                   setSubjectFilter("All");
                   setYearFilter("All");
                   setGroupBy(item.id === "makaut" ? "semester" : "subject");
@@ -827,7 +842,7 @@ export function PyqExplorer({
       {/* Branch & Semester Pills */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
-          {(["All", ...HIT_BRANCHES] as const).map((b) => (
+          {availableBranches.map((b) => (
             <button
               key={b}
               type="button"
@@ -881,15 +896,15 @@ export function PyqExplorer({
         </div>
       </div>
 
-      {branch !== "All" && DEPARTMENT_HUBS[branch] && (
+      {activeHub && (
         <div className="rounded-2xl bg-surface-2 p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-sm font-semibold text-foreground">
-                {DEPARTMENT_HUBS[branch].fullName} ({branch})
+                {activeHub.fullName} ({branch})
               </div>
               <p className="text-xs text-muted-foreground">
-                {DEPARTMENT_HUBS[branch].notesNote}
+                {activeHub.notesNote}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -897,18 +912,18 @@ export function PyqExplorer({
                 type="button"
                 onClick={() =>
                   setActiveDoc({
-                    title: `${DEPARTMENT_HUBS[branch].fullName} (${branch})`,
-                    subtitle: DEPARTMENT_HUBS[branch].portalLabel,
-                    url: DEPARTMENT_HUBS[branch].portalUrl,
+                    title: `${activeHub.fullName} (${branch})`,
+                    subtitle: activeHub.portalLabel,
+                    url: activeHub.portalUrl,
                     isLocal: false,
                   })
                 }
                 className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-3 py-1.5 text-xs font-medium text-brand-text ring-1 ring-indigo-500/30 hover:bg-indigo-500/20 cursor-pointer"
               >
-                <span>Open {DEPARTMENT_HUBS[branch].portalLabel}</span>
+                <span>Open {activeHub.portalLabel}</span>
               </button>
               <a
-                href={DEPARTMENT_HUBS[branch].portalUrl}
+                href={activeHub.portalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 rounded-full bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
@@ -923,7 +938,7 @@ export function PyqExplorer({
             <span className="text-[11px] font-medium text-faint mr-1">
               Dept playlists &amp; resources:
             </span>
-            {DEPARTMENT_HUBS[branch].recommendedSlugs.map((slug) => {
+            {activeHub.recommendedSlugs.map((slug) => {
               const res = getResourceBySlug(slug);
               if (!res) return null;
               return (

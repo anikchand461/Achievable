@@ -68,14 +68,16 @@ type CreateSubmissionRequest struct {
 
 // PyqPaper represents a semester previous-year question paper.
 type PyqPaper struct {
-	ID        string `json:"id"`
-	Code      string `json:"code"`
-	Subject   string `json:"subject"`
-	Branch    string `json:"branch"`
-	Semester  int    `json:"semester"`
-	Years     string `json:"years"`
-	URL       string `json:"url"`
-	UpdatedAt string `json:"updatedAt"`
+	ID          string `json:"id"`
+	Code        string `json:"code"`
+	Subject     string `json:"subject"`
+	Branch      string `json:"branch"`
+	Semester    int    `json:"semester"`
+	Years       string `json:"years"`
+	URL         string `json:"url"`
+	Status      string `json:"status,omitempty"`
+	SubmittedBy string `json:"submittedBy,omitempty"`
+	UpdatedAt   string `json:"updatedAt"`
 }
 
 // PyqsResponse represents GET /api/pyqs.
@@ -102,6 +104,12 @@ type CreatePyqRequest struct {
 	Branch   string `json:"branch"`
 	Semester int    `json:"semester"`
 	Years    string `json:"years"`
+}
+
+// CreatePyqResponse represents POST /api/pyqs for manual PYQ entry.
+type CreatePyqResponse struct {
+	Paper         *PyqPaper `json:"paper"`
+	PendingReview bool      `json:"pendingReview"`
 }
 
 // GitHubIssue represents a Good First Issue from GET /api/issues.

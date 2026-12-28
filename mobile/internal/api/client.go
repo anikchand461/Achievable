@@ -245,14 +245,12 @@ func (c *Client) SyncPyqs() (*SyncPyqsResponse, error) {
 	return &res, err
 }
 
-func (c *Client) CreatePyq(req CreatePyqRequest) (*PyqPaper, error) {
-	var res struct {
-		Paper *PyqPaper `json:"paper"`
-	}
+func (c *Client) CreatePyq(req CreatePyqRequest) (*CreatePyqResponse, error) {
+	var res CreatePyqResponse
 	if err := c.doJSON(http.MethodPost, "/api/pyqs", req, &res); err != nil {
 		return nil, err
 	}
-	return res.Paper, nil
+	return &res, nil
 }
 
 func (c *Client) ListIssues() (*IssuesResponse, error) {

@@ -145,6 +145,7 @@ public class InAppBrowserActivity extends Activity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
         settings.setLoadWithOverviewMode(true);
@@ -167,6 +168,15 @@ public class InAppBrowserActivity extends Activity {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                view.evaluateJavascript(
+                        "(function(){"
+                                + "var m=document.querySelector('meta[name=\"viewport\"]');"
+                                + "var c='width=device-width, initial-scale=1.0, minimum-scale=0.5, maximum-scale=5.0, user-scalable=yes';"
+                                + "if(m){m.setAttribute('content',c);}else if(document.head){"
+                                + "m=document.createElement('meta');m.name='viewport';m.content=c;document.head.appendChild(m);}"
+                                + "})();",
+                        null
+                );
                 if (url != null) {
                     urlView.setText(extractHost(url));
                 }

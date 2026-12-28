@@ -218,20 +218,36 @@ func (c *CampusScreen) addPyq() {
 		Semester: sem,
 		Years:    strings.TrimSpace(c.addYearEd.Text()),
 	}
+	if req.Code == "" || req.Subject == "" || req.URL == "" {
+		c.app.Toast("Subject code, name, and URL are required.")
+		return
+	}
 	go func() {
-		p, err := c.app.client.CreatePyq(req)
+		res, err := c.app.client.CreatePyq(req)
 		if err != nil {
 			c.app.Toast(err.Error())
 			return
 		}
+		isPending := res.PendingReview || (res.Paper != nil && res.Paper.Status == "pending")
 		c.mu.Lock()
-		c.papers = append([]api.PyqPaper{*p}, c.papers...)
+		if !isPending && res.Paper != nil {
+			c.papers = append([]api.PyqPaper{*res.Paper}, c.papers...)
+		}
 		c.showAdd = false
+		if isPending {
+			c.syncMsg = "PYQ submitted for admin review. It will appear once approved."
+		} else {
+			c.syncMsg = "PYQ paper added to the archive."
+		}
 		c.mu.Unlock()
 		c.addCodeEd.SetText("")
 		c.addSubjEd.SetText("")
 		c.addURLEd.SetText("")
-		c.app.Toast("PYQ added!")
+		if isPending {
+			c.app.Toast("Submitted for admin review! It will appear once approved.")
+		} else {
+			c.app.Toast("PYQ added!")
+		}
 		c.app.Invalidate()
 	}()
 }
@@ -417,6 +433,9 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 		hitPapers = append(hitPapers, p)
 	}
 	for _, p := range customPapers {
+		if p.Status == "pending" || p.Status == "rejected" {
+			continue
+		}
 		if !seenIDs[p.ID] && !strings.HasPrefix(p.ID, "hit-2526") && !strings.HasPrefix(p.ID, "hit-it-") && !strings.HasPrefix(p.ID, "hit-cse-") {
 			hitPapers = append(hitPapers, p)
 		}
@@ -506,8 +525,20 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.addYearEd, "Year (e.g. 2025)") }),
 							)
 						}),
-						layout.Rigid(layout.Spacer{Height: 10}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.PrimaryBtn(gtx, &c.addSubmit, "Save PYQ") }),
+						layout.Rigid(layout.Spacer{Height: 8}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							msg := "Submissions are reviewed by an admin before appearing to all users."
+							btnLbl := "Submit for Review"
+							if u := c.app.User(); u != nil && u.IsOwner {
+								msg = "Admin mode: publishes immediately to the archive."
+								btnLbl = "Save PYQ"
+							}
+							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, msg) }),
+								layout.Rigid(layout.Spacer{Height: 8}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.PrimaryBtn(gtx, &c.addSubmit, btnLbl) }),
+							)
+						}),
 					)
 				})
 			}),

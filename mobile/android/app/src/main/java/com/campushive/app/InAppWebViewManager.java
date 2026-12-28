@@ -203,6 +203,7 @@ public final class InAppWebViewManager {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
+        settings.setSupportZoom(true);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
         settings.setLoadWithOverviewMode(true);
@@ -247,6 +248,7 @@ public final class InAppWebViewManager {
                     view.clearHistory();
                     pendingClearHistory = false;
                 }
+                enablePinchZoom(view);
                 syncNavSnapshot(url);
             }
 
@@ -298,6 +300,16 @@ public final class InAppWebViewManager {
         controls.setBackground(pillBg);
         controls.setPadding(dp(ctx, 6), dp(ctx, 3), dp(ctx, 6), dp(ctx, 3));
 
+        TextView zoomOutBtn = makePillBtn(ctx, "−", v -> {
+            if (webView != null) {
+                webView.zoomOut();
+            }
+        });
+        TextView zoomInBtn = makePillBtn(ctx, "+", v -> {
+            if (webView != null) {
+                webView.zoomIn();
+            }
+        });
         TextView reloadBtn = makePillBtn(ctx, "↻", v -> {
             if (webView != null) {
                 progressBar.setVisibility(View.VISIBLE);
@@ -316,6 +328,8 @@ public final class InAppWebViewManager {
             } catch (Exception ignored) {
             }
         });
+        controls.addView(zoomOutBtn);
+        controls.addView(zoomInBtn);
         controls.addView(reloadBtn);
         controls.addView(extBtn);
 
@@ -331,6 +345,20 @@ public final class InAppWebViewManager {
         container.addView(controls, ctrlLp);
 
         parent.addView(container);
+    }
+
+    private static void enablePinchZoom(WebView view) {
+        if (view == null) return;
+        view.evaluateJavascript(
+                "(function(){"
+                        + "var m=document.querySelector('meta[name=\"viewport\"]');"
+                        + "var c='width=device-width, initial-scale=1.0, minimum-scale=0.5, maximum-scale=5.0, user-scalable=yes';"
+                        + "if(m){m.setAttribute('content',c);}else if(document.head){"
+                        + "m=document.createElement('meta');m.name='viewport';m.content=c;document.head.appendChild(m);}"
+                        + "if(document.documentElement){document.documentElement.style.touchAction='manipulation';}"
+                        + "})();",
+                null
+        );
     }
 
     private static TextView makePillBtn(Context ctx, String text, View.OnClickListener onClick) {
