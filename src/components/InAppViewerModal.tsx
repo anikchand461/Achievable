@@ -9,6 +9,7 @@ interface InAppViewerModalProps {
   title: string;
   subtitle?: string;
   url: string;
+  officialUrl?: string;
   onClose: () => void;
 }
 
@@ -20,8 +21,10 @@ export function InAppViewerModal({
   title,
   subtitle,
   url,
+  officialUrl,
   onClose,
 }: InAppViewerModalProps) {
+  const externalHref = officialUrl ?? url;
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -57,13 +60,13 @@ export function InAppViewerModal({
             </h2>
             <div className="inline-flex max-w-full items-center gap-1.5 text-[11px] font-mono text-muted-foreground">
               <Globe className="h-3 w-3 shrink-0 text-indigo-500 dark:text-indigo-400" />
-              <span className="truncate">{url}</span>
+              <span className="truncate">{externalHref}</span>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <a
-              href={url}
+              href={externalHref}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-medium text-primary-foreground hover:opacity-95 transition-opacity"
@@ -91,7 +94,7 @@ export function InAppViewerModal({
         <p className="text-center text-[11px] text-muted-foreground">
           Viewing inside CampusHive. If a site restricts embedded framing, use{" "}
           <a
-            href={url}
+            href={externalHref}
             target="_blank"
             rel="noopener noreferrer"
             className="font-medium text-brand-text hover:underline"
