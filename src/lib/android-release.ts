@@ -31,14 +31,37 @@ type GithubReleasePayload = {
   }>;
 };
 
+function parseSemver(tag?: string | null): [number, number, number] {
+  if (!tag) return [0, 0, 0];
+  const clean = tag.trim().replace(/^v/i, "").split(/[-+]/)[0] ?? "";
+  const parts = clean.split(".");
+  return [
+    Number.parseInt(parts[0] ?? "0", 10) || 0,
+    Number.parseInt(parts[1] ?? "0", 10) || 0,
+    Number.parseInt(parts[2] ?? "0", 10) || 0,
+  ];
+}
+
+function isNewerSemver(candidate: string | null, current: string | null): boolean {
+  if (!candidate) return false;
+  if (!current) return true;
+  const a = parseSemver(candidate);
+  const b = parseSemver(current);
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] > b[i];
+  }
+  return false;
+}
+
 /**
- * Resolve the latest published Android APK from GitHub Releases.
- * Cached for an hour so the website always points at the newest build
- * without repeatedly hitting the GitHub API.
+ * Resolve the latest published Android APK from GitHub Releases across all repos.
+ * Cached for a few minutes so the website always points at the newest build.
  */
 export async function getLatestAndroidRelease(): Promise<AndroidReleaseInfo> {
   "use cache";
-  cacheLife("hours");
+  cacheLife("minutes");
+
+  let best: AndroidReleaseInfo | null = null;
 
   for (const repo of ANDROID_RELEASE_REPOS) {
     try {
@@ -62,7 +85,7 @@ export async function getLatestAndroidRelease(): Promise<AndroidReleaseInfo> {
 
       if (!apk?.browser_download_url) continue;
 
-      return {
+      const candidate: AndroidReleaseInfo = {
         version: payload.tag_name ?? null,
         apkUrl: apk.browser_download_url,
         releaseUrl:
@@ -71,10 +94,16 @@ export async function getLatestAndroidRelease(): Promise<AndroidReleaseInfo> {
         publishedAt: payload.published_at ?? null,
         sourceRepo: repo,
       };
+
+      if (!best || isNewerSemver(candidate.version, best.version)) {
+        best = candidate;
+      }
     } catch {
       // Try the next release repo, then fall back to GitHub's latest alias.
     }
   }
+
+  if (best) return best;
 
   return {
     version: null,
