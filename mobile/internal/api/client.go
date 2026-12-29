@@ -162,6 +162,35 @@ func (c *Client) Logout() error {
 	return c.doJSON(http.MethodPost, "/api/auth/logout", nil, nil)
 }
 
+func (c *Client) GetSaved() (*SavedResponse, error) {
+	var res SavedResponse
+	if err := c.doJSON(http.MethodGet, "/api/saved", nil, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *Client) PutSaved(slugs []string, bookmarks []SavedBookmark) (*SavedResponse, error) {
+	if slugs == nil {
+		slugs = []string{}
+	}
+	if bookmarks == nil {
+		bookmarks = []SavedBookmark{}
+	}
+	payload := struct {
+		SavedSlugs     []string        `json:"savedSlugs"`
+		SavedBookmarks []SavedBookmark `json:"savedBookmarks"`
+	}{
+		SavedSlugs:     slugs,
+		SavedBookmarks: bookmarks,
+	}
+	var res SavedResponse
+	if err := c.doJSON(http.MethodPut, "/api/saved", payload, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *Client) GetCurrentUserRecord() (*UserRecord, error) {
 	var res struct {
 		User *UserRecord `json:"user"`

@@ -336,35 +336,18 @@ func drawSoftShadow(gtx layout.Context, size image.Point, radius unit.Dp, dark b
 	if size.X <= 0 || size.Y <= 0 {
 		return
 	}
-	// Multi-layered ambient shadow (offset Y 4-6dp, stepped spread simulating 12-16dp blur)
-	layers := []struct {
-		dy     unit.Dp
-		spread int
-		alpha  uint8
-	}{
-		{6, gtx.Dp(5), 22},
-		{5, gtx.Dp(3), 34},
-		{3, gtx.Dp(1), 52},
-		{1.5, 0, 128}, // Tight contact shadow (offset Y 1-2dp, 50% opacity)
-	}
-	baseRGB := color.NRGBA{R: 75, G: 98, B: 118}
+	// Single crisp contact shadow keeps depth without multi-pass GPU overdraw during scroll.
+	c := color.NRGBA{R: 75, G: 98, B: 118, A: 34}
 	if dark {
-		baseRGB = color.NRGBA{R: 2, G: 5, B: 10}
+		c = color.NRGBA{R: 2, G: 5, B: 10, A: 54}
 	}
-	for _, l := range layers {
-		s := l.spread
-		shSz := image.Pt(size.X+s*2, size.Y+s*2)
-		tr := op.Offset(image.Pt(-s, gtx.Dp(l.dy)-s)).Push(gtx.Ops)
-		c := baseRGB
-		c.A = l.alpha
-		if dark {
-			c.A = uint8(min(255, int(l.alpha)*11/10))
-		}
-		r := clampRadius(gtx, shSz, radius+unit.Dp(float32(s)/2))
-		rr := clip.UniformRRect(image.Rectangle{Max: shSz}, r)
-		paint.FillShape(gtx.Ops, c, rr.Op(gtx.Ops))
-		tr.Pop()
-	}
+	s := gtx.Dp(1)
+	shSz := image.Pt(size.X+s*2, size.Y+s*2)
+	tr := op.Offset(image.Pt(-s, gtx.Dp(2)-s)).Push(gtx.Ops)
+	r := clampRadius(gtx, shSz, radius+unit.Dp(1))
+	rr := clip.UniformRRect(image.Rectangle{Max: shSz}, r)
+	paint.FillShape(gtx.Ops, c, rr.Op(gtx.Ops))
+	tr.Pop()
 }
 
 // neuRaised3D draws a tactile 3D surface with multi-layered drop shadows,

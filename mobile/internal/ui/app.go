@@ -169,6 +169,8 @@ func NewApp(w *app.Window) *App {
 	a.th.OnScroll = a.onListScroll
 
 	a.checkSession()
+	// Pre-warm the backend in background so cold-start latency is hidden.
+	go func() { _, _ = cl.Health() }()
 	a.updater.StartChecks()
 	return a
 }
@@ -189,7 +191,7 @@ func (a *App) onListScroll(delta int) {
 		return
 	}
 	if delta <= -100 {
-		if a.dockHidden {
+		if a.dockHidden && time.Since(a.dockSlideStart) > 180*time.Millisecond {
 			a.dockHidden = false
 			a.dockSlideStart = time.Now()
 			a.Invalidate()
@@ -201,16 +203,16 @@ func (a *App) onListScroll(delta int) {
 		a.scrollAccum = 0
 	}
 	a.scrollAccum += delta
-	if a.scrollAccum > 20 {
+	if a.scrollAccum > 28 {
 		a.scrollAccum = 0
-		if !a.dockHidden {
+		if !a.dockHidden && time.Since(a.dockSlideStart) > 180*time.Millisecond {
 			a.dockHidden = true
 			a.dockSlideStart = time.Now()
 			a.Invalidate()
 		}
-	} else if a.scrollAccum < -12 {
+	} else if a.scrollAccum < -18 {
 		a.scrollAccum = 0
-		if a.dockHidden {
+		if a.dockHidden && time.Since(a.dockSlideStart) > 180*time.Millisecond {
 			a.dockHidden = false
 			a.dockSlideStart = time.Now()
 			a.Invalidate()
@@ -323,9 +325,34 @@ func (a *App) onAuthenticated() {
 		a.loadAvatar(*u.Image)
 	}
 	a.startHeartbeat()
+	a.syncSavedFromCloud()
 	a.explore.LoadSubmissions()
 	a.campus.LoadAll()
 	a.hackathons.LoadLive()
+}
+
+func (a *App) syncSavedFromCloud() {
+	go func() {
+		res, err := a.client.GetSaved()
+		if err != nil || res == nil {
+			return
+		}
+		mergedSlugs, mergedBookmarks, localHadExtra := a.store.MergeRemoteSaved(res.SavedSlugs, res.SavedBookmarks)
+		if localHadExtra {
+			_, _ = a.client.PutSaved(mergedSlugs, mergedBookmarks)
+		}
+		a.Invalidate()
+	}()
+}
+
+func (a *App) PushSavedToCloud() {
+	if a.User() == nil {
+		return
+	}
+	slugs, bookmarks := a.store.SavedSnapshot()
+	go func() {
+		_, _ = a.client.PutSaved(slugs, bookmarks)
+	}()
 }
 
 func (a *App) loadAvatar(rawURL string) {
@@ -1112,6 +1139,7 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 	}
 	if a.detailSaveBtn.Clicked(gtx) {
 		nowSaved := a.store.ToggleSaved(r.Slug)
+		a.PushSavedToCloud()
 		if nowSaved {
 			a.Toast("Saved to bookmarks")
 		} else {

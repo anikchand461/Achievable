@@ -21,9 +21,11 @@ type HackathonsScreen struct {
 
 	mu       sync.Mutex
 	live     bool
+	loading  bool
 	hacks    []api.Hackathon
 	hacksVer int
 	syncedAt string
+	syncedAtTime time.Time
 
 	filterCacheKey string
 	cachedFiltered []api.Hackathon
@@ -48,6 +50,7 @@ type HackathonsScreen struct {
 	platBtns          []widget.Clickable
 	endedBtn          widget.Clickable
 	refreshBtn        widget.Clickable
+	clearFiltersBtn   widget.Clickable
 	itemBtns          []widget.Clickable
 	saveBtns          []widget.Clickable
 }
@@ -136,9 +139,16 @@ func NewHackathonsScreen(a *App) *HackathonsScreen {
 }
 
 func (h *HackathonsScreen) LoadLive() {
+	h.mu.Lock()
+	h.loading = true
+	h.mu.Unlock()
 	go func() {
 		res, err := h.app.client.ListHackathons()
 		if err != nil {
+			h.mu.Lock()
+			h.loading = false
+			h.mu.Unlock()
+			h.app.Invalidate()
 			return
 		}
 		seen := make(map[string]bool)
@@ -158,10 +168,12 @@ func (h *HackathonsScreen) LoadLive() {
 			}
 		}
 		h.mu.Lock()
+		h.loading = false
 		h.live = res.Live
 		h.hacks = merged
 		h.hacksVer++
 		h.syncedAt = res.SyncedAt
+		h.syncedAtTime = time.Now()
 		h.mu.Unlock()
 		h.app.store.SetCachedHackathons(merged)
 		h.app.Invalidate()
@@ -224,9 +236,21 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 		h.LoadLive()
 		h.app.Toast("Refreshing hackathons...")
 	}
+	if h.clearFiltersBtn.Clicked(gtx) {
+		h.modeFilter = "All"
+		h.region = "All"
+		h.showEnded = false
+		h.selectedLocs = make(map[string]bool)
+		h.selectedPlatforms = make(map[string]bool)
+		h.showRegions = false
+		h.showPlatforms = false
+		h.showLocations = false
+	}
 
 	h.mu.Lock()
 	isLive := h.live
+	isLoading := h.loading
+	syncedAtTime := h.syncedAtTime
 	hacksVer := h.hacksVer
 	h.mu.Unlock()
 
@@ -311,6 +335,7 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 				URL:      item.URL,
 				Meta:     "Last date to apply: " + item.DeadlineLabel,
 			})
+			h.app.PushSavedToCloud()
 			if saved {
 				h.app.Toast("Saved hackathon")
 			} else {
@@ -324,11 +349,25 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := h.app.th
-	return th.List(gtx, &h.list, len(filtered)+1, func(gtx layout.Context, idx int) layout.Dimensions {
+	totalRows := len(filtered) + 1
+	emptyState := len(filtered) == 0
+	if emptyState {
+		totalRows = 2
+	}
+	return th.List(gtx, &h.list, totalRows, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				sub := fmt.Sprintf("%d events", len(filtered))
-				if isLive {
+				if isLoading {
+					sub += " · Syncing live feed..."
+				} else if isLive && !syncedAtTime.IsZero() {
+					mins := int(time.Since(syncedAtTime).Minutes())
+					if mins < 1 {
+						sub += " · Updated just now"
+					} else {
+						sub += fmt.Sprintf(" · Updated %dm ago", mins)
+					}
+				} else if isLive {
 					sub += " · Live feed"
 				}
 				endedLbl := "Ended"
@@ -470,6 +509,22 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 						})
 					}),
 				)
+			})
+		}
+
+		if emptyState {
+			return layout.Inset{Top: 8, Bottom: dockClearance, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "No hackathons matched") }),
+						layout.Rigid(layout.Spacer{Height: 4}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, "Try clearing your mode, region, platform, or city filters.") }),
+						layout.Rigid(layout.Spacer{Height: 12}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.PrimaryBtn(gtx, &h.clearFiltersBtn, "Clear all filters")
+						}),
+					)
+				})
 			})
 		}
 

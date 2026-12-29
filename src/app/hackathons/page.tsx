@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Layers,
   MapPin,
+  RefreshCw,
   X,
 } from "lucide-react";
 import { useSaved } from "@/components/SavedProvider";
@@ -111,6 +112,8 @@ export default function HackathonsPage() {
   const [now, setNow] = useState<Date | null>(null);
   const [liveHackathons, setLiveHackathons] = useState<Hackathon[]>([]);
   const [isLive, setIsLive] = useState(false);
+  const [syncingLive, setSyncingLive] = useState(true);
+  const [syncedAtLabel, setSyncedAtLabel] = useState<string | null>(null);
 
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {
@@ -147,19 +150,36 @@ export default function HackathonsPage() {
     );
   };
 
-  useEffect(() => {
-    const id = window.requestAnimationFrame(() => setNow(new Date()));
+  const fetchLive = () => {
+    setSyncingLive(true);
     fetch("/api/hackathons")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data?.live && Array.isArray(data.hackathons) && data.hackathons.length > 0) {
           setLiveHackathons(data.hackathons);
           setIsLive(true);
+          setSyncedAtLabel(
+            new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          );
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setSyncingLive(false));
+  };
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => setNow(new Date()));
+    fetchLive();
     return () => window.cancelAnimationFrame(id);
   }, []);
+
+  const resetAllFilters = () => {
+    setRegion("Everywhere");
+    setModeFilter("All");
+    setSelectedLocations([]);
+    setSelectedPlatforms([]);
+    setShowEnded(false);
+  };
 
   const allHackathons = useMemo(() => {
     if (liveHackathons.length === 0) return HACKATHONS;
@@ -230,11 +250,24 @@ export default function HackathonsPage() {
           <span className="rounded-full bg-sky-500/10 px-3 py-1.5 font-medium text-sky-700 dark:text-sky-300">
             {onlineCount} online
           </span>
-          {isLive && (
-            <span className="rounded-full bg-emerald-500/10 px-3 py-1.5 font-medium text-emerald-700 dark:text-emerald-300">
-              Live feed synced
+          {syncingLive ? (
+            <span className="rounded-full bg-surface-2 px-3 py-1.5 font-medium text-muted-foreground">
+              Syncing live feed…
             </span>
-          )}
+          ) : isLive ? (
+            <span className="rounded-full bg-emerald-500/10 px-3 py-1.5 font-medium text-emerald-700 dark:text-emerald-300">
+              Live feed synced{syncedAtLabel ? ` · ${syncedAtLabel}` : ""}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            onClick={fetchLive}
+            disabled={syncingLive}
+            className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3 w-3 ${syncingLive ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
         </div>
       </div>
 
@@ -461,6 +494,23 @@ export default function HackathonsPage() {
         </div>
       </div>
 
+      {filtered.length === 0 ? (
+        <div className="rounded-2xl bg-surface p-10 text-center shadow-[var(--shadow-card)] space-y-3">
+          <p className="text-base font-medium text-foreground">
+            No hackathons matched those filters.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Try clearing your region, mode, platform, or city filters.
+          </p>
+          <button
+            type="button"
+            onClick={resetAllFilters}
+            className="inline-flex items-center rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground cursor-pointer"
+          >
+            Clear all filters
+          </button>
+        </div>
+      ) : (
       <div className="grid gap-4 md:grid-cols-2">
         {filtered.map((hack) => {
           const thumb = getHackathonThumb(hack);
@@ -559,6 +609,7 @@ export default function HackathonsPage() {
           );
         })}
       </div>
+      )}
     </div>
   );
 }

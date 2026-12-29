@@ -198,3 +198,20 @@ type ExternalSearchItem struct {
 	Source    string
 	Thumbnail string
 }
+
+// SavedBookmark represents a saved PYQ, hackathon, or other non-resource item.
+type SavedBookmark struct {
+	Key      string `json:"key"`
+	Kind     string `json:"kind"`
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle"`
+	URL      string `json:"url"`
+	Meta     string `json:"meta,omitempty"`
+}
+
+// SavedResponse represents GET/PUT /api/saved.
+type SavedResponse struct {
+	SavedSlugs     []string        `json:"savedSlugs"`
+	SavedBookmarks []SavedBookmark `json:"savedBookmarks"`
+	UpdatedAt      *string         `json:"updatedAt,omitempty"`
+}

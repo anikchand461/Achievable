@@ -2,6 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+import json
 import re
 import secrets
 import smtplib
@@ -1788,3 +1789,95 @@ def contributor_book_viewer(path: str = Query(..., min_length=5, max_length=300)
 </body>
 </html>"""
     return HTMLResponse(content=html)
+
+
+# ---------- Cross-Device Saved Bookmarks Sync ----------
+
+
+class SavedBookmarkPayload(BaseModel):
+    key: str
+    kind: str
+    title: str
+    subtitle: str = ""
+    url: str = ""
+    meta: str | None = None
+
+
+class SavedPayload(BaseModel):
+    savedSlugs: list[str] = []
+    savedBookmarks: list[SavedBookmarkPayload] = []
+
+
+@app.get("/api/saved")
+def get_saved(user: dict = Depends(require_user)):
+    email = user["email"].strip().lower()
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT saved_slugs, saved_bookmarks, updated_at FROM user_saved WHERE LOWER(email) = LOWER(?)",
+            (email,),
+        ).fetchone()
+    if not row:
+        return {"savedSlugs": [], "savedBookmarks": [], "updatedAt": None}
+    try:
+        slugs = json.loads(row["saved_slugs"] or "[]")
+    except Exception:
+        slugs = []
+    try:
+        bookmarks = json.loads(row["saved_bookmarks"] or "[]")
+    except Exception:
+        bookmarks = []
+    return {
+        "savedSlugs": slugs if isinstance(slugs, list) else [],
+        "savedBookmarks": bookmarks if isinstance(bookmarks, list) else [],
+        "updatedAt": row["updated_at"],
+    }
+
+
+@app.put("/api/saved")
+def put_saved(payload: SavedPayload, user: dict = Depends(require_user)):
+    email = user["email"].strip().lower()
+    now = datetime.now(timezone.utc).isoformat()
+    slugs = []
+    seen_slugs = set()
+    for s in payload.savedSlugs[:300]:
+        val = str(s).strip()
+        if val and val not in seen_slugs:
+            seen_slugs.add(val)
+            slugs.append(val)
+
+    bookmarks = []
+    seen_keys = set()
+    for b in payload.savedBookmarks[:300]:
+        key = b.key.strip()
+        if not key or key in seen_keys:
+            continue
+        seen_keys.add(key)
+        bookmarks.append(
+            {
+                "key": key,
+                "kind": b.kind.strip() or "pyq",
+                "title": b.title.strip()[:200],
+                "subtitle": b.subtitle.strip()[:240],
+                "url": b.url.strip()[:500] if _is_safe_http_url(b.url.strip()) else "",
+                "meta": b.meta.strip()[:120] if b.meta else None,
+            }
+        )
+
+    slugs_json = json.dumps(slugs)
+    bookmarks_json = json.dumps(bookmarks)
+    with get_connection() as conn:
+        existing = conn.execute(
+            "SELECT email FROM user_saved WHERE LOWER(email) = LOWER(?)",
+            (email,),
+        ).fetchone()
+        if existing:
+            conn.execute(
+                "UPDATE user_saved SET saved_slugs = ?, saved_bookmarks = ?, updated_at = ? WHERE LOWER(email) = LOWER(?)",
+                (slugs_json, bookmarks_json, now, email),
+            )
+        else:
+            conn.execute(
+                "INSERT INTO user_saved (email, saved_slugs, saved_bookmarks, updated_at) VALUES (?, ?, ?, ?)",
+                (email, slugs_json, bookmarks_json, now),
+            )
+    return {"savedSlugs": slugs, "savedBookmarks": bookmarks, "updatedAt": now}

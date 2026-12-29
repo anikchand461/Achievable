@@ -19,9 +19,10 @@ type SearchScreen struct {
 	app  *App
 	list widget.List
 
-	queryEd   widget.Editor
-	clearBtn  widget.Clickable
-	catIdx    int
+	queryEd         widget.Editor
+	clearBtn        widget.Clickable
+	clearFiltersBtn widget.Clickable
+	catIdx          int
 	catBtns   [6]widget.Clickable
 	itemBtns  []widget.Clickable
 
@@ -347,6 +348,10 @@ func (s *SearchScreen) Layout(gtx layout.Context) layout.Dimensions {
 	if s.clearBtn.Clicked(gtx) {
 		s.queryEd.SetText("")
 	}
+	if s.clearFiltersBtn.Clicked(gtx) {
+		s.queryEd.SetText("")
+		s.catIdx = 0
+	}
 	for i := range s.catBtns {
 		if s.catBtns[i].Clicked(gtx) {
 			s.catIdx = i
@@ -420,7 +425,12 @@ func (s *SearchScreen) Layout(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
-	return th.List(gtx, &s.list, len(results)+1, func(gtx layout.Context, idx int) layout.Dimensions {
+	totalRows := len(results) + 1
+	emptySearch := len(results) == 0
+	if emptySearch {
+		totalRows = 2
+	}
+	return th.List(gtx, &s.list, totalRows, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -464,6 +474,22 @@ func (s *SearchScreen) Layout(gtx layout.Context) layout.Dimensions {
 						return th.Caption(gtx, lbl)
 					}),
 				)
+			})
+		}
+
+		if emptySearch {
+			return layout.Inset{Top: 8, Bottom: dockClearance, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "No results matched") }),
+						layout.Rigid(layout.Spacer{Height: 4}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, "Try clearing your search query or switching back to All.") }),
+						layout.Rigid(layout.Spacer{Height: 12}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.PrimaryBtn(gtx, &s.clearFiltersBtn, "Clear all filters")
+						}),
+					)
+				})
 			})
 		}
 

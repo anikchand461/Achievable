@@ -60,6 +60,7 @@ type CampusScreen struct {
 	semToggle     widget.Clickable
 	syncBtn       widget.Clickable
 	addToggle     widget.Clickable
+	clearPyqBtn   widget.Clickable
 	showAdd       bool
 
 	addCodeEd widget.Editor
@@ -289,7 +290,11 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 	var pyqMatched int
 	if c.sub == CampusPyqs {
 		pyqFiltered, pyqMatched = c.preparePyqs(gtx)
-		totalRows = 2 + len(pyqFiltered)
+		if len(pyqFiltered) == 0 {
+			totalRows = 3
+		} else {
+			totalRows = 2 + len(pyqFiltered)
+		}
 	}
 
 	return th.List(gtx, &c.list, totalRows, func(gtx layout.Context, idx int) layout.Dimensions {
@@ -330,6 +335,21 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 			if idx == 1 {
 				return layout.Inset{Top: 4, Bottom: 6, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return c.layoutPyqControls(gtx, len(pyqFiltered), pyqMatched)
+				})
+			}
+			if len(pyqFiltered) == 0 {
+				return layout.Inset{Top: 8, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "No PYQs matched") }),
+							layout.Rigid(layout.Spacer{Height: 4}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, "Try clearing your scope, branch, semester, or search filters.") }),
+							layout.Rigid(layout.Spacer{Height: 12}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.PrimaryBtn(gtx, &c.clearPyqBtn, "Clear all filters")
+							}),
+						)
+					})
 				})
 			}
 			pIdx := idx - 2
@@ -462,6 +482,15 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 	if c.addSubmit.Clicked(gtx) {
 		c.addPyq()
 	}
+	if c.clearPyqBtn.Clicked(gtx) {
+		c.pyqScope = "all"
+		c.pyqBranch = "All"
+		c.pyqSem = 0
+		c.pyqSearch.SetText("")
+		c.showScopeMenu = false
+		c.showBrMenu = false
+		c.showSemMenu = false
+	}
 
 	scopes := [3]string{"all", "hit", "makaut"}
 	for i := range c.pyqScopeBtns {
@@ -549,6 +578,7 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 				URL:      p.URL,
 				Meta:     p.Code,
 			})
+			c.app.PushSavedToCloud()
 			if saved {
 				c.app.Toast("Saved PYQ")
 			} else {

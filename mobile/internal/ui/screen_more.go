@@ -41,6 +41,7 @@ type MoreScreen struct {
 	newsVer      int
 	newsLoading  bool
 	newsLive     bool
+	newsSyncedAt time.Time
 	newsSrc      string
 	newsSearch   widget.Editor
 	newsSrcBtn   [4]widget.Clickable
@@ -134,6 +135,7 @@ func (m *MoreScreen) LoadNews() {
 		m.articles = res.Articles
 		m.newsVer++
 		m.newsLive = res.Live
+		m.newsSyncedAt = time.Now()
 		m.mu.Unlock()
 		m.app.store.SetCachedNews(res.Articles)
 		m.app.Invalidate()
@@ -520,6 +522,7 @@ func (m *MoreScreen) LayoutNews(gtx layout.Context) layout.Dimensions {
 	m.mu.Lock()
 	loading := m.newsLoading
 	newsVer := m.newsVer
+	newsSyncedAt := m.newsSyncedAt
 	m.mu.Unlock()
 
 	q := strings.ToLower(strings.TrimSpace(m.newsSearch.Text()))
@@ -564,7 +567,24 @@ func (m *MoreScreen) LayoutNews(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.H1(gtx, "Tech Feed") }),
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								sub := "Hacker News, Dev.to & Lobste.rs"
+								if loading {
+									sub = "Syncing live feed..."
+								} else if !newsSyncedAt.IsZero() {
+									mins := int(time.Since(newsSyncedAt).Minutes())
+									if mins < 1 {
+										sub = "Updated just now"
+									} else {
+										sub = fmt.Sprintf("Updated %dm ago", mins)
+									}
+								}
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H1(gtx, "Tech Feed") }),
+									layout.Rigid(layout.Spacer{Height: 2}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, sub) }),
+								)
+							}),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SecondaryBtn(gtx, &m.newsRefBtn, "Refresh") }),
 						)
 					}),
@@ -654,6 +674,7 @@ func (m *MoreScreen) LayoutThisWeek(gtx layout.Context) layout.Dimensions {
 func (m *MoreScreen) LayoutSaved(gtx layout.Context) layout.Dimensions {
 	if m.savedClearBtn.Clicked(gtx) {
 		m.app.store.ClearSaved()
+		m.app.PushSavedToCloud()
 		m.app.Toast("Cleared saved bookmarks")
 	}
 	savedSlugs, bms := m.app.store.SavedSnapshot()
@@ -676,6 +697,7 @@ func (m *MoreScreen) LayoutSaved(gtx layout.Context) layout.Dimensions {
 	for i := range bms {
 		if m.bmDelBtns[i].Clicked(gtx) {
 			m.app.store.ToggleBookmark(bms[i])
+			m.app.PushSavedToCloud()
 			m.app.Toast("Removed from Saved")
 			continue
 		}

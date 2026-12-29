@@ -70,6 +70,88 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const syncToBackend = (slugs: string[], bookmarks: SavedBookmark[]) => {
+    if (!session?.user) return;
+    fetch("/api/saved", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ savedSlugs: slugs, savedBookmarks: bookmarks }),
+    }).catch(() => {});
+  };
+
+  useEffect(() => {
+    if (!session?.user?.email) return;
+    let active = true;
+    fetch("/api/saved", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((remote) => {
+        if (!active || !remote) return;
+        const remoteSlugs: string[] = Array.isArray(remote.savedSlugs)
+          ? remote.savedSlugs
+          : [];
+        const remoteBookmarks: SavedBookmark[] = Array.isArray(
+          remote.savedBookmarks
+        )
+          ? remote.savedBookmarks
+          : [];
+
+        let localSlugs: string[] = [];
+        let localBookmarks: SavedBookmark[] = [];
+        try {
+          const rs =
+            localStorage.getItem("campushive-saved") ??
+            localStorage.getItem("achievable-saved");
+          if (rs) localSlugs = JSON.parse(rs);
+          const rb = localStorage.getItem("campushive-saved-bookmarks");
+          if (rb) localBookmarks = JSON.parse(rb);
+        } catch {
+          // ignore
+        }
+
+        const mergedSlugs = Array.from(new Set([...remoteSlugs, ...localSlugs]));
+        const seenKeys = new Set<string>();
+        const mergedBookmarks: SavedBookmark[] = [];
+        for (const b of [...remoteBookmarks, ...localBookmarks]) {
+          if (b?.key && !seenKeys.has(b.key)) {
+            seenKeys.add(b.key);
+            mergedBookmarks.push(b);
+          }
+        }
+
+        setSavedSlugs(mergedSlugs);
+        setSavedBookmarks(mergedBookmarks);
+        try {
+          localStorage.setItem("campushive-saved", JSON.stringify(mergedSlugs));
+          localStorage.setItem(
+            "campushive-saved-bookmarks",
+            JSON.stringify(mergedBookmarks)
+          );
+        } catch {
+          // ignore
+        }
+
+        if (
+          mergedSlugs.length > remoteSlugs.length ||
+          mergedBookmarks.length > remoteBookmarks.length
+        ) {
+          fetch("/api/saved", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({
+              savedSlugs: mergedSlugs,
+              savedBookmarks: mergedBookmarks,
+            }),
+          }).catch(() => {});
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [session?.user?.email]);
+
   const requireAuthOrRedirect = () => {
     if (session?.user) return true;
     const nextPath = `${window.location.pathname}${window.location.search}`;
@@ -90,6 +172,7 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // ignore
       }
+      syncToBackend(next, savedBookmarks);
       return next;
     });
   };
@@ -104,6 +187,7 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // ignore
       }
+      syncToBackend(savedSlugs, next);
       return next;
     });
   };
@@ -118,6 +202,7 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
+    syncToBackend([], []);
   };
 
   const addSubmission = (item: Omit<UserSubmission, "id" | "createdAt">) => {

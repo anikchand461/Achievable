@@ -2,15 +2,20 @@ package ui
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"image"
-	_ "image/jpeg"
+	"image/jpeg"
 	_ "image/png"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
 	"campushive/mobile/internal/assets"
+	"gioui.org/app"
 	"gioui.org/f32"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -32,20 +37,52 @@ type thumbEntry struct {
 }
 
 type ThumbCache struct {
-	mu      sync.Mutex
-	entries map[string]*thumbEntry
-	client  *http.Client
-	sem     chan struct{}
-	onLoad  func()
+	mu          sync.Mutex
+	entries     map[string]*thumbEntry
+	client      *http.Client
+	sem         chan struct{}
+	diskDir     string
+	notifyTimer *time.Timer
+	onLoad      func()
 }
 
 func NewThumbCache(onLoad func()) *ThumbCache {
+	dir, err := app.DataDir()
+	if err != nil || dir == "" {
+		dir = os.TempDir()
+	}
+	diskDir := filepath.Join(dir, "campushive", "thumbs")
+	_ = os.MkdirAll(diskDir, 0o755)
 	return &ThumbCache{
 		entries: make(map[string]*thumbEntry),
 		client:  &http.Client{Timeout: 8 * time.Second},
 		sem:     make(chan struct{}, 4),
+		diskDir: diskDir,
 		onLoad:  onLoad,
 	}
+}
+
+func (tc *ThumbCache) scheduleNotify() {
+	if tc.onLoad == nil {
+		return
+	}
+	tc.mu.Lock()
+	if tc.notifyTimer != nil {
+		tc.mu.Unlock()
+		return
+	}
+	tc.notifyTimer = time.AfterFunc(75*time.Millisecond, func() {
+		tc.mu.Lock()
+		tc.notifyTimer = nil
+		tc.mu.Unlock()
+		tc.onLoad()
+	})
+	tc.mu.Unlock()
+}
+
+func (tc *ThumbCache) diskPath(remoteURL string) string {
+	sum := sha256.Sum256([]byte(remoteURL))
+	return filepath.Join(tc.diskDir, hex.EncodeToString(sum[:12])+".jpg")
 }
 
 func downscaleThumb(img image.Image, maxW, maxH int) image.Image {
@@ -137,14 +174,25 @@ func (tc *ThumbCache) decodeLocal(cacheKey string, raw []byte) {
 	tc.mu.Lock()
 	tc.putLocked(cacheKey, &thumbEntry{op: imgOp, ok: true, loaded: true})
 	tc.mu.Unlock()
-	if tc.onLoad != nil {
-		tc.onLoad()
-	}
+	tc.scheduleNotify()
 }
 
 func (tc *ThumbCache) fetchRemote(cacheKey, remoteURL string) {
 	tc.sem <- struct{}{}
 	defer func() { <-tc.sem }()
+
+	// Fast path: check disk cache first to avoid network fetch on future launches.
+	dp := tc.diskPath(remoteURL)
+	if raw, err := os.ReadFile(dp); err == nil && len(raw) > 0 {
+		if img, _, derr := image.Decode(bytes.NewReader(raw)); derr == nil {
+			imgOp := paint.NewImageOp(img)
+			tc.mu.Lock()
+			tc.putLocked(cacheKey, &thumbEntry{op: imgOp, ok: true, loaded: true})
+			tc.mu.Unlock()
+			tc.scheduleNotify()
+			return
+		}
+	}
 
 	req, err := http.NewRequest(http.MethodGet, remoteURL, nil)
 	if err != nil {
@@ -163,13 +211,16 @@ func (tc *ThumbCache) fetchRemote(cacheKey, remoteURL string) {
 	if err != nil {
 		return
 	}
-	imgOp := paint.NewImageOp(downscaleThumb(img, thumbMaxDecodeW, thumbMaxDecodeH))
+	scaled := downscaleThumb(img, thumbMaxDecodeW, thumbMaxDecodeH)
+	if f, cerr := os.Create(dp); cerr == nil {
+		_ = jpeg.Encode(f, scaled, &jpeg.Options{Quality: 82})
+		_ = f.Close()
+	}
+	imgOp := paint.NewImageOp(scaled)
 	tc.mu.Lock()
 	tc.putLocked(cacheKey, &thumbEntry{op: imgOp, ok: true, loaded: true})
 	tc.mu.Unlock()
-	if tc.onLoad != nil {
-		tc.onLoad()
-	}
+	tc.scheduleNotify()
 }
 
 // DrawThumb renders a rounded thumbnail image (local embedded or remote) with aspect-fill scaling.

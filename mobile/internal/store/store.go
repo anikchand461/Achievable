@@ -19,15 +19,8 @@ type CgpaRow struct {
 	Grade   string  `json:"grade"`
 }
 
-// SavedBookmark represents a saved PYQ, hackathon, or other non-resource item.
-type SavedBookmark struct {
-	Key      string `json:"key"`
-	Kind     string `json:"kind"` // "pyq" | "hackathon"
-	Title    string `json:"title"`
-	Subtitle string `json:"subtitle"`
-	URL      string `json:"url"`
-	Meta     string `json:"meta,omitempty"`
-}
+// SavedBookmark aliases api.SavedBookmark for local persistence and cloud sync.
+type SavedBookmark = api.SavedBookmark
 
 // AppState is persisted locally in app.DataDir().
 type AppState struct {
@@ -52,9 +45,11 @@ type AppState struct {
 
 // Store manages thread-safe persistent app state.
 type Store struct {
-	mu    sync.RWMutex
-	path  string
-	state AppState
+	mu        sync.RWMutex
+	path      string
+	state     AppState
+	saveTimer *time.Timer
+	saveMu    sync.Mutex
 }
 
 func defaultCgpaRows() []CgpaRow {
@@ -120,11 +115,19 @@ func Load() *Store {
 }
 
 func (s *Store) saveLocked() {
-	raw, err := json.MarshalIndent(s.state, "", "  ")
+	raw, err := json.Marshal(s.state)
 	if err != nil {
 		return
 	}
-	_ = os.WriteFile(s.path, raw, 0o600)
+	path := s.path
+	s.saveMu.Lock()
+	if s.saveTimer != nil {
+		s.saveTimer.Stop()
+	}
+	s.saveTimer = time.AfterFunc(120*time.Millisecond, func() {
+		_ = os.WriteFile(path, raw, 0o600)
+	})
+	s.saveMu.Unlock()
 }
 
 func (s *Store) Get() AppState {
@@ -305,6 +308,48 @@ func (s *Store) CachedHackathons() []api.Hackathon {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return append([]api.Hackathon(nil), s.state.CachedHackathons...)
+}
+
+// MergeRemoteSaved merges cloud-synced slugs and bookmarks with local state.
+func (s *Store) MergeRemoteSaved(remoteSlugs []string, remoteBookmarks []SavedBookmark) ([]string, []SavedBookmark, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	seenSlugs := make(map[string]bool, len(remoteSlugs)+len(s.state.SavedSlugs))
+	var mergedSlugs []string
+	for _, sl := range remoteSlugs {
+		if sl != "" && !seenSlugs[sl] {
+			seenSlugs[sl] = true
+			mergedSlugs = append(mergedSlugs, sl)
+		}
+	}
+	for _, sl := range s.state.SavedSlugs {
+		if sl != "" && !seenSlugs[sl] {
+			seenSlugs[sl] = true
+			mergedSlugs = append(mergedSlugs, sl)
+		}
+	}
+
+	seenKeys := make(map[string]bool, len(remoteBookmarks)+len(s.state.SavedBookmarks))
+	var mergedBookmarks []SavedBookmark
+	for _, b := range remoteBookmarks {
+		if b.Key != "" && !seenKeys[b.Key] {
+			seenKeys[b.Key] = true
+			mergedBookmarks = append(mergedBookmarks, b)
+		}
+	}
+	for _, b := range s.state.SavedBookmarks {
+		if b.Key != "" && !seenKeys[b.Key] {
+			seenKeys[b.Key] = true
+			mergedBookmarks = append(mergedBookmarks, b)
+		}
+	}
+
+	localHadExtra := len(mergedSlugs) > len(remoteSlugs) || len(mergedBookmarks) > len(remoteBookmarks)
+	s.state.SavedSlugs = mergedSlugs
+	s.state.SavedBookmarks = mergedBookmarks
+	s.saveLocked()
+	return append([]string(nil), mergedSlugs...), append([]SavedBookmark(nil), mergedBookmarks...), localHadExtra
 }
 
 func hasStringID(slice []string, id string) bool {

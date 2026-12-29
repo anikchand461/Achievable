@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Flame, MessageSquare, Newspaper, Search } from "lucide-react";
+import { ArrowUpRight, Flame, MessageSquare, Newspaper, RefreshCw, Search } from "lucide-react";
 import funNewsThumbnails from "@/data/fun-news-thumbnails.json";
 
 const NEWS_SOURCE_THUMBNAILS: Record<DevNewsItem["source"], string> = {
@@ -36,19 +36,28 @@ const SOURCE_BADGES: Record<DevNewsItem["source"], string> = {
 export default function TechFeedPage() {
   const [articles, setArticles] = useState<DevNewsItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [syncedAt, setSyncedAt] = useState<string | null>(null);
   const [source, setSource] = useState<NewsSource>("All");
   const [query, setQuery] = useState("");
 
-  useEffect(() => {
+  const loadNews = () => {
+    setLoading(true);
     fetch("/api/news")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (Array.isArray(data?.articles)) {
           setArticles(data.articles);
+          setSyncedAt(
+            new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          );
         }
       })
       .catch(() => {})
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadNews();
   }, []);
 
   const filtered = useMemo(() => {
@@ -73,9 +82,26 @@ export default function TechFeedPage() {
           </Link>{" "}
           / Tech Feed
         </div>
-        <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-300">
-          <Newspaper className="h-3.5 w-3.5" />
-          <span>Live Developer News</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-2 rounded-full bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-600 dark:text-indigo-300">
+            <Newspaper className="h-3.5 w-3.5" />
+            <span>
+              {loading
+                ? "Syncing live feed…"
+                : syncedAt
+                ? `Synced · ${syncedAt}`
+                : "Live Developer News"}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={loadNews}
+            disabled={loading}
+            className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
         </div>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
           Dev tech feed
@@ -129,8 +155,18 @@ export default function TechFeedPage() {
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl bg-surface p-8 text-center text-sm text-muted-foreground shadow-[var(--shadow-card)]">
-          No stories matched your filter right now.
+        <div className="rounded-2xl bg-surface p-8 text-center text-sm text-muted-foreground shadow-[var(--shadow-card)] space-y-3">
+          <p>No stories matched your filter right now.</p>
+          <button
+            type="button"
+            onClick={() => {
+              setSource("All");
+              setQuery("");
+            }}
+            className="inline-flex items-center rounded-full bg-primary px-4 py-2 text-xs font-medium text-primary-foreground cursor-pointer"
+          >
+            Clear all filters
+          </button>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">

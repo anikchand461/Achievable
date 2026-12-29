@@ -31,9 +31,10 @@ type ExploreScreen struct {
 	sortBy          string
 	showFilters     bool
 
-	filterBtn   widget.Clickable
-	closeFilter widget.Clickable
-	fabBtn      widget.Clickable
+	filterBtn       widget.Clickable
+	closeFilter     widget.Clickable
+	clearFiltersBtn widget.Clickable
+	fabBtn          widget.Clickable
 	savedStat   widget.Clickable
 	marStat     widget.Clickable
 	weekStat    widget.Clickable
@@ -251,6 +252,15 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
+	if e.clearFiltersBtn.Clicked(gtx) {
+		e.selectedShelf = "all"
+		e.selectedType = "All"
+		e.selectedPricing = "All"
+		e.selectedLevel = "All"
+		e.sortBy = "Score"
+		e.searchEd.SetText("")
+	}
+
 	items := e.filtered()
 	if len(e.itemBtns) < len(items) {
 		e.itemBtns = make([]widget.Clickable, len(items))
@@ -264,7 +274,12 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 	th := e.app.th
 	thisWeekCount := e.thisWeekCount
 
-	base := th.List(gtx, &e.list, len(items)+1, func(gtx layout.Context, idx int) layout.Dimensions {
+	totalRows := len(items) + 1
+	emptyExplore := len(items) == 0
+	if emptyExplore {
+		totalRows = 2
+	}
+	base := th.List(gtx, &e.list, totalRows, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			greeting := "Welcome back"
 			if u := e.app.User(); u != nil && strings.TrimSpace(u.Name) != "" {
@@ -515,6 +530,22 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						return th.Chip(gtx, &e.filterBtn, lbl, e.selectedType != "All" || e.selectedPricing != "All")
 					}),
 				)
+			})
+		}
+
+		if emptyExplore {
+			return layout.Inset{Top: 8, Bottom: dockClearance, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "No resources matched") }),
+						layout.Rigid(layout.Spacer{Height: 4}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, "Try clearing your shelf, type, pricing, or search filters.") }),
+						layout.Rigid(layout.Spacer{Height: 12}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.PrimaryBtn(gtx, &e.clearFiltersBtn, "Clear all filters")
+						}),
+					)
+				})
 			})
 		}
 

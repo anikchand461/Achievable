@@ -193,6 +193,14 @@ _SCHEMA_STATEMENTS = (
         PRIMARY KEY (item_type, item_id)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS user_saved (
+        email TEXT PRIMARY KEY,
+        saved_slugs TEXT NOT NULL DEFAULT '[]',
+        saved_bookmarks TEXT NOT NULL DEFAULT '[]',
+        updated_at TEXT NOT NULL
+    )
+    """,
 )
 
 
