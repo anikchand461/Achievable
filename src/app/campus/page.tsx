@@ -22,9 +22,9 @@ export default function CampusHubPage() {
 
   return (
     <CampusGate>
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-14">
+      <div className="mx-auto max-w-6xl px-3 py-6 sm:px-6 sm:py-8 space-y-10 sm:space-y-14">
       {/* Hero */}
-      <section className="card-surface rounded-3xl p-7 sm:p-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+      <section className="card-surface rounded-2xl sm:rounded-3xl p-5 sm:p-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
         <div className="space-y-5">
           <div className="inline-flex items-center gap-2 rounded-full bg-honey-soft px-3 py-1 text-xs font-medium text-honey-text">
             <GraduationCap className="h-3.5 w-3.5" />

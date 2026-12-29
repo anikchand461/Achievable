@@ -65,7 +65,7 @@ const FEED_ROWS = [
   },
   {
     title: "Verified Google OAuth campus check-in",
-    sub: "Auth · College & branch sync",
+    sub: "Auth · Program & branch sync",
     status: "Active",
     tone: "indigo",
     time: "09:18",

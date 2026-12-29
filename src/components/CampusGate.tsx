@@ -9,29 +9,25 @@ import type { HitProgramType, TrackedUser } from "@/lib/users-store";
 export function CampusGate({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const [profile, setProfile] = useState<TrackedUser | null>(null);
-  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [loadedEmail, setLoadedEmail] = useState<string | null>(null);
 
-  const [university, setUniversity] = useState("");
-  const [college, setCollege] = useState("");
   const [programType, setProgramType] =
     useState<HitProgramType>("B.Tech (MAKAUT)");
   const [branch, setBranch] = useState<string>("CSE");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
+  const userEmail = session?.user?.email ?? null;
+
   useEffect(() => {
-    if (status === "loading") return;
-    if (!session?.user?.email) {
-      setLoadingProfile(false);
-      return;
-    }
+    if (status === "loading" || !userEmail) return;
 
     fetch("/api/users?me=1")
       .then((r) => r.json())
       .then((d) => setProfile(d.user ?? null))
       .catch(() => {})
-      .finally(() => setLoadingProfile(false));
-  }, [session, status]);
+      .finally(() => setLoadedEmail(userEmail));
+  }, [userEmail, status]);
 
   const handleCheckIn = async (e: FormEvent) => {
     e.preventDefault();
@@ -41,7 +37,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
       const res = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ university, college, programType, branch }),
+        body: JSON.stringify({ programType, branch }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -56,7 +52,9 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
     }
   };
 
-  if (status === "loading" || loadingProfile) {
+  const loadingProfile = status === "loading" || (Boolean(userEmail) && loadedEmail !== userEmail);
+
+  if (loadingProfile) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16 text-center text-sm text-muted-foreground">
         Checking campus student access...
@@ -129,7 +127,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
             <p className="text-sm text-muted-foreground">
               Signed in as{" "}
               <strong className="text-foreground">{session.user.email}</strong>.
-              Enter your college and branch details once to unlock PYQ Hub For All.
+              Enter your program and branch details once to unlock PYQ Hub For All.
             </p>
           </div>
 
@@ -138,36 +136,6 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
               {error}
             </div>
           )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label htmlFor="university" className="text-xs font-medium">
-                University
-              </label>
-              <input
-                id="university"
-                required
-                value={university}
-                onChange={(e) => setUniversity(e.target.value)}
-                placeholder="e.g. MAKAUT, AKTU, VTU"
-                className="h-10 w-full rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none focus:ring-2 focus:ring-brand/40"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="college" className="text-xs font-medium">
-                College Name
-              </label>
-              <input
-                id="college"
-                required
-                value={college}
-                onChange={(e) => setCollege(e.target.value)}
-                placeholder="Your college name"
-                className="h-10 w-full rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none focus:ring-2 focus:ring-brand/40"
-              />
-            </div>
-          </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -223,9 +191,7 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
         <div className="inline-flex flex-wrap items-center gap-2 rounded-full bg-emerald-500/10 px-3.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
           <CheckCircle2 className="h-3.5 w-3.5" />
           <span>
-            Verified · {profile.university ?? "University"} ·{" "}
-            {profile.college ?? "College"} · {profile.branch} (
-            {profile.programType})
+            Verified · {profile.branch} ({profile.programType})
           </span>
         </div>
       </div>

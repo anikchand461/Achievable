@@ -14,7 +14,7 @@ const FAQS = [
   },
   {
     q: "Why do I sign in with Google to use PYQ Hub For All?",
-    a: "Signing in keeps your saved picks and progress synced. Inside PYQ Hub For All, you just select your university, college, and branch once to unlock semester PYQs, MAR tracker, and SGPA tools.",
+    a: "Signing in keeps your saved picks and progress synced. Inside PYQ Hub For All, you just select your program and branch once to unlock semester PYQs, MAR tracker, and SGPA tools.",
   },
   {
     q: "How can I recommend a resource or study guide?",

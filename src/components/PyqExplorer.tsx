@@ -194,7 +194,7 @@ export function PyqExplorer({
       }
     }
     return Array.from(set).sort((a, b) => b.localeCompare(a));
-  }, [papers, scope, branch, semester, subjectFilter]);
+  }, [papers, scope, branch, semester, subjectFilter, hiddenPyqIds]);
 
   const availableSubjects = useMemo(() => {
     const set = new Set<string>();
@@ -207,7 +207,7 @@ export function PyqExplorer({
       set.add(p.subject);
     }
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [papers, scope, branch, semester, yearFilter]);
+  }, [papers, scope, branch, semester, yearFilter, hiddenPyqIds]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -443,7 +443,7 @@ export function PyqExplorer({
           openLocalPdfFile(file);
         }
       }}
-      className={`rounded-3xl bg-surface p-5 sm:p-8 shadow-[var(--shadow-card)] space-y-6 transition-all ${
+      className={`rounded-2xl sm:rounded-3xl bg-surface p-4 sm:p-8 shadow-[var(--shadow-card)] space-y-5 sm:space-y-6 transition-all ${
         isDraggingPdf ? "ring-2 ring-indigo-500 bg-indigo-500/5" : ""
       }`}
     >
@@ -455,7 +455,7 @@ export function PyqExplorer({
         className="hidden"
       />
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-text">
             <FileText className="h-4 w-4" />
@@ -467,48 +467,48 @@ export function PyqExplorer({
                 : "HIT & MAKAUT PYQ Archive"}
             </span>
           </div>
-          <h2 className="text-xl font-semibold">
+          <h2 className="text-lg sm:text-xl font-semibold">
             Previous Year Question Papers (Sem 1–8)
           </h2>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs sm:text-sm text-muted-foreground">
             Segregated by subject, semester, branch, and year. Open archive PDFs or pick a PDF from
             your local drive with side-by-side Excalidraw notes.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center shrink-0">
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-3.5 py-2 text-xs font-medium text-brand-text ring-1 ring-indigo-500/30 hover:bg-indigo-500/20 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-indigo-500/15 px-3 py-2 text-xs font-medium text-brand-text ring-1 ring-indigo-500/30 hover:bg-indigo-500/20 cursor-pointer"
           >
-            <FolderOpen className="h-3.5 w-3.5" />
-            <span>Open Local PDF</span>
+            <FolderOpen className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Open Local PDF</span>
           </button>
           <button
             type="button"
             onClick={() => setSplitOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:bg-background cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-surface-2 px-3 py-2 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:bg-background cursor-pointer"
           >
-            <PenTool className="h-3.5 w-3.5 text-brand-text" />
-            <span>{splitOpen ? "Hide Excalidraw" : "Excalidraw Notes"}</span>
+            <PenTool className="h-3.5 w-3.5 shrink-0 text-brand-text" />
+            <span className="truncate">{splitOpen ? "Hide Excalidraw" : "Excalidraw Notes"}</span>
           </button>
           <button
             type="button"
             onClick={handleSync}
             disabled={syncing}
-            className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-2 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:bg-background cursor-pointer disabled:opacity-60"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-surface-2 px-3 py-2 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:bg-background cursor-pointer disabled:opacity-60"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
-            <span>{syncing ? "Checking..." : "Check updates"}</span>
+            <RefreshCw className={`h-3.5 w-3.5 shrink-0 ${syncing ? "animate-spin" : ""}`} />
+            <span className="truncate">{syncing ? "Checking..." : "Check updates"}</span>
           </button>
           <button
             type="button"
             onClick={() => setShowAdd((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-2 text-xs font-medium text-primary-foreground cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-medium text-primary-foreground cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5" />
-            <span>Add PYQ</span>
+            <Plus className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Add PYQ</span>
           </button>
         </div>
       </div>
@@ -524,7 +524,7 @@ export function PyqExplorer({
           ref={workspaceRef}
           className="rounded-2xl border border-indigo-500/30 bg-surface-2/60 p-3 sm:p-4 space-y-3"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="min-w-0 flex-1">
               <div className="truncate text-xs font-semibold text-foreground">
                 {activeDoc ? activeDoc.title : "Excalidraw PYQ Scratchpad"}
@@ -536,9 +536,9 @@ export function PyqExplorer({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               {activeDoc && splitOpen && (
-                <div className="flex items-center gap-1 rounded-full border border-line bg-surface p-1">
+                <div className="hidden lg:flex items-center gap-1 rounded-full border border-line bg-surface p-1">
                   {RATIO_OPTIONS.map((opt) => (
                     <button
                       key={opt.id}
@@ -612,7 +612,7 @@ export function PyqExplorer({
                 <iframe
                   src={activeDoc.url}
                   title={activeDoc.title}
-                  className="h-[55vh] sm:h-[70vh] w-full"
+                  className="h-[50dvh] sm:h-[68vh] w-full"
                 />
               </div>
             )}
@@ -640,7 +640,7 @@ export function PyqExplorer({
                 <iframe
                   src="https://excalidraw.com/"
                   title="Excalidraw PYQ Notes"
-                  className="h-[55vh] sm:h-[70vh] w-full border-0"
+                  className="h-[50dvh] sm:h-[68vh] w-full border-0"
                   allow="clipboard-read; clipboard-write"
                 />
               </div>
@@ -667,7 +667,7 @@ export function PyqExplorer({
       {showAdd && (
         <form
           onSubmit={handleAdd}
-          className="grid grid-cols-1 gap-3 rounded-2xl bg-surface-2 p-4 sm:grid-cols-3"
+          className="grid grid-cols-1 gap-3 rounded-2xl bg-surface-2 p-4 sm:grid-cols-2 lg:grid-cols-3"
         >
           <input
             required
@@ -733,7 +733,7 @@ export function PyqExplorer({
       {/* Archive Scope Toggle (hidden when section is locked to HIT or MAKAUT) */}
       {!lockedScope && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:flex-wrap sm:items-center">
             {(
               [
                 { id: "hit", label: "HIT Autonomous PYQs" },
@@ -750,7 +750,7 @@ export function PyqExplorer({
                   setYearFilter("All");
                   setGroupBy(item.id === "makaut" ? "semester" : "subject");
                 }}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                className={`rounded-full px-3 py-1.5 text-center text-xs font-medium transition-colors cursor-pointer ${
                   scope === item.id
                     ? "bg-indigo-500/15 text-brand-text ring-1 ring-indigo-500/40"
                     : "bg-surface-2 text-muted-foreground hover:text-foreground"
@@ -840,7 +840,7 @@ export function PyqExplorer({
       </div>
 
       {/* Branch & Semester Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap gap-1.5">
           {availableBranches.map((b) => (
             <button
@@ -1000,9 +1000,9 @@ export function PyqExplorer({
                       [semFolder.semester]: !isSemOpen,
                     }))
                   }
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-background/50 cursor-pointer"
+                  className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 py-3 sm:px-4 text-left transition-colors hover:bg-background/50 cursor-pointer"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
                     {isSemOpen ? (
                       <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                     ) : (
@@ -1017,12 +1017,12 @@ export function PyqExplorer({
                       Semester {semFolder.semester}
                     </span>
                     {semFolder.semester <= 2 && (
-                      <span className="rounded-full bg-background px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground">
+                      <span className="rounded-full bg-background px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground whitespace-nowrap">
                         1st Year Common
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 shrink-0 font-mono text-[11px] text-muted-foreground">
+                  <div className="flex items-center gap-1.5 pl-6 sm:pl-0 shrink-0 font-mono text-[11px] text-muted-foreground whitespace-nowrap">
                     <span>{semFolder.subjects.length} subjects</span>
                     <span>·</span>
                     <span>{semFolder.totalPapers} papers</span>
@@ -1030,7 +1030,7 @@ export function PyqExplorer({
                 </button>
 
                 {isSemOpen && (
-                  <div className="border-t border-line bg-background/40 p-3 sm:p-4">
+                  <div className="border-t border-line bg-background/40 p-2.5 sm:p-4">
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       {semFolder.subjects.map((subjFolder) => {
                         const subjKey = `${semFolder.semester}::${subjFolder.subject}`;
@@ -1040,7 +1040,7 @@ export function PyqExplorer({
                         return (
                           <div
                             key={subjKey}
-                            className={`rounded-xl border border-line bg-surface transition-colors ${
+                            className={`min-w-0 rounded-xl border border-line bg-surface transition-colors ${
                               isSubjOpen ? "sm:col-span-2" : ""
                             }`}
                           >
@@ -1052,24 +1052,24 @@ export function PyqExplorer({
                                   [subjKey]: !isSubjOpen,
                                 }))
                               }
-                              className="flex w-full items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-surface-2/60 rounded-xl cursor-pointer"
+                              className="flex w-full items-start sm:items-center justify-between gap-2 px-3 py-2.5 sm:px-3.5 text-left hover:bg-surface-2/60 rounded-xl cursor-pointer"
                             >
-                              <div className="flex items-center gap-2 min-w-0">
+                              <div className="flex items-start sm:items-center gap-2 min-w-0">
                                 {isSubjOpen ? (
-                                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                  <ChevronDown className="h-3.5 w-3.5 shrink-0 mt-0.5 sm:mt-0 text-muted-foreground" />
                                 ) : (
-                                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                  <ChevronRight className="h-3.5 w-3.5 shrink-0 mt-0.5 sm:mt-0 text-muted-foreground" />
                                 )}
                                 {isSubjOpen ? (
-                                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                                  <FolderOpen className="h-3.5 w-3.5 shrink-0 mt-0.5 sm:mt-0 text-indigo-400" />
                                 ) : (
-                                  <Folder className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
+                                  <Folder className="h-3.5 w-3.5 shrink-0 mt-0.5 sm:mt-0 text-indigo-400" />
                                 )}
                                 <div className="min-w-0">
-                                  <div className="truncate text-xs font-semibold text-foreground">
+                                  <div className="text-xs font-semibold text-foreground leading-snug break-words sm:truncate">
                                     {subjFolder.subject}
                                   </div>
-                                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] text-muted-foreground">
                                     <span className="font-mono text-brand-text">
                                       {subjFolder.codes.join(", ")}
                                     </span>
@@ -1090,36 +1090,36 @@ export function PyqExplorer({
                             </button>
 
                             {isSubjOpen && (
-                              <div className="border-t border-line divide-y divide-line/60 px-3.5 py-1.5">
+                              <div className="border-t border-line divide-y divide-line/60 px-3 sm:px-3.5 py-1.5">
                                 {subjFolder.items.map((paper) => (
                                   <div
                                     key={paper.id}
-                                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs"
+                                    className="flex flex-col gap-2 py-2.5 text-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                                   >
-                                    <div className="flex items-center gap-2 min-w-0">
+                                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
                                       <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                                       <span className="font-mono font-semibold text-foreground">
                                         {paper.years}
                                       </span>
-                                      <span className="font-mono text-[11px] text-brand-text">
+                                      <span className="font-mono text-[11px] text-brand-text break-all">
                                         {paper.code}
                                       </span>
                                       <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10.5px] text-muted-foreground">
                                         {paper.branch}
                                       </span>
                                     </div>
-                                    <div className="flex items-center gap-3 shrink-0">
+                                    <div className="flex flex-wrap items-center gap-2 sm:gap-3 pl-5 sm:pl-0">
                                       <button
                                         type="button"
                                         onClick={() => openRemotePaper(paper, false)}
-                                        className="inline-flex items-center gap-1 font-medium text-brand-text hover:underline cursor-pointer"
+                                        className="inline-flex items-center gap-1 rounded-full bg-indigo-500/10 px-2.5 py-1 sm:bg-transparent sm:p-0 font-medium text-brand-text hover:underline cursor-pointer"
                                       >
                                         <span>Open PYQ</span>
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => openRemotePaper(paper, true)}
-                                        className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                                        className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 sm:bg-transparent sm:p-0 text-muted-foreground hover:text-foreground cursor-pointer"
                                       >
                                         <PenTool className="h-3 w-3" />
                                         <span>Notes</span>
@@ -1128,7 +1128,7 @@ export function PyqExplorer({
                                         href={paper.url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-0.5 text-muted-foreground hover:text-foreground"
+                                        className="inline-flex items-center gap-0.5 rounded-full bg-surface-2 px-2.5 py-1 sm:bg-transparent sm:p-0 text-muted-foreground hover:text-foreground"
                                       >
                                         <span>Official</span>
                                         <ArrowUpRight className="h-3 w-3" />
@@ -1139,7 +1139,7 @@ export function PyqExplorer({
                                           onClick={() => setPendingRemovePaper(paper)}
                                           title={`Remove ${paper.subject}`}
                                           aria-label={`Remove ${paper.subject}`}
-                                          className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                                          className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2.5 py-1 sm:bg-transparent sm:p-0 text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
                                         >
                                           <Trash2 className="h-3 w-3" />
                                           <span>Remove</span>
@@ -1190,7 +1190,7 @@ export function PyqExplorer({
                           {paper.branch} · {paper.years}
                         </span>
                       </div>
-                      <h4 className="mt-1.5 text-sm font-semibold text-foreground">
+                      <h4 className="mt-1.5 text-sm font-semibold text-foreground break-words">
                         {paper.subject}
                       </h4>
                     </div>
