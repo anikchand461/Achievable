@@ -561,10 +561,7 @@ func (a *App) OpenSub(sub SubScreen) {
 }
 
 func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
-	statusCol := a.th.P.Surface
-	if a.User() == nil {
-		statusCol = a.th.P.Bg
-	}
+	statusCol := a.th.P.Bg
 	navCol := a.th.P.Bg
 	if !a.barsSynced || a.lastStatusColor != statusCol || a.lastNavColor != navCol {
 		a.win.Option(
@@ -887,15 +884,76 @@ func (a *App) bottomSheetOpen() bool {
 	return false
 }
 
+func (a *App) tabAccent(tab Tab) color.NRGBA {
+	switch tab {
+	case TabPaths:
+		return a.th.P.Success
+	case TabSearch:
+		return a.th.P.Cyan
+	case TabCampus:
+		return a.th.P.Warn
+	default:
+		return a.th.P.BrandText
+	}
+}
+
+func (a *App) sectionAccent() color.NRGBA {
+	switch a.sub {
+	case SubHackathons, SubDeals:
+		return a.th.P.Warn
+	case SubNews, SubLibrary, SubResearch:
+		return a.th.P.Cyan
+	case SubTimer, SubSGPA, SubCheatSheets, SubPrograms, SubFun:
+		return a.th.P.Success
+	case SubNone:
+		return a.tabAccent(a.tab)
+	default:
+		return a.th.P.BrandText
+	}
+}
+
+// dockSlideFrac returns 0 when chrome is visible and 1 when hidden, easing across 240ms.
+func (a *App) dockSlideFrac(gtx layout.Context) float32 {
+	const slideDur = 240 * time.Millisecond
+	slideFrac := float32(0.0)
+	if a.dockHidden {
+		slideFrac = 1.0
+	}
+	if !a.dockSlideStart.IsZero() {
+		elapsed := gtx.Now.Sub(a.dockSlideStart)
+		if elapsed < 0 {
+			elapsed = 0
+		}
+		if elapsed < slideDur {
+			t := float32(elapsed) / float32(slideDur)
+			if a.dockHidden {
+				slideFrac = easeOutQuint(t)
+			} else {
+				slideFrac = 1.0 - easeOutQuint(t)
+			}
+			gtx.Execute(op.InvalidateCmd{})
+		}
+	}
+	return slideFrac
+}
+
 func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimensions {
 	barH := gtx.Dp(56)
-	return layout.Background{}.Layout(gtx,
+	slideFrac := a.dockSlideFrac(gtx)
+	if a.sub == SubWebView {
+		slideFrac = 0
+	}
+	visibleH := int(float32(barH) * (1.0 - slideFrac))
+	if visibleH <= 0 {
+		return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
+	}
+	secAccent := a.sectionAccent()
+	cl := clip.Rect{Max: image.Pt(gtx.Constraints.Max.X, visibleH)}.Push(gtx.Ops)
+	off := op.Offset(image.Pt(0, visibleH-barH)).Push(gtx.Ops)
+	dims := layout.Background{}.Layout(gtx,
 		func(gtx layout.Context) layout.Dimensions {
 			sz := image.Pt(gtx.Constraints.Max.X, barH)
-			fillBox(gtx, sz, 0, a.th.P.Surface)
-			off := op.Offset(image.Pt(0, barH-gtx.Dp(1))).Push(gtx.Ops)
-			paint.FillShape(gtx.Ops, hairlineBorder(a.th.P.Line), clipRect(image.Pt(sz.X, gtx.Dp(1))))
-			off.Pop()
+			fillBox(gtx, sz, 0, blendColor(a.th.P.Surface, secAccent, 5))
 			return layout.Dimensions{Size: sz}
 		},
 		func(gtx layout.Context) layout.Dimensions {
@@ -1017,6 +1075,9 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 			})
 		},
 	)
+	off.Pop()
+	cl.Pop()
+	return layout.Dimensions{Size: image.Pt(dims.Size.X, visibleH)}
 }
 
 func (a *App) layoutBody(gtx layout.Context) layout.Dimensions {
@@ -1115,26 +1176,7 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
-	const slideDur = 240 * time.Millisecond
-	slideFrac := float32(0.0)
-	if a.dockHidden {
-		slideFrac = 1.0
-	}
-	if !a.dockSlideStart.IsZero() {
-		elapsed := gtx.Now.Sub(a.dockSlideStart)
-		if elapsed < 0 {
-			elapsed = 0
-		}
-		if elapsed < slideDur {
-			t := float32(elapsed) / float32(slideDur)
-			if a.dockHidden {
-				slideFrac = easeOutQuint(t)
-			} else {
-				slideFrac = 1.0 - easeOutQuint(t)
-			}
-			gtx.Execute(op.InvalidateCmd{})
-		}
-	}
+	slideFrac := a.dockSlideFrac(gtx)
 	if slideFrac >= 0.99 && a.dockHidden {
 		return layout.Dimensions{}
 	}
@@ -1192,9 +1234,12 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 							pillX = totalW - pillW
 						}
 						off := op.Offset(image.Pt(pillX, 0)).Push(gtx.Ops)
-						fillBox(gtx, image.Pt(pillW, pillH), 22, a.th.P.BrandSoft)
-						pillBorder := a.th.P.Brand
-						pillBorder.A = 80
+						tabCol := a.tabAccent(a.tab)
+						pillBg := tabCol
+						pillBg.A = 38
+						fillBox(gtx, image.Pt(pillW, pillH), 22, pillBg)
+						pillBorder := tabCol
+						pillBorder.A = 95
 						strokeBox(gtx, image.Pt(pillW, pillH), 22, pillBorder, 1)
 						off.Pop()
 					}
@@ -1207,7 +1252,7 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 							return a.navBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 								fg := a.th.P.Muted
 								if active {
-									fg = a.th.P.BrandText
+									fg = a.tabAccent(Tab(idx))
 								}
 								return layout.Inset{Top: 6, Bottom: 6, Left: 2, Right: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 									return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {

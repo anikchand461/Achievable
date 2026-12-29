@@ -165,29 +165,31 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		title string
 		sub   string
 		dest  SubScreen
+		col   color.NRGBA
 	}
+	th := m.app.th
 	community := []hubItem{
-		{"hacks", "Hackathons", "Live Devfolio, Unstop & Devpost events", SubHackathons},
-		{"news", "Tech Feed", "Live Hacker News, Dev.to & Lobste.rs", SubNews},
-		{"week", "This Week", "Recently added curated picks", SubThisWeek},
-		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved items", m.app.store.TotalSavedCount()), SubSaved},
-		{"submit", "Submit & Feedback", "Propose a resource or send feedback", SubSubmit},
+		{"hacks", "Hackathons", "Live Devfolio, Unstop & Devpost events", SubHackathons, th.P.Warn},
+		{"news", "Tech Feed", "Live Hacker News, Dev.to & Lobste.rs", SubNews, th.P.Cyan},
+		{"week", "This Week", "Recently added curated picks", SubThisWeek, th.P.Success},
+		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved items", m.app.store.TotalSavedCount()), SubSaved, th.P.BrandText},
+		{"submit", "Submit & Feedback", "Propose a resource or send feedback", SubSubmit, th.P.Cyan},
 	}
 	tools := []hubItem{
-		{"research", "Research Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap", SubResearch},
-		{"sgpa", "SGPA & Attendance", "Universal SGPA, 75% tracker & target CGPA", SubSGPA},
-		{"library", "Engineering Library", "Open-access books & interactive tech labs", SubLibrary},
-		{"cheatsheets", "Cheat Sheets", "Quick references with inline snippets", SubCheatSheets},
-		{"timer", "Study Timer", "Customizable Pomodoro focus sprints", SubTimer},
-		{"fun", "Break Zone", "Mini-game, typing, chess & sketchpad", SubFun},
+		{"research", "Research Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap", SubResearch, th.P.BrandText},
+		{"sgpa", "SGPA & Attendance", "Universal SGPA, 75% tracker & target CGPA", SubSGPA, th.P.Success},
+		{"library", "Engineering Library", "Open-access books & interactive tech labs", SubLibrary, th.P.Warn},
+		{"cheatsheets", "Cheat Sheets", "Quick references with inline snippets", SubCheatSheets, th.P.Cyan},
+		{"timer", "Study Timer", "Customizable Pomodoro focus sprints", SubTimer, th.P.Danger},
+		{"fun", "Break Zone", "Mini-game, typing, chess & sketchpad", SubFun, th.P.Success},
 	}
 	perks := []hubItem{
-		{"oss", "Open Source & Issues", "GSoC, LFX, Outreachy + Good First Issues", SubPrograms},
-		{"deals", "Student Deals", "Free & discounted tools for students", SubDeals},
-		{"about", "About CampusHive", "Curation standards & 9-point rubric", SubAbout},
+		{"oss", "Open Source & Issues", "GSoC, LFX, Outreachy + Good First Issues", SubPrograms, th.P.Success},
+		{"deals", "Student Deals", "Free & discounted tools for students", SubDeals, th.P.Warn},
+		{"about", "About CampusHive", "Curation standards & 9-point rubric", SubAbout, th.P.Muted},
 	}
 	if isOwner {
-		perks = append(perks, hubItem{"admin", "Admin Console", "Moderate submissions & manage users", SubAdmin})
+		perks = append(perks, hubItem{"admin", "Admin Console", "Moderate submissions & manage users", SubAdmin, th.P.Danger})
 	}
 
 	allItems := make([]hubItem, 0, len(community)+len(tools)+len(perks))
@@ -220,7 +222,6 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		})
 	}
 
-	th := m.app.th
 	renderGroupedRow := func(clk *widget.Clickable, icon, title, sub string, iconCol, textCol color.NRGBA) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			return clk.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -320,18 +321,18 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 
 		commRows := make([]layout.Widget, 0, len(community))
 		for i, it := range community {
-			commRows = append(commRows, renderGroupedRow(&m.hubBtns[i], it.icon, it.title, it.sub, th.P.BrandText, th.P.Text))
+			commRows = append(commRows, renderGroupedRow(&m.hubBtns[i], it.icon, it.title, it.sub, it.col, th.P.Text))
 		}
 
 		toolRows := make([]layout.Widget, 0, len(tools))
 		for i, it := range tools {
-			toolRows = append(toolRows, renderGroupedRow(&m.hubBtns[len(community)+i], it.icon, it.title, it.sub, th.P.BrandText, th.P.Text))
+			toolRows = append(toolRows, renderGroupedRow(&m.hubBtns[len(community)+i], it.icon, it.title, it.sub, it.col, th.P.Text))
 		}
 
 		perkRows := make([]layout.Widget, 0, len(perks))
 		offset := len(community) + len(tools)
 		for i, it := range perks {
-			perkRows = append(perkRows, renderGroupedRow(&m.hubBtns[offset+i], it.icon, it.title, it.sub, th.P.BrandText, th.P.Text))
+			perkRows = append(perkRows, renderGroupedRow(&m.hubBtns[offset+i], it.icon, it.title, it.sub, it.col, th.P.Text))
 		}
 
 		email := ""

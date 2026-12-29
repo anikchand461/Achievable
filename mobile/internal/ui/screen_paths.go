@@ -89,7 +89,7 @@ func (p *PathsScreen) Layout(gtx layout.Context) layout.Dimensions {
 			padBottom = dockClearance
 		}
 		return layout.Inset{Top: 6, Bottom: padBottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
+			return th.AccentCard(gtx, 16, th.P.Success, func(gtx layout.Context) layout.Dimensions {
 				doneSteps := 0
 				for si := range lp.Steps {
 					if p.app.store.IsPathStepDone(fmt.Sprintf("%s:step:%d", lp.Slug, si)) {

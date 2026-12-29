@@ -149,6 +149,90 @@ var EmeraldPalette = Palette{
 	White:       color.NRGBA{R: 255, G: 255, B: 255, A: 255},
 }
 
+var SunsetPalette = Palette{
+	Bg:          color.NRGBA{R: 18, G: 13, B: 24, A: 255},
+	Surface:     color.NRGBA{R: 29, G: 21, B: 38, A: 255},
+	Surface2:    color.NRGBA{R: 40, G: 29, B: 52, A: 255},
+	Line:        color.NRGBA{R: 68, G: 48, B: 86, A: 255},
+	Text:        color.NRGBA{R: 255, G: 245, B: 242, A: 255},
+	Muted:       color.NRGBA{R: 196, G: 170, B: 188, A: 255},
+	Faint:       color.NRGBA{R: 142, G: 116, B: 138, A: 255},
+	Brand:       color.NRGBA{R: 255, G: 107, B: 74, A: 255}, // Coral Sunset
+	BrandSoft:   color.NRGBA{R: 255, G: 107, B: 74, A: 44},
+	BrandText:   color.NRGBA{R: 255, G: 148, B: 120, A: 255},
+	Success:     color.NRGBA{R: 52, G: 211, B: 153, A: 255},
+	SuccessSoft: color.NRGBA{R: 52, G: 211, B: 153, A: 34},
+	Warn:        color.NRGBA{R: 251, G: 191, B: 36, A: 255},
+	WarnSoft:    color.NRGBA{R: 251, G: 191, B: 36, A: 34},
+	Danger:      color.NRGBA{R: 251, G: 113, B: 133, A: 255},
+	DangerSoft:  color.NRGBA{R: 251, G: 113, B: 133, A: 34},
+	Cyan:        color.NRGBA{R: 244, G: 114, B: 182, A: 255},
+	White:       color.NRGBA{R: 255, G: 255, B: 255, A: 255},
+}
+
+var CyberPalette = Palette{
+	Bg:          color.NRGBA{R: 8, G: 12, B: 26, A: 255},
+	Surface:     color.NRGBA{R: 14, G: 21, B: 42, A: 255},
+	Surface2:    color.NRGBA{R: 21, G: 31, B: 60, A: 255},
+	Line:        color.NRGBA{R: 38, G: 58, B: 104, A: 255},
+	Text:        color.NRGBA{R: 236, G: 248, B: 255, A: 255},
+	Muted:       color.NRGBA{R: 148, G: 184, B: 214, A: 255},
+	Faint:       color.NRGBA{R: 98, G: 132, B: 168, A: 255},
+	Brand:       color.NRGBA{R: 0, G: 212, B: 255, A: 255}, // Electric Cyan
+	BrandSoft:   color.NRGBA{R: 0, G: 212, B: 255, A: 40},
+	BrandText:   color.NRGBA{R: 103, G: 232, B: 249, A: 255},
+	Success:     color.NRGBA{R: 52, G: 211, B: 153, A: 255},
+	SuccessSoft: color.NRGBA{R: 52, G: 211, B: 153, A: 34},
+	Warn:        color.NRGBA{R: 250, G: 204, B: 21, A: 255},
+	WarnSoft:    color.NRGBA{R: 250, G: 204, B: 21, A: 34},
+	Danger:      color.NRGBA{R: 255, G: 77, B: 148, A: 255},
+	DangerSoft:  color.NRGBA{R: 255, G: 77, B: 148, A: 34},
+	Cyan:        color.NRGBA{R: 192, G: 132, B: 252, A: 255},
+	White:       color.NRGBA{R: 255, G: 255, B: 255, A: 255},
+}
+
+var RosePalette = Palette{
+	Bg:          color.NRGBA{R: 255, G: 241, B: 245, A: 255},
+	Surface:     color.NRGBA{R: 255, G: 250, B: 252, A: 255},
+	Surface2:    color.NRGBA{R: 252, G: 231, B: 238, A: 255},
+	Line:        color.NRGBA{R: 244, G: 194, B: 210, A: 255},
+	Text:        color.NRGBA{R: 48, G: 16, B: 28, A: 255},
+	Muted:       color.NRGBA{R: 128, G: 68, B: 88, A: 255},
+	Faint:       color.NRGBA{R: 168, G: 112, B: 132, A: 255},
+	Brand:       color.NRGBA{R: 225, G: 29, B: 72, A: 255}, // Rose Pink
+	BrandSoft:   color.NRGBA{R: 225, G: 29, B: 72, A: 32},
+	BrandText:   color.NRGBA{R: 190, G: 18, B: 60, A: 255},
+	Success:     color.NRGBA{R: 5, G: 150, B: 105, A: 255},
+	SuccessSoft: color.NRGBA{R: 16, G: 185, B: 129, A: 28},
+	Warn:        color.NRGBA{R: 217, G: 119, B: 6, A: 255},
+	WarnSoft:    color.NRGBA{R: 245, G: 158, B: 11, A: 28},
+	Danger:      color.NRGBA{R: 185, G: 28, B: 28, A: 255},
+	DangerSoft:  color.NRGBA{R: 239, G: 68, B: 68, A: 28},
+	Cyan:        color.NRGBA{R: 168, G: 85, B: 247, A: 255},
+	White:       color.NRGBA{R: 255, G: 255, B: 255, A: 255},
+}
+
+var OceanPalette = Palette{
+	Bg:          color.NRGBA{R: 236, G: 246, B: 255, A: 255},
+	Surface:     color.NRGBA{R: 248, G: 252, B: 255, A: 255},
+	Surface2:    color.NRGBA{R: 222, G: 239, B: 254, A: 255},
+	Line:        color.NRGBA{R: 182, G: 214, B: 244, A: 255},
+	Text:        color.NRGBA{R: 15, G: 36, B: 62, A: 255},
+	Muted:       color.NRGBA{R: 58, G: 96, B: 136, A: 255},
+	Faint:       color.NRGBA{R: 102, G: 138, B: 174, A: 255},
+	Brand:       color.NRGBA{R: 2, G: 132, B: 199, A: 255}, // Ocean Azure
+	BrandSoft:   color.NRGBA{R: 2, G: 132, B: 199, A: 34},
+	BrandText:   color.NRGBA{R: 3, G: 105, B: 161, A: 255},
+	Success:     color.NRGBA{R: 5, G: 150, B: 105, A: 255},
+	SuccessSoft: color.NRGBA{R: 16, G: 185, B: 129, A: 28},
+	Warn:        color.NRGBA{R: 217, G: 119, B: 6, A: 255},
+	WarnSoft:    color.NRGBA{R: 245, G: 158, B: 11, A: 28},
+	Danger:      color.NRGBA{R: 220, G: 38, B: 38, A: 255},
+	DangerSoft:  color.NRGBA{R: 239, G: 68, B: 68, A: 28},
+	Cyan:        color.NRGBA{R: 14, G: 165, B: 233, A: 255},
+	White:       color.NRGBA{R: 255, G: 255, B: 255, A: 255},
+}
+
 type ThemeMode struct {
 	Preset string
 	Dark   bool
@@ -161,6 +245,10 @@ var ThemeModes = []ThemeMode{
 	{Preset: "amoled", Dark: true, Label: "AMOLED"},
 	{Preset: "paper", Dark: false, Label: "Warm Paper"},
 	{Preset: "emerald", Dark: true, Label: "Emerald"},
+	{Preset: "sunset", Dark: true, Label: "Sunset Coral"},
+	{Preset: "cyber", Dark: true, Label: "Cyber Neon"},
+	{Preset: "rose", Dark: false, Label: "Rose Blossom"},
+	{Preset: "ocean", Dark: false, Label: "Ocean Breeze"},
 }
 
 type Theme struct {
@@ -189,6 +277,14 @@ func PaletteForPreset(preset string, dark bool) (Palette, string) {
 		return PaperPalette, "paper"
 	case "emerald":
 		return EmeraldPalette, "emerald"
+	case "sunset":
+		return SunsetPalette, "sunset"
+	case "cyber":
+		return CyberPalette, "cyber"
+	case "rose":
+		return RosePalette, "rose"
+	case "ocean":
+		return OceanPalette, "ocean"
 	default:
 		if dark {
 			return DarkPalette, "indigo"
@@ -201,9 +297,9 @@ func NewThemeFromPreset(preset string, dark bool) *Theme {
 	th := material.NewTheme()
 	th.Shaper = text.NewShaper(text.WithCollection(gofont.Collection()))
 	p, preset := PaletteForPreset(preset, dark)
-	if preset == "amoled" || preset == "emerald" {
+	if preset == "amoled" || preset == "emerald" || preset == "sunset" || preset == "cyber" {
 		dark = true
-	} else if preset == "paper" {
+	} else if preset == "paper" || preset == "rose" || preset == "ocean" {
 		dark = false
 	}
 	th.Palette = material.Palette{
@@ -460,10 +556,35 @@ func (t *Theme) CardBg(gtx layout.Context, pad unit.Dp, bg, border color.NRGBA, 
 	)
 }
 
-// AccentCard draws a Material 3 tonal surface card with a crisp 1dp hairline border.
+func blendColor(base, tint color.NRGBA, pct int) color.NRGBA {
+	if pct <= 0 || tint.A == 0 {
+		return base
+	}
+	if pct > 100 {
+		pct = 100
+	}
+	inv := 100 - pct
+	return color.NRGBA{
+		R: uint8((int(base.R)*inv + int(tint.R)*pct) / 100),
+		G: uint8((int(base.G)*inv + int(tint.G)*pct) / 100),
+		B: uint8((int(base.B)*inv + int(tint.B)*pct) / 100),
+		A: base.A,
+	}
+}
+
+// AccentCard draws a soft, eye-soothing tinted surface card with a subtle accent hairline border.
 func (t *Theme) AccentCard(gtx layout.Context, pad unit.Dp, accent color.NRGBA, w layout.Widget) layout.Dimensions {
-	_ = accent
-	return t.Card(gtx, pad, w)
+	if accent.A == 0 {
+		return t.Card(gtx, pad, w)
+	}
+	tintPct := 7
+	if t.Dark {
+		tintPct = 9
+	}
+	bg := blendColor(t.P.Surface, accent, tintPct)
+	border := accent
+	border.A = 76
+	return t.CardBg(gtx, pad, bg, border, w)
 }
 
 // GroupedSection renders an iOS-style grouped inset card container with 1dp inset hairline dividers between rows.

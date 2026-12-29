@@ -783,7 +783,7 @@ func (c *CampusScreen) layoutPyqCard(gtx layout.Context, idx int, p api.PyqPaper
 	}
 	return layout.Inset{Top: 4, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return c.paperBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+			return th.AccentCard(gtx, 14, th.P.Warn, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,

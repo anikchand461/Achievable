@@ -316,10 +316,10 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 								return e.marStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 									gtx.Constraints.Min.Y = bentoH
 									gtx.Constraints.Max.Y = bentoH
-									return th.AccentCard(gtx, 12, th.P.Brand, func(gtx layout.Context) layout.Dimensions {
+									return th.AccentCard(gtx, 12, th.P.Cyan, func(gtx layout.Context) layout.Dimensions {
 										return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-												return th.RowIcon(gtx, "campus", th.P.BrandText, 28)
+												return th.RowIcon(gtx, "campus", th.P.Cyan, 28)
 											}),
 											layout.Rigid(layout.Spacer{Height: 10}.Layout),
 											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -344,7 +344,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 										return e.savedStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 											gtx.Constraints.Min.Y = tileH
 											gtx.Constraints.Max.Y = tileH
-											return th.Card(gtx, 10, func(gtx layout.Context) layout.Dimensions {
+											return th.AccentCard(gtx, 10, th.P.Brand, func(gtx layout.Context) layout.Dimensions {
 												return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 														return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -371,7 +371,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 										return e.weekStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 											gtx.Constraints.Min.Y = tileH
 											gtx.Constraints.Max.Y = tileH
-											return th.Card(gtx, 10, func(gtx layout.Context) layout.Dimensions {
+											return th.AccentCard(gtx, 10, th.P.Brand, func(gtx layout.Context) layout.Dimensions {
 												return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 														return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -572,7 +572,18 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.Badge(gtx, fmt.Sprintf("%s · %s", r.Type, r.Pricing), th.P.BrandSoft, th.P.BrandText)
+											bBg, bFg := th.P.BrandSoft, th.P.BrandText
+											switch r.Type {
+											case "Tool":
+												c := th.P.Cyan
+												c.A = 36
+												bBg, bFg = c, th.P.Cyan
+											case "Sheet":
+												bBg, bFg = th.P.SuccessSoft, th.P.Success
+											case "Book":
+												bBg, bFg = th.P.WarnSoft, th.P.Warn
+											}
+											return th.Badge(gtx, fmt.Sprintf("%s · %s", r.Type, r.Pricing), bBg, bFg)
 										}),
 										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 											return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
