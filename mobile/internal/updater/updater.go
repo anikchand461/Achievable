@@ -18,7 +18,7 @@ import (
 )
 
 // AppVersion is injected at build time via -ldflags.
-var AppVersion = "v1.0.31"
+var AppVersion = "v1.0.32"
 
 // CheckInterval controls how often automatic background checks run (every 2 days).
 const CheckInterval = 48 * time.Hour
@@ -258,12 +258,12 @@ func (u *Updater) downloadAPK(dlURL string) (string, error) {
 	updDir := filepath.Join(dir, "campushive", "updates")
 	_ = os.MkdirAll(updDir, 0o755)
 	dstPath := filepath.Join(updDir, "CampusHive.apk")
+	tmpPath := dstPath + ".tmp"
 
-	f, err := os.Create(dstPath)
+	f, err := os.Create(tmpPath)
 	if err != nil {
 		return "", err
 	}
-	defer f.Close()
 
 	total := resp.ContentLength
 	buf := make([]byte, 32*1024)
@@ -274,6 +274,8 @@ func (u *Updater) downloadAPK(dlURL string) (string, error) {
 		n, rerr := resp.Body.Read(buf)
 		if n > 0 {
 			if _, werr := f.Write(buf[:n]); werr != nil {
+				f.Close()
+				_ = os.Remove(tmpPath)
 				return "", werr
 			}
 			downloaded += int64(n)
@@ -293,8 +295,18 @@ func (u *Updater) downloadAPK(dlURL string) (string, error) {
 			break
 		}
 		if rerr != nil {
+			f.Close()
+			_ = os.Remove(tmpPath)
 			return "", rerr
 		}
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmpPath)
+		return "", err
+	}
+	if err := os.Rename(tmpPath, dstPath); err != nil {
+		_ = os.Remove(tmpPath)
+		return "", err
 	}
 	return dstPath, nil
 }

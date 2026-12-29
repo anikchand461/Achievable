@@ -780,11 +780,11 @@ export const RESOURCES: Resource[] = [
     type: "Course",
     pricing: "Freemium",
     summary:
-      "IIT/IISc university courses for MAKAUT MOOCs credits and MAR points—free to learn, ₹1000 for proctored exam certificate.",
+      "IIT/IISc university courses for MAKAUT MOOCs credits and honours—free to learn, ₹1000 for proctored exam certificate.",
     review:
       "Essential for HIT / MAKAUT B.Tech honours and mandatory MOOCs credits. Pick courses like Python, DBMS, Cloud Computing, or Deep Learning early in the semester.",
     score: 9,
-    tags: ["MAKAUT", "MOOCs", "MAR", "HIT Haldia"],
+    tags: ["MAKAUT", "MOOCs", "NPTEL", "HIT Haldia"],
     addedAt: "2026-12-24",
     isThisWeek: true,
   },

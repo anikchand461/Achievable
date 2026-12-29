@@ -99,7 +99,7 @@ export function ClosingSoonSection() {
 
               <div className="mt-4 flex items-center gap-1.5 text-xs text-faint">
                 <CalendarClock className="h-3.5 w-3.5" />
-                <span>Apply by {hack.deadlineLabel}</span>
+                <span>Last date to apply: {hack.deadlineLabel}</span>
               </div>
             </a>
           );

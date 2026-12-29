@@ -250,27 +250,70 @@ func (a *App) User() *api.AuthUser {
 	return a.user
 }
 
+const sessionInactivityTTL = 5 * 24 * time.Hour
+
 func (a *App) checkSession() {
-	tok := a.client.Token()
+	cfg := a.store.Get()
+	tok := cfg.SessionToken
 	if tok == "" {
 		return
 	}
-	a.mu.Lock()
-	a.checking = true
-	a.mu.Unlock()
+
+	// Require re-login after 5 days of inactivity.
+	if cfg.LastActiveAt > 0 && time.Since(time.Unix(cfg.LastActiveAt, 0)) > sessionInactivityTTL {
+		a.client.SetToken("")
+		a.store.SetToken("")
+		return
+	}
+
+	hadCachedUser := false
+	if cfg.CachedUser != nil && cfg.CachedUser.Email != "" {
+		cp := *cfg.CachedUser
+		a.mu.Lock()
+		a.user = &cp
+		a.mu.Unlock()
+		hadCachedUser = true
+		a.store.TouchActivity()
+		a.onAuthenticated()
+	} else {
+		a.mu.Lock()
+		a.checking = true
+		a.mu.Unlock()
+	}
+
 	go func() {
 		u, err := a.client.Me()
+		if err != nil && !api.IsAuthRejectedError(err) {
+			// Retry once in case the backend was waking up from a cold start.
+			time.Sleep(2 * time.Second)
+			u, err = a.client.Me()
+		}
+
 		a.mu.Lock()
 		a.checking = false
 		if err == nil && u != nil {
 			a.user = u
-		} else {
+			a.mu.Unlock()
+			a.store.SetCachedUser(u)
+			if !hadCachedUser {
+				a.onAuthenticated()
+			}
+			a.Invalidate()
+			return
+		}
+
+		// Only log out if the backend explicitly rejected/invalidated the session.
+		if (err == nil && u == nil) || api.IsAuthRejectedError(err) {
 			a.user = nil
+			a.mu.Unlock()
+			a.client.SetToken("")
+			a.store.SetToken("")
+			a.Invalidate()
+			return
 		}
+
+		// Transient network/server error: keep the cached session active.
 		a.mu.Unlock()
-		if u != nil {
-			a.onAuthenticated()
-		}
 		a.Invalidate()
 	}()
 }

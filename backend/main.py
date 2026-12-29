@@ -1051,7 +1051,16 @@ async def _fetch_devfolio_hackathons(client: httpx.AsyncClient) -> list[dict]:
                 else (full_loc or ", ".join(p for p in (city, country) if p) or "India")
             )
             region = "Online" if is_online else ("India" if "india" in loc.lower() or not country else "Asia-Pacific")
-            ends_at = str(item.get("ends_at") or item.get("starts_at") or "")
+            setting = item.get("hackathon_setting") or {}
+            ends_at = str(
+                setting.get("reg_ends_at")
+                or item.get("reg_ends_at")
+                or item.get("registration_ends_at")
+                or item.get("apply_by")
+                or item.get("starts_at")
+                or item.get("ends_at")
+                or ""
+            )
             if not ends_at:
                 ends_at = (datetime.now(timezone.utc) + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
             items.append(
@@ -1123,6 +1132,205 @@ async def _fetch_unstop_hackathons(client: httpx.AsyncClient) -> list[dict]:
         return []
 
 
+async def _fetch_hackerearth_hackathons(client: httpx.AsyncClient) -> list[dict]:
+    try:
+        res = await client.get(
+            "https://www.hackerearth.com/chrome-extension/events/",
+            headers={"User-Agent": "CampusHive-App", "Accept": "application/json"},
+        )
+        if res.status_code != 200:
+            return []
+        items = []
+        for idx, item in enumerate((res.json().get("response") or [])[:30]):
+            url = str(item.get("url") or "").strip()
+            if not _is_safe_http_url(url):
+                continue
+            status = str(item.get("status") or "").upper()
+            if status not in ("ONGOING", "UPCOMING"):
+                continue
+            end_utc = str(item.get("end_utc_tz") or "").strip()
+            # Format: "2027-01-17 17:30:00+00:00" -> ISO 8601
+            deadline_iso = ""
+            if end_utc:
+                try:
+                    dt = datetime.fromisoformat(end_utc)
+                    deadline_iso = dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                except ValueError:
+                    deadline_iso = ""
+            if not deadline_iso:
+                deadline_iso = (datetime.now(timezone.utc) + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
+            end_label = str(item.get("end_date") or deadline_iso[:10]).strip()
+            items.append(
+                {
+                    "id": f"he-{idx}-{abs(hash(url)) % 100000}",
+                    "title": str(item.get("title") or "Hackathon").strip(),
+                    "organizer": "HackerEarth",
+                    "mode": "Online",
+                    "region": "Online",
+                    "location": "Online",
+                    "deadlineIso": deadline_iso,
+                    "deadlineLabel": end_label,
+                    "prizePool": "Prizes & Hiring",
+                    "url": url,
+                    "thumbnailUrl": _normalize_thumb_url(
+                        item.get("cover_image") or item.get("thumbnail")
+                    ),
+                    "tags": ["HackerEarth", "Online"],
+                }
+            )
+        return items
+    except Exception:
+        return []
+
+
+def _classify_mlh_region(loc: str) -> str:
+    low = loc.lower()
+    if any(
+        k in low
+        for k in (
+            "india",
+            "tamil nadu",
+            "maharashtra",
+            "punjab",
+            "rajasthan",
+            "kerala",
+            "gujarat",
+            "karnataka",
+            "west bengal",
+            "delhi",
+            "telangana",
+            "uttar pradesh",
+            "bengaluru",
+            "mumbai",
+            "chennai",
+            "pune",
+            "jaipur",
+            "kolkata",
+            "hyderabad",
+            "surat",
+            "rajpura",
+            "patiala",
+            "thrissur",
+        )
+    ):
+        return "India"
+    if any(
+        k in low
+        for k in (
+            "canada",
+            "ontario",
+            "quebec",
+            "british columbia",
+            "alberta",
+            "toronto",
+            "montreal",
+            "waterloo",
+            "vancouver",
+            "ottawa",
+            "oakville",
+            "kingston",
+            "oshawa",
+            "hamilton, on",
+            "london, on",
+        )
+    ):
+        return "Canada"
+    if any(
+        k in low
+        for k in (
+            "uk",
+            "united kingdom",
+            "yorkshire",
+            "bristol",
+            "leeds",
+            "germany",
+            "france",
+            "finland",
+            "netherlands",
+            "poland",
+            "spain",
+            "europe",
+        )
+    ):
+        return "Europe"
+    if any(k in low for k in ("singapore", "japan", "australia", "asia")):
+        return "Asia-Pacific"
+    return "USA"
+
+
+def _parse_mlh_start_date(dates_str: str) -> tuple[str, str]:
+    raw = (dates_str or "").strip()
+    year_match = re.search(r"\b(20\d{2})\b", raw)
+    year = year_match.group(1) if year_match else str(datetime.now(timezone.utc).year)
+    first_part = re.split(r"[–-]", raw)[0].strip()
+    if not re.search(r"\b20\d{2}\b", first_part):
+        first_part = f"{first_part}, {year}"
+    for fmt in ("%b %d, %Y", "%B %d, %Y"):
+        try:
+            dt = datetime.strptime(first_part, fmt).replace(
+                hour=23, minute=59, second=59, tzinfo=timezone.utc
+            )
+            return dt.strftime("%Y-%m-%dT%H:%M:%SZ"), first_part
+        except ValueError:
+            continue
+    future = (datetime.now(timezone.utc) + timedelta(days=21)).strftime("%Y-%m-%dT23:59:59Z")
+    return future, raw[:40] or "Upcoming"
+
+
+async def _fetch_mlh_hackathons(client: httpx.AsyncClient) -> list[dict]:
+    try:
+        year = datetime.now(timezone.utc).year
+        season_year = year + 1 if datetime.now(timezone.utc).month >= 8 else year
+        res = await client.get(
+            f"https://www.mlh.com/seasons/{season_year}/events.md",
+            headers={"User-Agent": "CampusHive-App", "Accept": "text/markdown, text/plain"},
+            follow_redirects=True,
+        )
+        if res.status_code != 200:
+            return []
+        items = []
+        row_re = re.compile(
+            r"^\|\s*\[([^\]]+)\]\((https://[^)]+)\)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*([^|]+)\|"
+        )
+        for line in res.text.splitlines():
+            m = row_re.match(line.strip())
+            if not m:
+                continue
+            title = m.group(1).replace("\\_", "_").strip()
+            raw_url = m.group(2).strip()
+            url = raw_url[:-3] if raw_url.endswith(".md") else raw_url
+            if not _is_safe_http_url(url):
+                continue
+            dates_str = m.group(3).strip()
+            loc = m.group(4).strip()
+            fmt = m.group(5).strip().lower()
+            is_online = "digital" in fmt or "online" in fmt or loc.lower() == "online"
+            mode = "Online" if is_online else "Offline"
+            region = "Online" if is_online else _classify_mlh_region(loc)
+            deadline_iso, deadline_label = _parse_mlh_start_date(dates_str)
+            slug = url.rstrip("/").split("/")[-1]
+            items.append(
+                {
+                    "id": f"mlh-{slug}",
+                    "title": title,
+                    "organizer": "MLH",
+                    "mode": mode,
+                    "region": region,
+                    "location": "Online" if is_online else loc,
+                    "deadlineIso": deadline_iso,
+                    "deadlineLabel": deadline_label,
+                    "prizePool": "MLH Season",
+                    "url": url,
+                    "tags": ["MLH", "Online" if is_online else "In-person"],
+                }
+            )
+            if len(items) >= 60:
+                break
+        return items
+    except Exception:
+        return []
+
+
 @app.get("/api/hackathons")
 async def list_hackathons(_: dict = Depends(require_user)):
     now_ts = datetime.now(timezone.utc).timestamp()
@@ -1130,19 +1338,24 @@ async def list_hackathons(_: dict = Depends(require_user)):
     if cached_payload is not None and now_ts < float(_hackathons_cache.get("expires_at", 0.0)):
         return cached_payload
 
-    async with httpx.AsyncClient(timeout=5.0) as client:
-        dp, df, us = await asyncio.gather(
+    async with httpx.AsyncClient(timeout=6.0) as client:
+        dp, df, us, he, mlh = await asyncio.gather(
             _fetch_devpost_hackathons(client),
             _fetch_devfolio_hackathons(client),
             _fetch_unstop_hackathons(client),
+            _fetch_hackerearth_hackathons(client),
+            _fetch_mlh_hackathons(client),
         )
 
     merged: list[dict] = []
     seen_urls: set[str] = set()
-    for item in (*df, *us, *dp):
+    seen_titles: set[str] = set()
+    for item in (*df, *us, *he, *mlh, *dp):
         key = item["url"].lower()
-        if key not in seen_urls:
+        tkey = re.sub(r"[^a-z0-9]+", "", item["title"].lower())
+        if key not in seen_urls and tkey not in seen_titles:
             seen_urls.add(key)
+            seen_titles.add(tkey)
             merged.append(item)
 
     if not merged:

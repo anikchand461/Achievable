@@ -19,7 +19,7 @@ const HIT_PORTALS = [
   },
   {
     title: "NPTEL / SWAYAM Credit Courses",
-    subtitle: "4 / 8 / 12-week IIT courses for MAKAUT Honours & MAR",
+    subtitle: "4 / 8 / 12-week IIT courses for MAKAUT Honours & MOOCs",
     url: "https://onlinecourses.nptel.ac.in",
     icon: GraduationCap,
   },

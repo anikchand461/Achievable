@@ -13,6 +13,26 @@ import (
 	"time"
 )
 
+// APIError represents an HTTP non-2xx response from the backend.
+type APIError struct {
+	StatusCode int
+	Message    string
+}
+
+func (e *APIError) Error() string {
+	return e.Message
+}
+
+// IsAuthRejectedError reports whether the backend explicitly rejected the
+// session token (401 Unauthorized or 403 Forbidden).
+func IsAuthRejectedError(err error) bool {
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusForbidden
+	}
+	return false
+}
+
 // Client communicates with the CampusHive FastAPI backend using Bearer tokens.
 type Client struct {
 	mu      sync.RWMutex
@@ -105,13 +125,13 @@ func (c *Client) doJSON(method, path string, body any, out any) error {
 			Detail any `json:"detail"`
 		}
 		if json.Unmarshal(raw, &errPayload) == nil && errPayload.Detail != nil {
-			return fmt.Errorf("%v", errPayload.Detail)
+			return &APIError{StatusCode: resp.StatusCode, Message: fmt.Sprintf("%v", errPayload.Detail)}
 		}
 		msg := strings.TrimSpace(string(raw))
 		if msg == "" {
 			msg = http.StatusText(resp.StatusCode)
 		}
-		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, msg)
+		return &APIError{StatusCode: resp.StatusCode, Message: fmt.Sprintf("HTTP %d: %s", resp.StatusCode, msg)}
 	}
 
 	if out != nil && len(raw) > 0 {

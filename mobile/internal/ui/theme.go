@@ -628,6 +628,53 @@ func (t *Theme) OutlinedBtn(gtx layout.Context, clk *widget.Clickable, label str
 	})
 }
 
+// SaveIconBtn renders a compact icon-only bookmark/save pill button.
+func (t *Theme) SaveIconBtn(gtx layout.Context, clk *widget.Clickable, saved bool) layout.Dimensions {
+	bg := t.P.Surface2
+	fg := t.P.Muted
+	border := t.P.Line
+	if saved {
+		bg = t.P.BrandSoft
+		fg = t.P.BrandText
+		border = t.P.Brand
+	}
+	bg = blendPress(bg, clk.Pressed())
+	return clk.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		gtx.Constraints.Min = image.Point{}
+		return layout.Background{}.Layout(gtx,
+			func(gtx layout.Context) layout.Dimensions {
+				if saved {
+					t.neuRaised3D(gtx, gtx.Constraints.Min, 16, bg, border)
+				} else {
+					t.neuInset3D(gtx, gtx.Constraints.Min, 16, bg, hairlineBorder(border), 1)
+				}
+				return layout.Dimensions{Size: gtx.Constraints.Min}
+			},
+			func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: 6, Bottom: 6, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					sz := gtx.Dp(16)
+					s := float32(sz) / 24.0
+					sw := float32(gtx.Dp(2))
+					var p clip.Path
+					p.Begin(gtx.Ops)
+					p.MoveTo(f32.Pt(6*s, 4*s))
+					p.LineTo(f32.Pt(18*s, 4*s))
+					p.LineTo(f32.Pt(18*s, 20*s))
+					p.LineTo(f32.Pt(12*s, 15.5*s))
+					p.LineTo(f32.Pt(6*s, 20*s))
+					p.Close()
+					if saved {
+						paint.FillShape(gtx.Ops, fg, clip.Outline{Path: p.End()}.Op())
+					} else {
+						paint.FillShape(gtx.Ops, fg, clip.Stroke{Path: p.End(), Width: sw}.Op())
+					}
+					return layout.Dimensions{Size: image.Pt(sz, sz)}
+				})
+			},
+		)
+	})
+}
+
 // Chip renders a selectable filter pill with safe clamped corners.
 func (t *Theme) Chip(gtx layout.Context, clk *widget.Clickable, label string, active bool) layout.Dimensions {
 	bg := t.P.Surface2

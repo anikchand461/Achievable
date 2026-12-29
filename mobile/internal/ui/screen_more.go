@@ -62,6 +62,8 @@ type MoreScreen struct {
 	// Saved & This Week
 	savedClearBtn widget.Clickable
 	resItemBtns   []widget.Clickable
+	bmOpenBtns    []widget.Clickable
+	bmDelBtns     []widget.Clickable
 
 	// Submit & Feedback
 	subTitleEd  widget.Editor
@@ -160,7 +162,7 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		{"hacks", "Hackathons", "Live Devfolio, Unstop & Devpost events", SubHackathons},
 		{"news", "Tech Feed", "Live Hacker News, Dev.to & Lobste.rs", SubNews},
 		{"week", "This Week", "Recently added curated picks", SubThisWeek},
-		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved resources", len(m.app.store.Get().SavedSlugs)), SubSaved},
+		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved items", m.app.store.TotalSavedCount()), SubSaved},
 		{"submit", "Submit & Feedback", "Propose a resource or send feedback", SubSubmit},
 	}
 	tools := []hubItem{
@@ -635,14 +637,143 @@ func (m *MoreScreen) LayoutSaved(gtx layout.Context) layout.Dimensions {
 		m.app.store.ClearSaved()
 		m.app.Toast("Cleared saved bookmarks")
 	}
-	slugs := m.app.store.Get().SavedSlugs
+	st := m.app.store.Get()
 	var items []data.Resource
-	for _, sl := range slugs {
+	for _, sl := range st.SavedSlugs {
 		if r, ok := data.ResourceBySlug(sl); ok {
 			items = append(items, r)
 		}
 	}
-	return m.layoutResourceList(gtx, "Saved Bookmarks", fmt.Sprintf("%d saved locally on this device.", len(items)), items, len(items) > 0)
+	bms := st.SavedBookmarks
+	if len(bms) == 0 {
+		return m.layoutResourceList(gtx, "Saved Bookmarks", fmt.Sprintf("%d saved locally on this device.", len(items)), items, len(items) > 0)
+	}
+
+	if len(m.bmOpenBtns) < len(bms) {
+		m.bmOpenBtns = make([]widget.Clickable, len(bms))
+	}
+	if len(m.bmDelBtns) < len(bms) {
+		m.bmDelBtns = make([]widget.Clickable, len(bms))
+	}
+	for i := range bms {
+		if m.bmDelBtns[i].Clicked(gtx) {
+			m.app.store.ToggleBookmark(bms[i])
+			m.app.Toast("Removed from Saved")
+			continue
+		}
+		if m.bmOpenBtns[i].Clicked(gtx) {
+			openExternal(m.app, bms[i].URL)
+		}
+	}
+	if len(m.resItemBtns) < len(items) {
+		m.resItemBtns = make([]widget.Clickable, len(items))
+	}
+	for i := range items {
+		if m.resItemBtns[i].Clicked(gtx) {
+			m.app.OpenResource(items[i])
+		}
+	}
+
+	th := m.app.th
+	totalCount := len(items) + len(bms)
+	totalRows := 1 + len(bms) + len(items)
+	return th.List(gtx, &m.list, totalRows, func(gtx layout.Context, idx int) layout.Dimensions {
+		if idx == 0 {
+			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.H1(gtx, "Saved Bookmarks") }),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								if totalCount == 0 {
+									return layout.Dimensions{}
+								}
+								return th.DangerBtn(gtx, &m.savedClearBtn, "Clear All")
+							}),
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 4}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.Muted(gtx, fmt.Sprintf("%d saved locally on this device.", totalCount))
+					}),
+				)
+			})
+		}
+		bottom := unit.Dp(5)
+		if idx == totalRows-1 {
+			bottom = dockClearance
+		}
+		if idx <= len(bms) {
+			bi := idx - 1
+			b := bms[bi]
+			kindLbl := "PYQ"
+			if b.Kind == "hackathon" {
+				kindLbl = "Hackathon"
+			}
+			return layout.Inset{Top: 5, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return m.bmOpenBtns[bi].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.Badge(gtx, kindLbl, th.P.BrandSoft, th.P.BrandText)
+									}),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{} }),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.Chip(gtx, &m.bmDelBtns[bi], "Remove", false)
+									}),
+								)
+							}),
+							layout.Rigid(layout.Spacer{Height: 6}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								l := material.Subtitle1(th.Mat, b.Title)
+								l.Color = th.P.Text
+								l.Font.Weight = font.SemiBold
+								return l.Layout(gtx)
+							}),
+							layout.Rigid(layout.Spacer{Height: 3}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Muted(gtx, b.Subtitle)
+							}),
+						)
+					})
+				})
+			})
+		}
+		ri := idx - 1 - len(bms)
+		r := items[ri]
+		return layout.Inset{Top: 5, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return m.resItemBtns[ri].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return DrawThumb(gtx, th, r.Slug, "", 76, 56, 10)
+						}),
+						layout.Rigid(layout.Spacer{Width: 12}.Layout),
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return th.Badge(gtx, fmt.Sprintf("%s · %s", r.Type, r.Pricing), th.P.Surface2, th.P.BrandText)
+								}),
+								layout.Rigid(layout.Spacer{Height: 6}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									l := material.Subtitle1(th.Mat, r.Title)
+									l.Color = th.P.Text
+									l.Font.Weight = font.SemiBold
+									return l.Layout(gtx)
+								}),
+								layout.Rigid(layout.Spacer{Height: 3}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return th.Muted(gtx, r.Summary)
+								}),
+							)
+						}),
+					)
+				})
+			})
+		})
+	})
 }
 
 func (m *MoreScreen) layoutResourceList(gtx layout.Context, title, sub string, items []data.Resource, showClear bool) layout.Dimensions {

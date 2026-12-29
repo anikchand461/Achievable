@@ -19,7 +19,18 @@ def _create_pg_connection():
         DATABASE_URL,
         row_factory=dict_row,
         prepare_threshold=None,
+        connect_timeout=10,
     )
+
+
+def _is_pg_connection_alive(conn) -> bool:
+    if getattr(conn, "closed", True) or getattr(conn, "broken", False):
+        return False
+    try:
+        conn.execute("SELECT 1")
+        return True
+    except Exception:
+        return False
 
 
 def close_pool() -> None:
@@ -71,7 +82,7 @@ def get_connection():
                 candidate = _pg_pool.get_nowait()
             except Empty:
                 break
-            if getattr(candidate, "closed", True) or getattr(candidate, "broken", False):
+            if not _is_pg_connection_alive(candidate):
                 try:
                     candidate.close()
                 except Exception:

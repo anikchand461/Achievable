@@ -4,7 +4,6 @@ import { ArrowRight, Briefcase, GraduationCap, MapPin, Terminal } from "lucide-r
 import { getResourcesByShelf } from "@/data/resources";
 import { HACKATHONS } from "@/data/events";
 import { ResourceCard } from "@/components/ResourceCard";
-import { MarTracker } from "@/components/MarTracker";
 import { CgpaCalculator } from "@/components/CgpaCalculator";
 import { PyqExplorer } from "@/components/PyqExplorer";
 import { HitQuickLinks } from "@/components/HitQuickLinks";
@@ -13,7 +12,7 @@ import { CampusGate } from "@/components/CampusGate";
 export const metadata: Metadata = {
   title: "PYQ Hub For All",
   description:
-    "Previous year question papers (HIT & MAKAUT), NPTEL MOOCs, 100-point MAR tracker, placement prep, and India hackathons for all engineering students.",
+    "Previous year question papers (HIT & MAKAUT), NPTEL MOOCs, placement prep, and India hackathons for all engineering students.",
 };
 
 export default function CampusHubPage() {
@@ -36,9 +35,9 @@ export default function CampusHubPage() {
           </h1>
 
           <p className="max-w-2xl text-base leading-relaxed text-muted-foreground">
-            Built for all engineering students: HIT &amp; MAKAUT PYQs, NPTEL MOOCs, a
-            100-point MAR checklist, campus placement tracks (TCS NQT, Infosys,
-            Product), and West Bengal / India hackathons.
+            Built for all engineering students: HIT &amp; MAKAUT PYQs, NPTEL MOOCs,
+            campus placement tracks (TCS NQT, Infosys, Product), and West Bengal
+            / India hackathons.
           </p>
 
           <div className="flex flex-wrap gap-3">
@@ -61,9 +60,6 @@ export default function CampusHubPage() {
 
       {/* HIT Official Portals */}
       <HitQuickLinks />
-
-      {/* MAR Tracker */}
-      <MarTracker />
 
       {/* MAKAUT SGPA Calculator */}
       <CgpaCalculator />

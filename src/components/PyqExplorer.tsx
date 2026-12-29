@@ -4,6 +4,7 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "re
 import Link from "next/link";
 import {
   ArrowUpRight,
+  Bookmark,
   ChevronDown,
   ChevronRight,
   Columns2,
@@ -19,6 +20,7 @@ import {
 } from "lucide-react";
 import { useSession } from "./AuthProvider";
 import { useHiddenItems } from "./HiddenItemsProvider";
+import { useSaved } from "./SavedProvider";
 import { ConfirmDialog } from "./ConfirmDialog";
 import {
   DEPARTMENT_HUBS,
@@ -105,6 +107,7 @@ export function PyqExplorer({
   const { data: session } = useSession();
   const isOwner = Boolean(session?.user?.isOwner);
   const { hiddenPyqIds, hideItem } = useHiddenItems();
+  const { isBookmarked, toggleBookmark } = useSaved();
   const [papers, setPapers] = useState<PyqPaper[]>(() => [
     ...MAKAUT_PYQS,
     ...HIT_PYQS,
@@ -1208,6 +1211,32 @@ export function PyqExplorer({
                       )}
 
                       <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            toggleBookmark({
+                              key: `pyq:${paper.id}`,
+                              kind: "pyq",
+                              title: paper.subject,
+                              subtitle: `${paper.branch} · Sem ${paper.semester} · ${paper.years}`,
+                              url: paper.url,
+                              meta: paper.code,
+                            })
+                          }
+                          title={isBookmarked(`pyq:${paper.id}`) ? "Remove from saved" : "Save PYQ"}
+                          aria-label={isBookmarked(`pyq:${paper.id}`) ? "Remove from saved" : "Save PYQ"}
+                          className={`inline-flex h-7 w-7 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                            isBookmarked(`pyq:${paper.id}`)
+                              ? "bg-brand-soft text-brand-text"
+                              : "bg-surface text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          <Bookmark
+                            className={`h-3.5 w-3.5 ${
+                              isBookmarked(`pyq:${paper.id}`) ? "fill-current" : ""
+                            }`}
+                          />
+                        </button>
                         <button
                           type="button"
                           onClick={() => openRemotePaper(paper, false)}

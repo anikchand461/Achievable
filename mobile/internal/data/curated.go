@@ -3,6 +3,7 @@ package data
 import (
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"campushive/mobile/internal/api"
@@ -32,7 +33,7 @@ var Shelves = []Shelf{
 	{Slug: "security", Name: "Security", Description: "Web security, CTFs, networks", Group: "Build"},
 	{Slug: "jobs-interviews", Name: "Jobs & Interviews", Description: "OAs, resumes, mock rounds", Group: "Career"},
 	{Slug: "open-source-programs", Name: "Open Source & Programs", Description: "First PRs, GSoC, LFX, hackathons", Group: "Career"},
-	{Slug: "hit-makaut", Name: "HIT & MAKAUT Core", Description: "PYQs, NPTEL MOOCs, MAR points, semester notes", Group: "Foundations"},
+	{Slug: "hit-makaut", Name: "HIT & MAKAUT Core", Description: "PYQs, NPTEL MOOCs, semester notes", Group: "Foundations"},
 }
 
 func ShelfName(slug string) string {
@@ -250,8 +251,31 @@ var StaticHackathons = []api.Hackathon{
 	{ID: "kshitij-iit-kgp", Title: "Kshitij (IIT Kharagpur) Tech & Hack Events", Organizer: "IIT Kharagpur", Location: "Kharagpur, West Bengal (~2h from Haldia)", Region: "India", DeadlineISO: "2027-01-12T23:59:00+05:30", DeadlineLabel: "Tue, 12 Jan 2027, 11:59 pm IST", URL: "https://ktj.in", Tags: []string{"West Bengal", "In-person", "Flagship"}},
 	{ID: "srijan-jadavpur", Title: "Srijan (Jadavpur University) Coding & Hacks", Organizer: "Jadavpur University", Location: "Kolkata, West Bengal", Region: "India", DeadlineISO: "2027-01-25T23:59:00+05:30", DeadlineLabel: "Mon, 25 Jan 2027, 11:59 pm IST", URL: "https://unstop.com", Tags: []string{"Kolkata", "West Bengal", "Students"}},
 	{ID: "treehacks-2027", Title: "TreeHacks 2027", Organizer: "Stanford University", Location: "Stanford, CA", Region: "USA", DeadlineISO: "2027-01-10T23:59:00-08:00", DeadlineLabel: "Sun, 10 Jan 2027, 11:59 pm PST", URL: "https://treehacks.com", Tags: []string{"In-person", "Travel grants", "Flagship"}},
-	{ID: "ethglobal-agentic", Title: "ETHGlobal Agentic Build", Organizer: "ETHGlobal", Location: "Online", Region: "Online", DeadlineISO: "2027-01-15T23:59:00Z", DeadlineLabel: "Fri, 15 Jan 2027, 11:59 pm UTC", URL: "https://ethglobal.com", Tags: []string{"Online", "Agents", "Web3"}},
-	{ID: "junction-winter", Title: "Junction Europe Sprint", Organizer: "Junction", Location: "Helsinki, Finland", Region: "Europe", DeadlineISO: "2027-01-20T23:59:00+02:00", DeadlineLabel: "Wed, 20 Jan 2027, 11:59 pm EET", URL: "https://hackjunction.com", Tags: []string{"Europe", "DeepTech", "In-person"}},
+	{ID: "ethglobal-agentic", Title: "ETHGlobal Agentic Build", Organizer: "ETHGlobal", Location: "Online", Region: "Online", Mode: "Online", DeadlineISO: "2027-01-15T23:59:00Z", DeadlineLabel: "Fri, 15 Jan 2027, 11:59 pm UTC", URL: "https://ethglobal.com", Tags: []string{"Online", "Agents", "Web3"}},
+	{ID: "junction-winter", Title: "Junction Europe Sprint", Organizer: "Junction", Location: "Helsinki, Finland", Region: "Europe", Mode: "Offline", DeadlineISO: "2027-01-20T23:59:00+02:00", DeadlineLabel: "Wed, 20 Jan 2027, 11:59 pm EET", URL: "https://hackjunction.com", Tags: []string{"Europe", "DeepTech", "In-person"}},
+	{ID: "prayukti-hit-haldia", Title: "Prayukti Tech Fest & Hackathon", Organizer: "Haldia Institute of Technology", Location: "Haldia, West Bengal", Region: "India", Mode: "Offline", DeadlineISO: "2027-02-10T23:59:00+05:30", DeadlineLabel: "Wed, 10 Feb 2027, 11:59 pm IST", URL: "https://www.hithaldia.ac.in", Tags: []string{"Haldia", "West Bengal", "In-person"}},
+	{ID: "hack4bengal-5", Title: "Hack4Bengal 5.0", Organizer: "Hack4Bengal Community", Location: "Kolkata, West Bengal", Region: "India", Mode: "Offline", DeadlineISO: "2027-02-18T23:59:00+05:30", DeadlineLabel: "Thu, 18 Feb 2027, 11:59 pm IST", URL: "https://www.hack4bengal.tech", Tags: []string{"Kolkata", "West Bengal", "In-person"}},
+	{ID: "aarohan-nit-dgp", Title: "Aarohan Tech Fest & Hacks", Organizer: "NIT Durgapur", Location: "Durgapur, West Bengal", Region: "India", Mode: "Offline", DeadlineISO: "2027-02-14T23:59:00+05:30", DeadlineLabel: "Sun, 14 Feb 2027, 11:59 pm IST", URL: "https://nitdgp.ac.in", Tags: []string{"Durgapur", "West Bengal", "Campus"}},
+	{ID: "google-solution-challenge-2027", Title: "Google Solution Challenge 2027", Organizer: "Google Developer Groups", Location: "Online", Region: "Online", Mode: "Online", DeadlineISO: "2027-02-22T23:59:00+05:30", DeadlineLabel: "Mon, 22 Feb 2027, 11:59 pm IST", URL: "https://developers.google.com/community/gdsc-solution-challenge", Tags: []string{"Online", "Global", "AI & Web"}},
+	{ID: "imagine-cup-2027", Title: "Microsoft Imagine Cup 2027", Organizer: "Microsoft", Location: "Online", Region: "Online", Mode: "Online", DeadlineISO: "2027-01-31T23:59:00Z", DeadlineLabel: "Sun, 31 Jan 2027, 11:59 pm UTC", URL: "https://imaginecup.microsoft.com", Tags: []string{"Online", "AI", "Startups"}},
+	{ID: "ethindia-2027", Title: "ETHIndia Builder Track", Organizer: "Devfolio & ETHGlobal", Location: "Bengaluru, India", Region: "India", Mode: "Offline", DeadlineISO: "2027-02-05T23:59:00+05:30", DeadlineLabel: "Fri, 5 Feb 2027, 11:59 pm IST", URL: "https://ethindia.co", Tags: []string{"Bengaluru", "In-person", "Web3"}},
+	{ID: "smart-india-hackathon-prep", Title: "Smart India Hackathon (SIH) Portal", Organizer: "Ministry of Education & AICTE", Location: "Pan-India", Region: "India", Mode: "Offline", DeadlineISO: "2027-03-01T23:59:00+05:30", DeadlineLabel: "Mon, 1 Mar 2027, 11:59 pm IST", URL: "https://www.sih.gov.in", Tags: []string{"India", "Government", "Flagship"}},
+	{ID: "unstop-national-hack", Title: "Unstop Open Innovation Hackathons", Organizer: "Unstop", Location: "Online", Region: "Online", Mode: "Online", DeadlineISO: "2027-02-28T23:59:00+05:30", DeadlineLabel: "Sun, 28 Feb 2027, 11:59 pm IST", URL: "https://unstop.com/hackathons", Tags: []string{"Online", "India", "Prizes"}},
+}
+
+// HackathonMode returns "Online" or "Offline" for a hackathon.
+func HackathonMode(h api.Hackathon) string {
+	m := strings.ToLower(strings.TrimSpace(h.Mode))
+	if m == "online" {
+		return "Online"
+	}
+	if m == "offline" || m == "in-person" {
+		return "Offline"
+	}
+	if strings.EqualFold(strings.TrimSpace(h.Region), "Online") || strings.EqualFold(strings.TrimSpace(h.Location), "Online") {
+		return "Online"
+	}
+	return "Offline"
 }
 
 func HackathonStatus(deadlineISO string) (label string, isUrgent, isExpired bool, daysLeft int) {
@@ -261,16 +285,16 @@ func HackathonStatus(deadlineISO string) (label string, isUrgent, isExpired bool
 	}
 	diff := time.Until(t)
 	if diff <= 0 {
-		return "Ended", false, true, 0
+		return "Registration closed", false, true, 0
 	}
 	days := int(math.Ceil(diff.Hours() / 24.0))
 	if days <= 1 {
-		return "Closes today", true, false, 1
+		return "Apply today", true, false, 1
 	}
 	if days <= 7 {
-		return fmt.Sprintf("%d days left", days), true, false, days
+		return fmt.Sprintf("%d days left to apply", days), true, false, days
 	}
-	return fmt.Sprintf("%d days left", days), false, false, days
+	return fmt.Sprintf("%d days left to apply", days), false, false, days
 }
 
 var HitBranches = []string{"CSE", "IT", "AIML", "ECE", "CHE", "EE", "ME", "CE"}
@@ -306,24 +330,8 @@ var HitPortals = []HitPortal{
 	{Title: "Gate Smashers Core CS", Subtitle: "OS, DBMS, CN, TOC/FLAT & Compiler Design playlists", URL: "https://www.youtube.com/@GateSmashers"},
 	{Title: "HIT Official Website & Notices", Subtitle: "Academic notices, circulars, and campus announcements", URL: "https://www.hithaldia.ac.in"},
 	{Title: "Aryabhatta Central Library (OPAC)", Subtitle: "75,000+ books, journals, and digital e-resources", URL: "https://www.hithaldia.ac.in"},
-	{Title: "NPTEL / SWAYAM Credit Courses", Subtitle: "4 / 8 / 12-week IIT courses for MAKAUT Honours & MAR", URL: "https://onlinecourses.nptel.ac.in"},
+	{Title: "NPTEL / SWAYAM Credit Courses", Subtitle: "4 / 8 / 12-week IIT courses for MAKAUT Honours & MOOCs", URL: "https://onlinecourses.nptel.ac.in"},
 	{Title: "MAKAUT Exam & Form Portal", Subtitle: "Exam schedules, admit cards, and semester results", URL: "https://makautexam.net"},
-}
-
-type MarActivity struct {
-	ID     string
-	Label  string
-	Points int
-	Hint   string
-}
-
-var MarActivities = []MarActivity{
-	{ID: "moocs-1", Label: "NPTEL / SWAYAM MOOCs Certificate", Points: 20, Hint: "12-week course (also counts toward Honours / MOOCs credits)"},
-	{ID: "sih-prayukti", Label: "Hackathon / SIH / HIT Prayukti Tech Fest", Points: 20, Hint: "College or national hackathon participation / finals"},
-	{ID: "project-expo", Label: "Technical Project Exhibition / Paper", Points: 20, Hint: "Departmental project showcase or IEEE/conference paper"},
-	{ID: "oss-contest", Label: "Open Source PR / Coding Competition", Points: 15, Hint: "GSoC, Hacktoberfest, CodeChef/LeetCode rated contests"},
-	{ID: "nss-social", Label: "Blood Donation / NSS / Community Drive", Points: 15, Hint: "Campus NSS camp, blood donation, or rural outreach"},
-	{ID: "club-workshop", Label: "HIT Club Workshop (ACM / IEEE / GDG)", Points: 10, Hint: "Attending or organizing hands-on campus workshops"},
 }
 
 type PlacementTrack struct {

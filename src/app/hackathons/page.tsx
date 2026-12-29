@@ -4,13 +4,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
+  Bookmark,
   CalendarClock,
   Check,
   ChevronDown,
+  Layers,
   MapPin,
   X,
 } from "lucide-react";
-import { HACKATHONS, Hackathon, Region, getHackathonStatus } from "@/data/events";
+import { useSaved } from "@/components/SavedProvider";
+import {
+  HACKATHONS,
+  Hackathon,
+  HackathonMode,
+  Region,
+  getHackathonMode,
+  getHackathonStatus,
+} from "@/data/events";
 import hackathonThumbnails from "@/data/hackathon-thumbnails.json";
 
 const HACKATHON_THUMBNAILS = hackathonThumbnails as Record<string, string | undefined>;
@@ -25,15 +35,36 @@ function getHackathonThumb(hack: Hackathon): string | undefined {
   return HACKATHON_THUMBNAILS["platform-devfolio"];
 }
 
-const REGIONS: Array<Region | "Everywhere"> = [
+const REGIONS: Array<Exclude<Region, "Online"> | "Everywhere"> = [
   "Everywhere",
-  "Online",
   "India",
   "USA",
   "Canada",
   "Europe",
   "Asia-Pacific",
 ];
+
+const PLATFORMS = [
+  { id: "devfolio", label: "Devfolio" },
+  { id: "unstop", label: "Unstop" },
+  { id: "mlh", label: "MLH" },
+  { id: "devpost", label: "Devpost" },
+  { id: "hackerearth", label: "HackerEarth" },
+  { id: "official", label: "Campus & Official" },
+] as const;
+
+type PlatformId = (typeof PLATFORMS)[number]["id"];
+
+function getHackathonPlatform(hack: Hackathon): PlatformId {
+  const id = hack.id.toLowerCase();
+  const hay = `${hack.organizer} ${hack.url} ${hack.tags.join(" ")}`.toLowerCase();
+  if (id.startsWith("df-") || hay.includes("devfolio")) return "devfolio";
+  if (id.startsWith("us-") || hay.includes("unstop")) return "unstop";
+  if (id.startsWith("mlh-") || hay.includes("mlh.com") || hay.includes("mlh")) return "mlh";
+  if (id.startsWith("dp-") || hay.includes("devpost")) return "devpost";
+  if (id.startsWith("he-") || hay.includes("hackerearth")) return "hackerearth";
+  return "official";
+}
 
 interface LocationOption {
   id: string;
@@ -66,11 +97,16 @@ const LOCATION_OPTIONS: LocationOption[] = [
 ];
 
 export default function HackathonsPage() {
-  const [region, setRegion] = useState<Region | "Everywhere">("Everywhere");
+  const { isBookmarked, toggleBookmark } = useSaved();
+  const [region, setRegion] = useState<Exclude<Region, "Online"> | "Everywhere">("Everywhere");
+  const [modeFilter, setModeFilter] = useState<"All" | HackathonMode>("All");
   const [selectedLocations, setSelectedLocations] = useState<string[]>([]);
   const [locDropdownOpen, setLocDropdownOpen] = useState(false);
   const [locSearch, setLocSearch] = useState("");
   const locDropdownRef = useRef<HTMLDivElement>(null);
+  const [selectedPlatforms, setSelectedPlatforms] = useState<PlatformId[]>([]);
+  const [platformDropdownOpen, setPlatformDropdownOpen] = useState(false);
+  const platformDropdownRef = useRef<HTMLDivElement>(null);
   const [showEnded, setShowEnded] = useState(false);
   const [now, setNow] = useState<Date | null>(null);
   const [liveHackathons, setLiveHackathons] = useState<Hackathon[]>([]);
@@ -81,9 +117,15 @@ export default function HackathonsPage() {
       if (locDropdownRef.current && !locDropdownRef.current.contains(e.target as Node)) {
         setLocDropdownOpen(false);
       }
+      if (platformDropdownRef.current && !platformDropdownRef.current.contains(e.target as Node)) {
+        setPlatformDropdownOpen(false);
+      }
     };
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLocDropdownOpen(false);
+      if (e.key === "Escape") {
+        setLocDropdownOpen(false);
+        setPlatformDropdownOpen(false);
+      }
     };
     window.addEventListener("mousedown", onOutside);
     window.addEventListener("keydown", onEsc);
@@ -95,6 +137,12 @@ export default function HackathonsPage() {
 
   const toggleLocation = (id: string) => {
     setSelectedLocations((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const togglePlatform = (id: PlatformId) => {
+    setSelectedPlatforms((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
   };
@@ -138,17 +186,22 @@ export default function HackathonsPage() {
     );
     return enriched.filter((h) => {
       if (!showEnded && h.status.isExpired) return false;
+      if (modeFilter !== "All" && getHackathonMode(h) !== modeFilter) return false;
       if (region !== "Everywhere" && h.region !== region) return false;
+      if (selectedPlatforms.length > 0 && !selectedPlatforms.includes(getHackathonPlatform(h))) {
+        return false;
+      }
       if (activeLocKeywords.length > 0) {
         const hay = `${h.location} ${h.title} ${h.organizer}`.toLowerCase();
         if (!activeLocKeywords.some((kw) => hay.includes(kw))) return false;
       }
       return true;
     });
-  }, [enriched, region, selectedLocations, showEnded]);
+  }, [enriched, modeFilter, region, selectedLocations, selectedPlatforms, showEnded]);
 
   const closesSoonCount = activeList.filter((h) => h.status.daysLeft <= 7).length;
-  const onlineCount = activeList.filter((h) => h.region === "Online").length;
+  const onlineCount = activeList.filter((h) => getHackathonMode(h) === "Online").length;
+  const offlineCount = activeList.filter((h) => getHackathonMode(h) === "Offline").length;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-8">
@@ -163,8 +216,8 @@ export default function HackathonsPage() {
           Hackathon calendar
         </h1>
         <p className="max-w-2xl text-base text-muted-foreground">
-          Open hackathons, online and in person, across India and worldwide.
-          Countdowns update dynamically from each deadline.
+          Open hackathons, online and offline, across India and worldwide.
+          Countdowns show days left to apply / register.
         </p>
 
         <div className="flex flex-wrap gap-2 pt-1 text-xs">
@@ -210,6 +263,101 @@ export default function HackathonsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {(["All", "Online", "Offline"] as const).map((m) => {
+            const count =
+              m === "All"
+                ? activeList.length
+                : m === "Online"
+                ? onlineCount
+                : offlineCount;
+            return (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setModeFilter(m)}
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  modeFilter === m
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-surface text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
+                }`}
+              >
+                {m === "All" ? "All modes" : m} ({count})
+              </button>
+            );
+          })}
+
+          {/* Multi-select Platform Dropdown */}
+          <div className="relative" ref={platformDropdownRef}>
+            <button
+              type="button"
+              onClick={() => setPlatformDropdownOpen((v) => !v)}
+              aria-expanded={platformDropdownOpen}
+              className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                selectedPlatforms.length > 0 || platformDropdownOpen
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-surface text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
+              }`}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              <span>
+                {selectedPlatforms.length === 0
+                  ? "All Platforms"
+                  : `${selectedPlatforms.length} platform${selectedPlatforms.length > 1 ? "s" : ""}`}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  platformDropdownOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {platformDropdownOpen && (
+              <div className="animate-pop-in absolute left-0 sm:right-0 sm:left-auto top-10 z-40 w-60 rounded-2xl border border-[var(--border)] bg-surface p-3 shadow-[var(--shadow-lift)] space-y-2">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-[10.5px] font-semibold uppercase tracking-wider text-faint">
+                    Platforms
+                  </span>
+                  {selectedPlatforms.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPlatforms([])}
+                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="h-3 w-3" />
+                      Clear
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 gap-0.5">
+                  {PLATFORMS.map((plat) => {
+                    const checked = selectedPlatforms.includes(plat.id);
+                    const count = activeList.filter(
+                      (h) => getHackathonPlatform(h) === plat.id
+                    ).length;
+                    return (
+                      <button
+                        key={plat.id}
+                        type="button"
+                        onClick={() => togglePlatform(plat.id)}
+                        className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition-colors cursor-pointer ${
+                          checked
+                            ? "bg-brand-soft font-semibold text-brand-text"
+                            : "text-foreground hover:bg-surface-2"
+                        }`}
+                      >
+                        <span>
+                          {plat.label}{" "}
+                          <span className="text-muted-foreground">({count})</span>
+                        </span>
+                        {checked && <Check className="h-3.5 w-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* Multi-select Location Dropdown (West Bengal & India) */}
           <div className="relative" ref={locDropdownRef}>
             <button
@@ -373,9 +521,39 @@ export default function HackathonsPage() {
               </div>
             </div>
 
-            <div className="mt-4 flex items-center gap-1.5 border-t border-line pt-3 text-xs text-faint">
-              <CalendarClock className="h-3.5 w-3.5" />
-              <span>Apply by {hack.deadlineLabel}</span>
+            <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3 text-xs text-faint">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                <span>Last date to apply: {hack.deadlineLabel}</span>
+              </span>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  toggleBookmark({
+                    key: `hack:${hack.id}`,
+                    kind: "hackathon",
+                    title: hack.title,
+                    subtitle: `${hack.location} · ${hack.organizer}`,
+                    url: hack.url,
+                    meta: `Last date to apply: ${hack.deadlineLabel}`,
+                  });
+                }}
+                title={isBookmarked(`hack:${hack.id}`) ? "Remove from saved" : "Save hackathon"}
+                aria-label={isBookmarked(`hack:${hack.id}`) ? "Unsave hackathon" : "Save hackathon"}
+                className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                  isBookmarked(`hack:${hack.id}`)
+                    ? "bg-brand-soft text-brand-text"
+                    : "bg-surface-2 text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Bookmark
+                  className={`h-4 w-4 ${
+                    isBookmarked(`hack:${hack.id}`) ? "fill-current" : ""
+                  }`}
+                />
+              </button>
             </div>
           </a>
           );

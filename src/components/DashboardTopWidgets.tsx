@@ -52,7 +52,8 @@ export function DashboardTopWidgets({
   recentResources: Resource[];
 }) {
   const { data: session } = useSession();
-  const { savedSlugs } = useSaved();
+  const { savedSlugs, savedBookmarks } = useSaved();
+  const savedCount = savedSlugs.length + savedBookmarks.length;
   const firstName = session?.user?.name?.split(" ")[0] ?? "Scholar";
   const [greeting, setGreeting] = useState("Welcome back");
 
@@ -232,20 +233,20 @@ export function DashboardTopWidgets({
           className="group rounded-[22px] bg-gradient-to-br from-[#a1a6d9] to-[#878cc7] dark:from-[#323663] dark:to-[#25284d] p-4 sm:p-5 shadow-[var(--shadow-card)] border border-white/40 dark:border-white/10 transition-transform hover:-translate-y-0.5"
         >
           <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white/65 dark:bg-white/10 text-[#33386b] dark:text-[#c0c4f2] shadow-xs">
-            {savedSlugs.length > 0 ? (
+            {savedCount > 0 ? (
               <Bookmark className="h-5 w-5" />
             ) : (
               <Flame className="h-5 w-5" />
             )}
           </div>
           <div className="mt-3 text-xs font-medium text-[#292d57] dark:text-[#c3c7eb]">
-            {savedSlugs.length > 0 ? "Your Saved Picks" : "Ad-Free Quality"}
+            {savedCount > 0 ? "Your Saved Picks" : "Ad-Free Quality"}
           </div>
           <div className="mt-0.5 font-mono text-2xl font-bold text-[#1c1f42] dark:text-white">
-            {savedSlugs.length > 0 ? savedSlugs.length : "100%"}
+            {savedCount > 0 ? savedCount : "100%"}
           </div>
           <div className="mt-1 text-[11px] font-medium text-[#2f3463] dark:text-[#9fa4d6]">
-            {savedSlugs.length > 0 ? "Bookmarked for study" : "Student-first curation"}
+            {savedCount > 0 ? "Bookmarked for study" : "Student-first curation"}
           </div>
         </Link>
       </section>
@@ -476,7 +477,7 @@ export function DashboardTopWidgets({
                   <span className="truncate">HIT &amp; MAKAUT Ready</span>
                 </span>
                 <h4 className="mt-2 text-base sm:text-lg font-bold leading-snug">
-                  PYQs, MAR Tracker &amp; Study Labs
+                  PYQs, SGPA Tools &amp; Study Labs
                 </h4>
                 <p className="mt-0.5 text-xs text-[#cde0ec]">
                   Semester papers, SGPA planner &amp; placement tracks

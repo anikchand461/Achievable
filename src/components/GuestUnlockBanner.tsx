@@ -15,7 +15,7 @@ const MEMBER_HIGHLIGHTS = [
   {
     icon: GraduationCap,
     badge: "PYQ Hub For All",
-    title: "MAKAUT & HIT PYQs + MAR Tracker",
+    title: "MAKAUT & HIT PYQs + Study Tools",
     desc: "Unlock semester question papers, track activity credits, and save your SGPA history.",
     href: "/login?next=%2Fcampus",
   },

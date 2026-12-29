@@ -100,7 +100,8 @@ export function AppShell({
   const pathname = usePathname();
   const { data: session, refresh } = useSession();
   const { theme, toggleTheme } = useTheme();
-  const { savedSlugs } = useSaved();
+  const { savedSlugs, savedBookmarks } = useSaved();
+  const savedCount = savedSlugs.length + savedBookmarks.length;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(false);
@@ -341,7 +342,7 @@ export function AppShell({
                   />
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </span>
-                {!collapsed && item.href === "/saved" && savedSlugs.length > 0 && (
+                {!collapsed && item.href === "/saved" && savedCount > 0 && (
                   <span
                     className={`inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10.5px] font-semibold ${
                       active
@@ -349,7 +350,7 @@ export function AppShell({
                         : "bg-white/15 text-white"
                     }`}
                   >
-                    {savedSlugs.length}
+                    {savedCount}
                   </span>
                 )}
               </Link>
@@ -571,9 +572,9 @@ export function AppShell({
                   className="relative inline-flex h-10 w-10 items-center justify-center rounded-full neu-pill text-muted-foreground hover:text-foreground transition-transform hover:-translate-y-0.5"
                 >
                   <Bookmark className="h-4 w-4" />
-                  {savedSlugs.length > 0 && (
+                  {savedCount > 0 && (
                     <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white shadow">
-                      {savedSlugs.length}
+                      {savedCount}
                     </span>
                   )}
                 </Link>

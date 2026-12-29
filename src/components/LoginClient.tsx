@@ -34,7 +34,7 @@ const NEXT_CONTEXT_MAP: Record<
     badge: "PYQ Hub For All",
     title: "Unlock PYQ Hub For All",
     subtitle:
-      "Sign in with Google to access MAKAUT/HIT PYQs, MAR activity tracker, and your study timer.",
+      "Sign in with Google to access MAKAUT/HIT PYQs, SGPA calculator, and your study timer.",
   },
   "/hackathons": {
     badge: "Live Hackathons",
@@ -72,7 +72,7 @@ const UNLOCK_PERKS = [
   {
     icon: GraduationCap,
     title: "PYQ Hub & Tools",
-    desc: "Semester question papers, MAR tracker, and SGPA tools.",
+    desc: "Semester question papers, campus portals, and SGPA tools.",
   },
   {
     icon: BookmarkCheck,
@@ -100,16 +100,16 @@ export function LoginClient({ configured }: { configured: boolean }) {
   );
 
   useEffect(() => {
-    if (configured) return;
     let active = true;
+    // Always ping /api/health on /login mount to wake the backend if it is sleeping.
     fetch("/api/health")
       .then((res) => (res.ok ? res.json() : null))
       .then((json) => {
-        if (!active) return;
+        if (!active || configured) return;
         setBackendOAuthConfigured(Boolean(json?.googleAuthConfigured));
       })
       .catch(() => {
-        if (!active) return;
+        if (!active || configured) return;
         setBackendOAuthConfigured(false);
       });
     return () => {

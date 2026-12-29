@@ -240,13 +240,6 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := e.app.th
-	st := e.app.store.Get()
-	marPts := 0
-	for _, m := range data.MarActivities {
-		if e.app.store.IsMarChecked(m.ID) {
-			marPts += m.Points
-		}
-	}
 
 	thisWeekCount := 0
 	for _, r := range data.Resources {
@@ -287,7 +280,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						bentoH := gtx.Dp(126)
 						tileH := gtx.Dp(59)
 						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-							// Left tall Bento tile: MAR Ring Gauge
+							// Left tall Bento tile: PYQ Hub
 							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 								return e.marStat.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 									gtx.Constraints.Min.Y = bentoH
@@ -295,17 +288,18 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 									return th.AccentCard(gtx, 12, th.P.Brand, func(gtx layout.Context) layout.Dimensions {
 										return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-												return th.CircularGauge(gtx, float32(marPts)/100.0, 58, th.P.Brand, fmt.Sprintf("%d", marPts))
+												return th.RowIcon(gtx, "campus", th.P.BrandText, 28)
 											}),
-											layout.Rigid(layout.Spacer{Height: 8}.Layout),
+											layout.Rigid(layout.Spacer{Height: 10}.Layout),
 											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-												l := material.Label(th.Mat, unit.Sp(12.5), "MAR Progress")
+												l := material.Label(th.Mat, unit.Sp(13), "PYQ Hub")
 												l.Color = th.P.Text
 												l.Font.Weight = font.SemiBold
 												return l.Layout(gtx)
 											}),
+											layout.Rigid(layout.Spacer{Height: 2}.Layout),
 											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-												return th.Caption(gtx, "of 100 pts")
+												return th.Caption(gtx, "HIT & MAKAUT")
 											}),
 										)
 									})
@@ -330,7 +324,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 														return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 															layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Saved") }),
 															layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-																l := material.Label(th.Mat, unit.Sp(14), fmt.Sprintf("%d items", len(st.SavedSlugs)))
+																l := material.Label(th.Mat, unit.Sp(14), fmt.Sprintf("%d items", e.app.store.TotalSavedCount()))
 																l.Color = th.P.Text
 																l.Font.Weight = font.Bold
 																return l.Layout(gtx)

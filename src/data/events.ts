@@ -6,17 +6,32 @@ export type Region =
   | "Europe"
   | "Asia-Pacific";
 
+export type HackathonMode = "Online" | "Offline";
+
 export interface Hackathon {
   id: string;
   title: string;
   organizer: string;
   location: string;
   region: Region;
+  mode?: HackathonMode;
   deadlineIso: string;
   deadlineLabel: string;
   url: string;
   thumbnailUrl?: string;
   tags: string[];
+}
+
+export function getHackathonMode(hack: Pick<Hackathon, "mode" | "region" | "location" | "tags">): HackathonMode {
+  if (hack.mode === "Online" || hack.mode === "Offline") return hack.mode;
+  if (hack.region === "Online" || hack.location.trim().toLowerCase() === "online") {
+    return "Online";
+  }
+  const tagsLower = hack.tags.map((t) => t.toLowerCase());
+  if (tagsLower.includes("online") && !tagsLower.includes("in-person") && !tagsLower.includes("offline")) {
+    return "Online";
+  }
+  return "Offline";
 }
 
 export interface Program {
@@ -40,21 +55,21 @@ export function getHackathonStatus(
   const daysLeft = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
 
   if (diffMs <= 0) {
-    return { label: "Ended", isUrgent: false, isExpired: true, daysLeft: 0 };
+    return { label: "Registration closed", isUrgent: false, isExpired: true, daysLeft: 0 };
   }
   if (daysLeft <= 1) {
-    return { label: "Closes today", isUrgent: true, isExpired: false, daysLeft: 1 };
+    return { label: "Apply today", isUrgent: true, isExpired: false, daysLeft: 1 };
   }
   if (daysLeft <= 7) {
     return {
-      label: `${daysLeft} days left`,
+      label: `${daysLeft} days left to apply`,
       isUrgent: true,
       isExpired: false,
       daysLeft,
     };
   }
   return {
-    label: `${daysLeft} days left`,
+    label: `${daysLeft} days left to apply`,
     isUrgent: false,
     isExpired: false,
     daysLeft,
@@ -167,10 +182,107 @@ export const HACKATHONS: Hackathon[] = [
     organizer: "Junction",
     location: "Helsinki, Finland",
     region: "Europe",
+    mode: "Offline",
     deadlineIso: "2027-01-20T23:59:00+02:00",
     deadlineLabel: "Wed, 20 Jan 2027, 11:59 pm EET",
     url: "https://hackjunction.com",
     tags: ["Europe", "DeepTech", "In-person"],
+  },
+  {
+    id: "prayukti-hit-haldia",
+    title: "Prayukti Tech Fest & Hackathon",
+    organizer: "Haldia Institute of Technology",
+    location: "Haldia, West Bengal",
+    region: "India",
+    mode: "Offline",
+    deadlineIso: "2027-02-10T23:59:00+05:30",
+    deadlineLabel: "Wed, 10 Feb 2027, 11:59 pm IST",
+    url: "https://www.hithaldia.ac.in",
+    tags: ["Haldia", "West Bengal", "In-person"],
+  },
+  {
+    id: "hack4bengal-5",
+    title: "Hack4Bengal 5.0",
+    organizer: "Hack4Bengal Community",
+    location: "Kolkata, West Bengal",
+    region: "India",
+    mode: "Offline",
+    deadlineIso: "2027-02-18T23:59:00+05:30",
+    deadlineLabel: "Thu, 18 Feb 2027, 11:59 pm IST",
+    url: "https://www.hack4bengal.tech",
+    tags: ["Kolkata", "West Bengal", "In-person"],
+  },
+  {
+    id: "aarohan-nit-dgp",
+    title: "Aarohan Tech Fest & Hacks",
+    organizer: "NIT Durgapur",
+    location: "Durgapur, West Bengal",
+    region: "India",
+    mode: "Offline",
+    deadlineIso: "2027-02-14T23:59:00+05:30",
+    deadlineLabel: "Sun, 14 Feb 2027, 11:59 pm IST",
+    url: "https://nitdgp.ac.in",
+    tags: ["Durgapur", "West Bengal", "Campus"],
+  },
+  {
+    id: "google-solution-challenge-2027",
+    title: "Google Solution Challenge 2027",
+    organizer: "Google Developer Groups",
+    location: "Online",
+    region: "Online",
+    mode: "Online",
+    deadlineIso: "2027-02-22T23:59:00+05:30",
+    deadlineLabel: "Mon, 22 Feb 2027, 11:59 pm IST",
+    url: "https://developers.google.com/community/gdsc-solution-challenge",
+    tags: ["Online", "Global", "AI & Web"],
+  },
+  {
+    id: "imagine-cup-2027",
+    title: "Microsoft Imagine Cup 2027",
+    organizer: "Microsoft",
+    location: "Online",
+    region: "Online",
+    mode: "Online",
+    deadlineIso: "2027-01-31T23:59:00Z",
+    deadlineLabel: "Sun, 31 Jan 2027, 11:59 pm UTC",
+    url: "https://imaginecup.microsoft.com",
+    tags: ["Online", "AI", "Startups"],
+  },
+  {
+    id: "ethindia-2027",
+    title: "ETHIndia Builder Track",
+    organizer: "Devfolio & ETHGlobal",
+    location: "Bengaluru, India",
+    region: "India",
+    mode: "Offline",
+    deadlineIso: "2027-02-05T23:59:00+05:30",
+    deadlineLabel: "Fri, 5 Feb 2027, 11:59 pm IST",
+    url: "https://ethindia.co",
+    tags: ["Bengaluru", "In-person", "Web3"],
+  },
+  {
+    id: "smart-india-hackathon-prep",
+    title: "Smart India Hackathon (SIH) Portal",
+    organizer: "Ministry of Education & AICTE",
+    location: "Pan-India",
+    region: "India",
+    mode: "Offline",
+    deadlineIso: "2027-03-01T23:59:00+05:30",
+    deadlineLabel: "Mon, 1 Mar 2027, 11:59 pm IST",
+    url: "https://www.sih.gov.in",
+    tags: ["India", "Government", "Flagship"],
+  },
+  {
+    id: "unstop-national-hack",
+    title: "Unstop Open Innovation Hackathons",
+    organizer: "Unstop",
+    location: "Online",
+    region: "Online",
+    mode: "Online",
+    deadlineIso: "2027-02-28T23:59:00+05:30",
+    deadlineLabel: "Sun, 28 Feb 2027, 11:59 pm IST",
+    url: "https://unstop.com/hackathons",
+    tags: ["Online", "India", "Prizes"],
   },
 ];
 

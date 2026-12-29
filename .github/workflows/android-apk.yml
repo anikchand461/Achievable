@@ -83,11 +83,17 @@ jobs:
           KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           VERSION_NAME: ${{ steps.ver.outputs.tag }}
         run: |
-          if [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASS" ]]; then
-            echo "$KEYSTORE_B64" | base64 -d > /tmp/campushive-release.jks
-            export KEYSTORE_PATH=/tmp/campushive-release.jks
+          if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASS" ]]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASS secrets must be configured to sign release APKs consistently."
+            exit 1
           fi
-          export VERSION_CODE=$(echo "${VERSION_NAME#v}" | awk -F. '{print $NF}')
+          echo "$KEYSTORE_B64" | base64 -d > /tmp/campushive-release.jks
+          export KEYSTORE_PATH=/tmp/campushive-release.jks
+          CLEAN_VER="${VERSION_NAME#v}"
+          CLEAN_VER="${CLEAN_VER%%[-+]*}"
+          IFS='.' read -r MAJ MIN PAT <<< "$CLEAN_VER"
+          export VERSION_CODE=$(( ${MAJ:-1} * 10000 + ${MIN:-0} * 100 + ${PAT:-0} ))
+          echo "Building versionName=$VERSION_NAME versionCode=$VERSION_CODE"
           gradle assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk /tmp/CampusHive.apk
 

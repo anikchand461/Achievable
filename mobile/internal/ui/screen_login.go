@@ -81,6 +81,7 @@ func (s *LoginScreen) startGoogleSignIn() {
 				s.setStatus(fmt.Sprintf("Sign-in verification failed: %v", err), true)
 				return
 			}
+			s.app.store.SetCachedUser(u)
 			s.app.mu.Lock()
 			s.app.user = u
 			s.app.mu.Unlock()
@@ -235,7 +236,7 @@ func (s *LoginScreen) Layout(gtx layout.Context) layout.Dimensions {
 					}{
 						{"news", "50+ PICKS · 17 SHELVES", "Curated Resource Library", "Hand-reviewed courses, DSA sheets, system design primers & tools scored out of 9."},
 						{"library", "BOOKS & TECH LABS", "Engineering Library & Cheat Sheets", "AICTE e-Kumbh books, IIT Virtual Labs, SQLite/Git sandboxes & inline quick snippets."},
-						{"sgpa", "CALCULATORS & PYQS", "SGPA, 75% Attendance & Campus Hub", "Universal SGPA, bunk/attend planner, target CGPA, MAR 100 & MAKAUT/HIT PYQs."},
+						{"sgpa", "CALCULATORS & PYQS", "SGPA, 75% Attendance & Campus Hub", "Universal SGPA, bunk/attend planner, target CGPA & MAKAUT/HIT PYQs."},
 						{"research", "FACULTY & DRDO", "Research Desk & Live Hackathons", "IIT/IISc/NIT faculty portals, DRDO labs, 4-phase roadmap & live Devfolio/Unstop events."},
 					}
 					kids := []layout.FlexChild{

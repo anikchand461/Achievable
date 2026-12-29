@@ -195,7 +195,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 			{"App Tool", "Break Zone", "Built-in mini-game, Monkeytype, Lichess & Excalidraw", func() { s.app.OpenSub(SubFun) }},
 			{"App Page", "Tech Feed", "Live Hacker News, Dev.to & Lobste.rs articles", func() { s.app.OpenSub(SubNews) }},
 			{"App Page", "Saved Bookmarks", "Your saved resources", func() { s.app.OpenSub(SubSaved) }},
-			{"App Page", "Campus Hub (PYQs & MAR)", "MAKAUT & HIT PYQs, MAR 100 tracker & portals", func() {
+			{"App Page", "Campus Hub (PYQs & SGPA)", "MAKAUT & HIT PYQs, SGPA calculator & portals", func() {
 				s.app.pushHistory()
 				s.app.tab = TabCampus
 				s.app.sub = SubNone

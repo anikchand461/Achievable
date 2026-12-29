@@ -153,8 +153,8 @@ export default function HomePage() {
               {
                 icon: GraduationCap,
                 title: "PYQ Hub For All",
-                tag: "PYQs · MAR 100",
-                desc: "Branch-wise semester question papers, MAKAUT syllabus PDFs, MAR tracker, and placement tracks.",
+                tag: "PYQs · SGPA",
+                desc: "Branch-wise semester question papers, MAKAUT syllabus PDFs, SGPA calculator, and placement tracks.",
                 href: "/campus",
               },
               {

@@ -85,7 +85,7 @@ const FEED_ROWS = [
     time: "09:31",
   },
   {
-    title: "Updated 100-point activity credit tracker",
+    title: "Synced MAKAUT & HIT semester PYQs",
     sub: "PYQ Hub · Semester tools",
     status: "Done",
     tone: "emerald",

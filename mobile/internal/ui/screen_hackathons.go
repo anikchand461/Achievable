@@ -7,6 +7,7 @@ import (
 
 	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
+	"campushive/mobile/internal/store"
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/widget"
@@ -22,17 +23,27 @@ type HackathonsScreen struct {
 	hacks    []api.Hackathon
 	syncedAt string
 
-	region        string
-	showEnded     bool
-	showLocations bool
-	selectedLocs  map[string]bool
-	regBtns       []widget.Clickable
-	locToggleBtn  widget.Clickable
-	locClearBtn   widget.Clickable
-	locBtns       []widget.Clickable
-	endedBtn      widget.Clickable
-	refreshBtn    widget.Clickable
-	itemBtns      []widget.Clickable
+	region            string
+	modeFilter        string
+	showEnded         bool
+	showRegions       bool
+	showLocations     bool
+	selectedLocs      map[string]bool
+	showPlatforms     bool
+	selectedPlatforms map[string]bool
+	regToggleBtn      widget.Clickable
+	regBtns           []widget.Clickable
+	modeBtns          []widget.Clickable
+	locToggleBtn      widget.Clickable
+	locClearBtn       widget.Clickable
+	locBtns           []widget.Clickable
+	platToggleBtn     widget.Clickable
+	platClearBtn      widget.Clickable
+	platBtns          []widget.Clickable
+	endedBtn          widget.Clickable
+	refreshBtn        widget.Clickable
+	itemBtns          []widget.Clickable
+	saveBtns          []widget.Clickable
 }
 
 type mobileLocOption struct {
@@ -56,7 +67,41 @@ var mobileLocations = []mobileLocOption{
 	{id: "hyderabad", label: "Hyderabad", keywords: []string{"hyderabad"}},
 }
 
-var hackRegions = []string{"All", "Online", "India", "USA", "Canada", "Europe", "Asia-Pacific"}
+var hackRegions = []string{"All", "India", "USA", "Canada", "Europe", "Asia-Pacific"}
+var hackModes = []string{"All", "Online", "Offline"}
+
+type mobilePlatformOption struct {
+	id    string
+	label string
+}
+
+var mobilePlatforms = []mobilePlatformOption{
+	{id: "devfolio", label: "Devfolio"},
+	{id: "unstop", label: "Unstop"},
+	{id: "mlh", label: "MLH"},
+	{id: "devpost", label: "Devpost"},
+	{id: "hackerearth", label: "HackerEarth"},
+	{id: "official", label: "Campus & Official"},
+}
+
+func hackathonPlatform(item api.Hackathon) string {
+	id := strings.ToLower(item.ID)
+	hay := strings.ToLower(item.Organizer + " " + item.URL + " " + strings.Join(item.Tags, " "))
+	switch {
+	case strings.HasPrefix(id, "df-") || strings.Contains(hay, "devfolio"):
+		return "devfolio"
+	case strings.HasPrefix(id, "us-") || strings.Contains(hay, "unstop"):
+		return "unstop"
+	case strings.HasPrefix(id, "mlh-") || strings.Contains(hay, "mlh.com") || strings.Contains(hay, "mlh"):
+		return "mlh"
+	case strings.HasPrefix(id, "dp-") || strings.Contains(hay, "devpost"):
+		return "devpost"
+	case strings.HasPrefix(id, "he-") || strings.Contains(hay, "hackerearth"):
+		return "hackerearth"
+	default:
+		return "official"
+	}
+}
 
 func NewHackathonsScreen(a *App) *HackathonsScreen {
 	initial := a.store.Get().CachedHackathons
@@ -64,13 +109,17 @@ func NewHackathonsScreen(a *App) *HackathonsScreen {
 		initial = append([]api.Hackathon(nil), data.StaticHackathons...)
 	}
 	return &HackathonsScreen{
-		app:          a,
-		list:         widget.List{List: layout.List{Axis: layout.Vertical}},
-		hacks:        initial,
-		region:       "All",
-		selectedLocs: make(map[string]bool),
-		regBtns:      make([]widget.Clickable, len(hackRegions)),
-		locBtns:      make([]widget.Clickable, len(mobileLocations)),
+		app:               a,
+		list:              widget.List{List: layout.List{Axis: layout.Vertical}},
+		hacks:             initial,
+		region:            "All",
+		modeFilter:        "All",
+		selectedLocs:      make(map[string]bool),
+		selectedPlatforms: make(map[string]bool),
+		regBtns:           make([]widget.Clickable, len(hackRegions)),
+		modeBtns:          make([]widget.Clickable, len(hackModes)),
+		locBtns:           make([]widget.Clickable, len(mobileLocations)),
+		platBtns:          make([]widget.Clickable, len(mobilePlatforms)),
 	}
 }
 
@@ -110,13 +159,30 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	for i, r := range hackRegions {
 		if h.regBtns[i].Clicked(gtx) {
 			h.region = r
+			h.showRegions = false
+		}
+	}
+	for i, m := range hackModes {
+		if h.modeBtns[i].Clicked(gtx) {
+			h.modeFilter = m
 		}
 	}
 	if h.endedBtn.Clicked(gtx) {
 		h.showEnded = !h.showEnded
 	}
+	if h.regToggleBtn.Clicked(gtx) {
+		h.showRegions = !h.showRegions
+		if h.showRegions {
+			h.showPlatforms = false
+			h.showLocations = false
+		}
+	}
 	if h.locToggleBtn.Clicked(gtx) {
 		h.showLocations = !h.showLocations
+		if h.showLocations {
+			h.showRegions = false
+			h.showPlatforms = false
+		}
 	}
 	if h.locClearBtn.Clicked(gtx) {
 		h.selectedLocs = make(map[string]bool)
@@ -124,6 +190,21 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	for i, loc := range mobileLocations {
 		if h.locBtns[i].Clicked(gtx) {
 			h.selectedLocs[loc.id] = !h.selectedLocs[loc.id]
+		}
+	}
+	if h.platToggleBtn.Clicked(gtx) {
+		h.showPlatforms = !h.showPlatforms
+		if h.showPlatforms {
+			h.showRegions = false
+			h.showLocations = false
+		}
+	}
+	if h.platClearBtn.Clicked(gtx) {
+		h.selectedPlatforms = make(map[string]bool)
+	}
+	for i, plat := range mobilePlatforms {
+		if h.platBtns[i].Clicked(gtx) {
+			h.selectedPlatforms[plat.id] = !h.selectedPlatforms[plat.id]
 		}
 	}
 	if h.refreshBtn.Clicked(gtx) {
@@ -143,9 +224,24 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
+	hasPlatformFilter := false
+	platCount := 0
+	for _, v := range h.selectedPlatforms {
+		if v {
+			hasPlatformFilter = true
+			platCount++
+		}
+	}
+
 	var filtered []api.Hackathon
 	for _, item := range all {
+		if h.modeFilter != "All" && data.HackathonMode(item) != h.modeFilter {
+			continue
+		}
 		if h.region != "All" && item.Region != h.region {
+			continue
+		}
+		if hasPlatformFilter && !h.selectedPlatforms[hackathonPlatform(item)] {
 			continue
 		}
 		if len(activeKeywords) > 0 {
@@ -171,7 +267,27 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	if len(h.itemBtns) < len(filtered) {
 		h.itemBtns = make([]widget.Clickable, len(filtered))
 	}
+	if len(h.saveBtns) < len(filtered) {
+		h.saveBtns = make([]widget.Clickable, len(filtered))
+	}
 	for i := range filtered {
+		if h.saveBtns[i].Clicked(gtx) {
+			item := filtered[i]
+			saved := h.app.store.ToggleBookmark(store.SavedBookmark{
+				Key:      "hack:" + item.ID,
+				Kind:     "hackathon",
+				Title:    item.Title,
+				Subtitle: fmt.Sprintf("%s · %s", item.Location, item.Organizer),
+				URL:      item.URL,
+				Meta:     "Last date to apply: " + item.DeadlineLabel,
+			})
+			if saved {
+				h.app.Toast("Saved hackathon")
+			} else {
+				h.app.Toast("Removed from Saved")
+			}
+			continue
+		}
 		if h.itemBtns[i].Clicked(gtx) {
 			openExternal(h.app, filtered[i].URL)
 		}
@@ -183,37 +299,118 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				sub := fmt.Sprintf("%d events", len(filtered))
 				if isLive {
-					sub += " · Live Devfolio/Unstop/Devpost feed"
+					sub += " · Live feed"
 				}
-				endedLbl := "Show Ended"
+				endedLbl := "Ended"
 				if h.showEnded {
-					endedLbl = "Hide Ended"
+					endedLbl = "Showing Ended"
 				}
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H1(gtx, "Hackathons") }),
-					layout.Rigid(layout.Spacer{Height: 4}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, sub) }),
-					layout.Rigid(layout.Spacer{Height: 10}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						locLbl := "India & WB Cities"
-						if len(activeKeywords) > 0 {
-							cnt := 0
-							for _, v := range h.selectedLocs {
-								if v {
-									cnt++
-								}
-							}
-							locLbl = fmt.Sprintf("Cities (%d)", cnt)
+				regLbl := "Region: " + h.region + " v"
+				locLbl := "Cities v"
+				if len(activeKeywords) > 0 {
+					cnt := 0
+					for _, v := range h.selectedLocs {
+						if v {
+							cnt++
 						}
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+					}
+					locLbl = fmt.Sprintf("Cities (%d) v", cnt)
+				}
+				platLbl := "Platforms v"
+				if platCount > 0 {
+					platLbl = fmt.Sprintf("Platforms (%d) v", platCount)
+				}
+
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H1(gtx, "Hackathons") }),
+									layout.Rigid(layout.Spacer{Height: 2}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, sub) }),
+								)
+							}),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SecondaryBtn(gtx, &h.refreshBtn, "Refresh") }),
-							layout.Rigid(layout.Spacer{Width: 6}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SecondaryBtn(gtx, &h.endedBtn, endedLbl) }),
-							layout.Rigid(layout.Spacer{Width: 6}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Chip(gtx, &h.locToggleBtn, locLbl, h.showLocations || len(activeKeywords) > 0) }),
 						)
 					}),
-					layout.Rigid(layout.Spacer{Height: 8}.Layout),
+					layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					// Row 1: Mode + Ended
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.FlowWrap(gtx, 6, 6, len(hackModes)+1, func(gtx layout.Context, i int) layout.Dimensions {
+							if i == len(hackModes) {
+								return th.Chip(gtx, &h.endedBtn, endedLbl, h.showEnded)
+							}
+							lbl := hackModes[i]
+							if lbl == "All" {
+								lbl = "All Modes"
+							}
+							return th.Chip(gtx, &h.modeBtns[i], lbl, h.modeFilter == hackModes[i])
+						})
+					}),
+					layout.Rigid(layout.Spacer{Height: 6}.Layout),
+					// Row 2: Compact Dropdown Triggers (Region, Platforms, Cities)
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, i int) layout.Dimensions {
+							switch i {
+							case 0:
+								return th.Chip(gtx, &h.regToggleBtn, regLbl, h.showRegions || h.region != "All")
+							case 1:
+								return th.Chip(gtx, &h.platToggleBtn, platLbl, h.showPlatforms || hasPlatformFilter)
+							default:
+								return th.Chip(gtx, &h.locToggleBtn, locLbl, h.showLocations || len(activeKeywords) > 0)
+							}
+						})
+					}),
+					layout.Rigid(layout.Spacer{Height: 6}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						if !h.showRegions {
+							return layout.Dimensions{}
+						}
+						return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.Caption(gtx, "REGION")
+									}),
+									layout.Rigid(layout.Spacer{Height: 8}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.FlowWrap(gtx, 6, 6, len(hackRegions), func(gtx layout.Context, i int) layout.Dimensions {
+											return th.Chip(gtx, &h.regBtns[i], hackRegions[i], h.region == hackRegions[i])
+										})
+									}),
+								)
+							})
+						})
+					}),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						if !h.showPlatforms {
+							return layout.Dimensions{}
+						}
+						return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.Caption(gtx, "PLATFORMS (MULTI-SELECT)")
+											}),
+											layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{} }),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.SecondaryBtn(gtx, &h.platClearBtn, "Clear")
+											}),
+										)
+									}),
+									layout.Rigid(layout.Spacer{Height: 8}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.FlowWrap(gtx, 6, 6, len(mobilePlatforms), func(gtx layout.Context, i int) layout.Dimensions {
+											return th.Chip(gtx, &h.platBtns[i], mobilePlatforms[i].label, h.selectedPlatforms[mobilePlatforms[i].id])
+										})
+									}),
+								)
+							})
+						})
+					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						if !h.showLocations {
 							return layout.Dimensions{}
@@ -240,11 +437,6 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 									}),
 								)
 							})
-						})
-					}),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.FlowWrap(gtx, 6, 6, len(hackRegions), func(gtx layout.Context, i int) layout.Dimensions {
-							return th.Chip(gtx, &h.regBtns[i], hackRegions[i], h.region == hackRegions[i])
 						})
 					}),
 				)
@@ -316,7 +508,16 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 								}),
 								layout.Rigid(layout.Spacer{Height: 3}.Layout),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return th.Caption(gtx, item.DeadlineLabel)
+									isSaved := h.app.store.IsBookmarked("hack:" + item.ID)
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return th.Caption(gtx, "Last date to apply: "+item.DeadlineLabel)
+										}),
+										layout.Rigid(layout.Spacer{Width: 8}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return th.SaveIconBtn(gtx, &h.saveBtns[idx-1], isSaved)
+										}),
+									)
 								}),
 							)
 						}),

@@ -134,6 +134,7 @@ type Hackathon struct {
 	Organizer     string   `json:"organizer"`
 	Location      string   `json:"location"`
 	Region        string   `json:"region"`
+	Mode          string   `json:"mode,omitempty"`
 	DeadlineISO   string   `json:"deadlineIso"`
 	DeadlineLabel string   `json:"deadlineLabel"`
 	URL           string   `json:"url"`

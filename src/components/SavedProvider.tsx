@@ -14,10 +14,22 @@ export interface UserSubmission {
   createdAt: string;
 }
 
+export interface SavedBookmark {
+  key: string;
+  kind: "pyq" | "hackathon";
+  title: string;
+  subtitle: string;
+  url: string;
+  meta?: string;
+}
+
 interface SavedContextValue {
   savedSlugs: string[];
   isSaved: (slug: string) => boolean;
   toggleSave: (slug: string) => void;
+  savedBookmarks: SavedBookmark[];
+  isBookmarked: (key: string) => boolean;
+  toggleBookmark: (item: SavedBookmark) => void;
   clearSaved: () => void;
   submissions: UserSubmission[];
   addSubmission: (item: Omit<UserSubmission, "id" | "createdAt">) => void;
@@ -27,6 +39,9 @@ const SavedContext = createContext<SavedContextValue>({
   savedSlugs: [],
   isSaved: () => false,
   toggleSave: () => {},
+  savedBookmarks: [],
+  isBookmarked: () => false,
+  toggleBookmark: () => {},
   clearSaved: () => {},
   submissions: [],
   addSubmission: () => {},
@@ -35,6 +50,7 @@ const SavedContext = createContext<SavedContextValue>({
 export function SavedProvider({ children }: { children: React.ReactNode }) {
   const { data: session } = useSession();
   const [savedSlugs, setSavedSlugs] = useState<string[]>([]);
+  const [savedBookmarks, setSavedBookmarks] = useState<SavedBookmark[]>([]);
   const [submissions, setSubmissions] = useState<UserSubmission[]>([]);
 
   useEffect(() => {
@@ -43,6 +59,8 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
         localStorage.getItem("campushive-saved") ??
         localStorage.getItem("achievable-saved");
       if (rawSaved) setSavedSlugs(JSON.parse(rawSaved));
+      const rawBookmarks = localStorage.getItem("campushive-saved-bookmarks");
+      if (rawBookmarks) setSavedBookmarks(JSON.parse(rawBookmarks));
       const rawSubs =
         localStorage.getItem("campushive-submissions") ??
         localStorage.getItem("achievable-submissions");
@@ -52,16 +70,19 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const toggleSave = (slug: string) => {
-    if (!session?.user) {
-      const nextPath = `${window.location.pathname}${window.location.search}`;
-      const loginUrl = new URL("/login", window.location.origin);
-      if (nextPath && nextPath !== "/login") {
-        loginUrl.searchParams.set("next", nextPath);
-      }
-      window.location.assign(loginUrl.toString());
-      return;
+  const requireAuthOrRedirect = () => {
+    if (session?.user) return true;
+    const nextPath = `${window.location.pathname}${window.location.search}`;
+    const loginUrl = new URL("/login", window.location.origin);
+    if (nextPath && nextPath !== "/login") {
+      loginUrl.searchParams.set("next", nextPath);
     }
+    window.location.assign(loginUrl.toString());
+    return false;
+  };
+
+  const toggleSave = (slug: string) => {
+    if (!requireAuthOrRedirect()) return;
     setSavedSlugs((prev) => {
       const next = prev.includes(slug) ? prev.filter((s) => s !== slug) : [slug, ...prev];
       try {
@@ -73,11 +94,27 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const toggleBookmark = (item: SavedBookmark) => {
+    if (!requireAuthOrRedirect()) return;
+    setSavedBookmarks((prev) => {
+      const exists = prev.some((b) => b.key === item.key);
+      const next = exists ? prev.filter((b) => b.key !== item.key) : [item, ...prev];
+      try {
+        localStorage.setItem("campushive-saved-bookmarks", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
   const clearSaved = () => {
     setSavedSlugs([]);
+    setSavedBookmarks([]);
     try {
       localStorage.removeItem("campushive-saved");
       localStorage.removeItem("achievable-saved");
+      localStorage.removeItem("campushive-saved-bookmarks");
     } catch {
       // ignore
     }
@@ -106,6 +143,9 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
         savedSlugs,
         isSaved: (slug) => savedSlugs.includes(slug),
         toggleSave,
+        savedBookmarks,
+        isBookmarked: (key) => savedBookmarks.some((b) => b.key === key),
+        toggleBookmark,
         clearSaved,
         submissions,
         addSubmission,

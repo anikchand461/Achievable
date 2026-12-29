@@ -54,7 +54,8 @@ export function SiteHeader() {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { theme, toggleTheme } = useTheme();
-  const { savedSlugs } = useSaved();
+  const { savedSlugs, savedBookmarks } = useSaved();
+  const savedCount = savedSlugs.length + savedBookmarks.length;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -225,9 +226,9 @@ export function SiteHeader() {
                   className="relative inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-background/60 px-3 text-[13px] font-medium text-muted-foreground hover:border-indigo-500/40 hover:text-foreground transition-all"
                 >
                   <Bookmark className="h-3.5 w-3.5" />
-                  {savedSlugs.length > 0 && (
+                  {savedCount > 0 && (
                     <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-semibold text-white">
-                      {savedSlugs.length}
+                      {savedCount}
                     </span>
                   )}
                 </Link>

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"image"
 	"strconv"
 	"strings"
 	"sync"
@@ -19,7 +20,6 @@ type CampusSub int
 
 const (
 	CampusPyqs CampusSub = iota
-	CampusMar
 	CampusCgpa
 	CampusPortals
 )
@@ -43,17 +43,23 @@ type CampusScreen struct {
 
 	// Sub-tabs
 	sub          CampusSub
-	subBtns      [4]widget.Clickable
-	pyqScope     string // "all", "hit", "makaut"
-	pyqScopeBtns [3]widget.Clickable
-	pyqBranch    string
-	pyqSem       int
-	pyqSearch  widget.Editor
-	pyqBrBtns  []widget.Clickable
-	pyqSemBtns [9]widget.Clickable
-	syncBtn    widget.Clickable
-	addToggle  widget.Clickable
-	showAdd    bool
+	subBtns      [3]widget.Clickable
+	pyqScope      string // "all", "hit", "makaut"
+	pyqScopeBtns  [3]widget.Clickable
+	pyqBranch     string
+	pyqSem        int
+	pyqSearch     widget.Editor
+	pyqBrBtns     []widget.Clickable
+	pyqSemBtns    [9]widget.Clickable
+	showScopeMenu bool
+	showBrMenu    bool
+	showSemMenu   bool
+	scopeToggle   widget.Clickable
+	brToggle      widget.Clickable
+	semToggle     widget.Clickable
+	syncBtn       widget.Clickable
+	addToggle     widget.Clickable
+	showAdd       bool
 
 	addCodeEd widget.Editor
 	addSubjEd widget.Editor
@@ -62,10 +68,10 @@ type CampusScreen struct {
 	addYearEd widget.Editor
 	addSubmit widget.Clickable
 
-	portalBtn widget.Clickable
-	paperBtns []widget.Clickable
-	marBtns   []widget.Clickable
-	linkBtns  []widget.Clickable
+	portalBtn   widget.Clickable
+	paperBtns   []widget.Clickable
+	pyqSaveBtns []widget.Clickable
+	linkBtns    []widget.Clickable
 
 	// CGPA calculator
 	cgpaRows    []store.CgpaRow
@@ -96,7 +102,6 @@ func NewCampusScreen(a *App) *CampusScreen {
 		addURLEd:     widget.Editor{SingleLine: true},
 		addSemEd:     widget.Editor{SingleLine: true},
 		addYearEd:    widget.Editor{SingleLine: true},
-		marBtns:      make([]widget.Clickable, len(data.MarActivities)),
 		linkBtns:     make([]widget.Clickable, len(data.HitPortals)),
 	}
 	c.addSemEd.SetText("3")
@@ -275,7 +280,7 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 	return th.List(gtx, &c.list, 2, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				subNames := [4]string{"PYQs", "MAR 100", "SGPA Calc", "Portals"}
+				subNames := [3]string{"PYQs", "SGPA Calc", "Portals"}
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
@@ -298,7 +303,7 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 12}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.FlowWrap(gtx, 6, 6, 4, func(gtx layout.Context, i int) layout.Dimensions {
+						return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, i int) layout.Dimensions {
 							return th.Chip(gtx, &c.subBtns[i], subNames[i], c.sub == CampusSub(i))
 						})
 					}),
@@ -310,8 +315,6 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 			switch c.sub {
 			case CampusPyqs:
 				return c.layoutPyqs(gtx)
-			case CampusMar:
-				return c.layoutMar(gtx)
 			case CampusCgpa:
 				return c.layoutCgpa(gtx)
 			default:
@@ -349,7 +352,7 @@ func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.Muted(gtx, "Select your branch (roll number is optional) to unlock PYQs, MAR Tracker, and SGPA Calculator.")
+						return th.Muted(gtx, "Select your branch (roll number is optional) to unlock PYQs, Campus Portals, and SGPA Calculator.")
 					}),
 					layout.Rigid(layout.Spacer{Height: 14}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -390,17 +393,41 @@ func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 }
 
 func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
+	if c.scopeToggle.Clicked(gtx) {
+		c.showScopeMenu = !c.showScopeMenu
+		if c.showScopeMenu {
+			c.showBrMenu = false
+			c.showSemMenu = false
+		}
+	}
+	if c.brToggle.Clicked(gtx) {
+		c.showBrMenu = !c.showBrMenu
+		if c.showBrMenu {
+			c.showScopeMenu = false
+			c.showSemMenu = false
+		}
+	}
+	if c.semToggle.Clicked(gtx) {
+		c.showSemMenu = !c.showSemMenu
+		if c.showSemMenu {
+			c.showScopeMenu = false
+			c.showBrMenu = false
+		}
+	}
 	if c.pyqBrBtns[0].Clicked(gtx) {
 		c.pyqBranch = "All"
+		c.showBrMenu = false
 	}
 	for i, br := range data.HitBranches {
 		if c.pyqBrBtns[i+1].Clicked(gtx) {
 			c.pyqBranch = br
+			c.showBrMenu = false
 		}
 	}
 	for i := range c.pyqSemBtns {
 		if c.pyqSemBtns[i].Clicked(gtx) {
 			c.pyqSem = i
+			c.showSemMenu = false
 		}
 	}
 	if c.syncBtn.Clicked(gtx) {
@@ -418,6 +445,7 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 	for i := range c.pyqScopeBtns {
 		if c.pyqScopeBtns[i].Clicked(gtx) {
 			c.pyqScope = scopes[i]
+			c.showScopeMenu = false
 		}
 	}
 
@@ -474,26 +502,56 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 	if len(c.paperBtns) < len(filtered) {
 		c.paperBtns = make([]widget.Clickable, len(filtered))
 	}
+	if len(c.pyqSaveBtns) < len(filtered) {
+		c.pyqSaveBtns = make([]widget.Clickable, len(filtered))
+	}
 	for i := range filtered {
+		if c.pyqSaveBtns[i].Clicked(gtx) {
+			p := filtered[i]
+			saved := c.app.store.ToggleBookmark(store.SavedBookmark{
+				Key:      "pyq:" + p.ID,
+				Kind:     "pyq",
+				Title:    p.Subject,
+				Subtitle: fmt.Sprintf("%s · Sem %d · %s", p.Branch, p.Semester, p.Years),
+				URL:      p.URL,
+				Meta:     p.Code,
+			})
+			if saved {
+				c.app.Toast("Saved PYQ")
+			} else {
+				c.app.Toast("Removed from Saved")
+			}
+			continue
+		}
 		if c.paperBtns[i].Clicked(gtx) {
 			openExternal(c.app, filtered[i].URL)
 		}
 	}
 
 	th := c.app.th
+	cntLbl := fmt.Sprintf("%d papers", totalMatched)
+	if totalMatched > len(filtered) {
+		cntLbl = fmt.Sprintf("%d / %d", len(filtered), totalMatched)
+	}
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					return th.PrimaryBtn(gtx, &c.syncBtn, "Sync HIT PYQs")
+			return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.SecondaryBtn(gtx, &c.syncBtn, "Sync PYQs")
 				}),
-				layout.Rigid(layout.Spacer{Width: 8}.Layout),
+				layout.Rigid(layout.Spacer{Width: 6}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					lbl := "+ Add PYQ"
 					if c.showAdd {
 						lbl = "Close"
 					}
 					return th.SecondaryBtn(gtx, &c.addToggle, lbl)
+				}),
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 1)}
+				}),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.Caption(gtx, cntLbl)
 				}),
 			)
 		}),
@@ -565,49 +623,86 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 		)
 	}
 
+	scopeLbl := "Scope: All v"
+	if c.pyqScope == "hit" {
+		scopeLbl = "Scope: HIT v"
+	} else if c.pyqScope == "makaut" {
+		scopeLbl = "Scope: MAKAUT v"
+	}
+	brLbl := "Branch: " + c.pyqBranch + " v"
+	semLbl := "Sem: All v"
+	if c.pyqSem > 0 {
+		semLbl = fmt.Sprintf("Sem: %d v", c.pyqSem)
+	}
+
 	children = append(children,
-		layout.Rigid(layout.Spacer{Height: 10}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, i int) layout.Dimensions {
-				return th.Chip(gtx, &c.pyqScopeBtns[i], scopeLabels[i], c.pyqScope == scopes[i])
-			})
-		}),
-		layout.Rigid(layout.Spacer{Height: 8}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			cnt := fmt.Sprintf("%d papers", totalMatched)
-			if totalMatched > len(filtered) {
-				cnt = fmt.Sprintf("Showing %d of %d papers — search or filter to narrow", len(filtered), totalMatched)
-			}
-			return th.Caption(gtx, cnt)
-		}),
 		layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.pyqSearch, "Search PYQs by code, subject, or year...") }),
 		layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.FlowWrap(gtx, 6, 6, len(data.HitBranches)+1, func(gtx layout.Context, i int) layout.Dimensions {
-				if i == 0 {
-					return th.Chip(gtx, &c.pyqBrBtns[0], "All", c.pyqBranch == "All")
+			return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, i int) layout.Dimensions {
+				switch i {
+				case 0:
+					return th.Chip(gtx, &c.scopeToggle, scopeLbl, c.showScopeMenu || c.pyqScope != "all")
+				case 1:
+					return th.Chip(gtx, &c.brToggle, brLbl, c.showBrMenu || c.pyqBranch != "All")
+				default:
+					return th.Chip(gtx, &c.semToggle, semLbl, c.showSemMenu || c.pyqSem != 0)
 				}
-				br := data.HitBranches[i-1]
-				return th.Chip(gtx, &c.pyqBrBtns[i], br, c.pyqBranch == br)
 			})
 		}),
-		layout.Rigid(layout.Spacer{Height: 8}.Layout),
+		layout.Rigid(layout.Spacer{Height: 6}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.FlowWrap(gtx, 6, 6, 9, func(gtx layout.Context, i int) layout.Dimensions {
-				lbl := "All Sem"
-				if i > 0 {
-					lbl = fmt.Sprintf("Sem %d", i)
-				}
-				return th.Chip(gtx, &c.pyqSemBtns[i], lbl, c.pyqSem == i)
+			if !c.showScopeMenu {
+				return layout.Dimensions{}
+			}
+			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+					return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, i int) layout.Dimensions {
+						return th.Chip(gtx, &c.pyqScopeBtns[i], scopeLabels[i], c.pyqScope == scopes[i])
+					})
+				})
 			})
 		}),
-		layout.Rigid(layout.Spacer{Height: 10}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if !c.showBrMenu {
+				return layout.Dimensions{}
+			}
+			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+					return th.FlowWrap(gtx, 6, 6, len(data.HitBranches)+1, func(gtx layout.Context, i int) layout.Dimensions {
+						if i == 0 {
+							return th.Chip(gtx, &c.pyqBrBtns[0], "All", c.pyqBranch == "All")
+						}
+						br := data.HitBranches[i-1]
+						return th.Chip(gtx, &c.pyqBrBtns[i], br, c.pyqBranch == br)
+					})
+				})
+			})
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if !c.showSemMenu {
+				return layout.Dimensions{}
+			}
+			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+					return th.FlowWrap(gtx, 6, 6, 9, func(gtx layout.Context, i int) layout.Dimensions {
+						lbl := "All Sem"
+						if i > 0 {
+							lbl = fmt.Sprintf("Sem %d", i)
+						}
+						return th.Chip(gtx, &c.pyqSemBtns[i], lbl, c.pyqSem == i)
+					})
+				})
+			})
+		}),
+		layout.Rigid(layout.Spacer{Height: 4}.Layout),
 	)
 
 	for i := range filtered {
 		idx := i
 		p := filtered[idx]
+		isSaved := c.app.store.IsBookmarked("pyq:" + p.ID)
 		children = append(children,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -615,7 +710,17 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 						return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
 							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return th.Badge(gtx, fmt.Sprintf("%s · %s · Sem %d · %s", p.Code, p.Branch, p.Semester, p.Years), th.P.Surface2, th.P.BrandText)
+									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return th.Badge(gtx, fmt.Sprintf("%s · %s · Sem %d · %s", p.Code, p.Branch, p.Semester, p.Years), th.P.Surface2, th.P.BrandText)
+										}),
+										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+											return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 1)}
+										}),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return th.SaveIconBtn(gtx, &c.pyqSaveBtns[idx], isSaved)
+										}),
+									)
 								}),
 								layout.Rigid(layout.Spacer{Height: 6}.Layout),
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -637,85 +742,6 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 	}
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-}
-
-func (c *CampusScreen) layoutMar(gtx layout.Context) layout.Dimensions {
-	total := 0
-	for i, item := range data.MarActivities {
-		if c.marBtns[i].Clicked(gtx) {
-			c.app.store.ToggleMar(item.ID)
-		}
-		if c.app.store.IsMarChecked(item.ID) {
-			total += item.Points
-		}
-	}
-	pct := float32(total) / 100.0
-	if pct > 1 {
-		pct = 1
-	}
-
-	th := c.app.th
-	kids := []layout.FlexChild{
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.CircularGauge(gtx, pct, 68, th.P.Brand, fmt.Sprintf("%d", total))
-					}),
-					layout.Rigid(layout.Spacer{Width: 14}.Layout),
-					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.H2(gtx, fmt.Sprintf("MAR: %d / 100 pts", total))
-							}),
-							layout.Rigid(layout.Spacer{Height: 4}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.Muted(gtx, "25 pts/year target · 100 total for B.Tech")
-							}),
-						)
-					}),
-				)
-			})
-		}),
-		layout.Rigid(layout.Spacer{Height: 10}.Layout),
-	}
-
-	for i, item := range data.MarActivities {
-		idx := i
-		act := item
-		done := c.app.store.IsMarChecked(act.ID)
-		bg, border := th.P.Surface, th.P.Line
-		if done {
-			bg, border = th.P.SuccessSoft, th.P.Success
-		}
-		kids = append(kids,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return c.marBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return th.CardBg(gtx, 14, bg, border, func(gtx layout.Context) layout.Dimensions {
-							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									prefix := "[ ] "
-									if done {
-										prefix = "[x] "
-									}
-									l := material.Body1(th.Mat, fmt.Sprintf("%s%s (+%d)", prefix, act.Label, act.Points))
-									l.Color = th.P.Text
-									l.Font.Weight = font.SemiBold
-									return l.Layout(gtx)
-								}),
-								layout.Rigid(layout.Spacer{Height: 4}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return th.Caption(gtx, act.Hint)
-								}),
-							)
-						})
-					})
-				})
-			}),
-		)
-	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 }
 
 func (c *CampusScreen) layoutCgpa(gtx layout.Context) layout.Dimensions {

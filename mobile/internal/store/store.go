@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/platform"
@@ -18,15 +19,27 @@ type CgpaRow struct {
 	Grade   string  `json:"grade"`
 }
 
+// SavedBookmark represents a saved PYQ, hackathon, or other non-resource item.
+type SavedBookmark struct {
+	Key      string `json:"key"`
+	Kind     string `json:"kind"` // "pyq" | "hackathon"
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle"`
+	URL      string `json:"url"`
+	Meta     string `json:"meta,omitempty"`
+}
+
 // AppState is persisted locally in app.DataDir().
 type AppState struct {
-	BackendURL   string    `json:"backendUrl"`
-	SessionToken string    `json:"sessionToken"`
-	DarkMode        bool      `json:"darkMode"`
-	ThemePreset     string    `json:"themePreset"`
-	LastUpdateCheck int64     `json:"lastUpdateCheck,omitempty"`
-	SavedSlugs        []string  `json:"savedSlugs"`
-	MarChecked        []string  `json:"marChecked"`
+	BackendURL        string          `json:"backendUrl"`
+	SessionToken      string          `json:"sessionToken"`
+	CachedUser        *api.AuthUser   `json:"cachedUser,omitempty"`
+	LastActiveAt      int64           `json:"lastActiveAt,omitempty"`
+	DarkMode          bool            `json:"darkMode"`
+	ThemePreset       string          `json:"themePreset"`
+	LastUpdateCheck   int64           `json:"lastUpdateCheck,omitempty"`
+	SavedSlugs        []string        `json:"savedSlugs"`
+	SavedBookmarks    []SavedBookmark `json:"savedBookmarks,omitempty"`
 	PathStepsDone     []string  `json:"pathStepsDone,omitempty"`
 	ResearchStepsDone []string  `json:"researchStepsDone,omitempty"`
 	CgpaRows          []CgpaRow `json:"cgpaRows"`
@@ -84,13 +97,15 @@ func Load() *Store {
 				}
 			}
 			s.state.SessionToken = loaded.SessionToken
+			s.state.CachedUser = loaded.CachedUser
+			s.state.LastActiveAt = loaded.LastActiveAt
 			s.state.DarkMode = loaded.DarkMode
 			if loaded.ThemePreset != "" {
 				s.state.ThemePreset = loaded.ThemePreset
 			}
 			s.state.LastUpdateCheck = loaded.LastUpdateCheck
 			s.state.SavedSlugs = loaded.SavedSlugs
-			s.state.MarChecked = loaded.MarChecked
+			s.state.SavedBookmarks = loaded.SavedBookmarks
 			s.state.PathStepsDone = loaded.PathStepsDone
 			s.state.ResearchStepsDone = loaded.ResearchStepsDone
 			if len(loaded.CgpaRows) > 0 {
@@ -117,7 +132,7 @@ func (s *Store) Get() AppState {
 	defer s.mu.RUnlock()
 	cp := s.state
 	cp.SavedSlugs = append([]string(nil), s.state.SavedSlugs...)
-	cp.MarChecked = append([]string(nil), s.state.MarChecked...)
+	cp.SavedBookmarks = append([]SavedBookmark(nil), s.state.SavedBookmarks...)
 	cp.PathStepsDone = append([]string(nil), s.state.PathStepsDone...)
 	cp.ResearchStepsDone = append([]string(nil), s.state.ResearchStepsDone...)
 	cp.CgpaRows = append([]CgpaRow(nil), s.state.CgpaRows...)
@@ -138,6 +153,35 @@ func (s *Store) SetToken(tok string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.state.SessionToken = tok
+	if tok == "" {
+		s.state.CachedUser = nil
+		s.state.LastActiveAt = 0
+	} else {
+		s.state.LastActiveAt = time.Now().Unix()
+	}
+	s.saveLocked()
+}
+
+func (s *Store) SetCachedUser(user *api.AuthUser) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if user == nil {
+		s.state.CachedUser = nil
+	} else {
+		cp := *user
+		s.state.CachedUser = &cp
+		s.state.LastActiveAt = time.Now().Unix()
+	}
+	s.saveLocked()
+}
+
+func (s *Store) TouchActivity() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state.SessionToken == "" {
+		return
+	}
+	s.state.LastActiveAt = time.Now().Unix()
 	s.saveLocked()
 }
 
@@ -213,7 +257,40 @@ func (s *Store) ClearSaved() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.state.SavedSlugs = nil
+	s.state.SavedBookmarks = nil
 	s.saveLocked()
+}
+
+func (s *Store) IsBookmarked(key string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, b := range s.state.SavedBookmarks {
+		if b.Key == key {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Store) ToggleBookmark(item SavedBookmark) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, b := range s.state.SavedBookmarks {
+		if b.Key == item.Key {
+			s.state.SavedBookmarks = append(s.state.SavedBookmarks[:i], s.state.SavedBookmarks[i+1:]...)
+			s.saveLocked()
+			return false
+		}
+	}
+	s.state.SavedBookmarks = append([]SavedBookmark{item}, s.state.SavedBookmarks...)
+	s.saveLocked()
+	return true
+}
+
+func (s *Store) TotalSavedCount() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return len(s.state.SavedSlugs) + len(s.state.SavedBookmarks)
 }
 
 func hasStringID(slice []string, id string) bool {
@@ -232,19 +309,6 @@ func toggleStringID(slice []string, id string) ([]string, bool) {
 		}
 	}
 	return append(slice, id), true
-}
-
-func (s *Store) IsMarChecked(id string) bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return hasStringID(s.state.MarChecked, id)
-}
-
-func (s *Store) ToggleMar(id string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.state.MarChecked, _ = toggleStringID(s.state.MarChecked, id)
-	s.saveLocked()
 }
 
 func (s *Store) IsPathStepDone(id string) bool {
