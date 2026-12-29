@@ -93,14 +93,17 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 			}()
 		}
 		if ad.subDelBtns[i].Clicked(gtx) {
-			go func() {
-				if err := ad.app.client.DeleteSubmission(s.ID); err != nil {
-					ad.app.Toast(err.Error())
-				} else {
-					ad.app.Toast("Deleted submission")
-					ad.LoadAll()
-				}
-			}()
+			sub := s
+			ad.app.Confirm("Delete submission?", "Remove \""+sub.Title+"\" permanently?", "Delete", func() {
+				go func() {
+					if err := ad.app.client.DeleteSubmission(sub.ID); err != nil {
+						ad.app.Toast(err.Error())
+					} else {
+						ad.app.Toast("Deleted submission")
+						ad.LoadAll()
+					}
+				}()
+			})
 		}
 	}
 
@@ -144,14 +147,17 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 			}()
 		}
 		if ad.usrDelBtns[i].Clicked(gtx) {
-			go func() {
-				if err := ad.app.client.DeleteUser(u.ID); err != nil {
-					ad.app.Toast(err.Error())
-				} else {
-					ad.app.Toast("Deleted user")
-					ad.LoadAll()
-				}
-			}()
+			usr := u
+			ad.app.Confirm("Delete user?", "Remove "+usr.Email+" permanently?", "Delete", func() {
+				go func() {
+					if err := ad.app.client.DeleteUser(usr.ID); err != nil {
+						ad.app.Toast(err.Error())
+					} else {
+						ad.app.Toast("Deleted user")
+						ad.LoadAll()
+					}
+				}()
+			})
 		}
 	}
 

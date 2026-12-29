@@ -215,7 +215,9 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		m.themeSheet = false
 	}
 	if m.logoutRow.Clicked(gtx) {
-		m.app.SignOut()
+		m.app.Confirm("Sign out?", "You will need to sign in with Google again.", "Sign out", func() {
+			m.app.SignOut()
+		})
 	}
 
 	th := m.app.th
@@ -388,7 +390,8 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 					idx := i
 					md := mode
 					active := th.Preset == md.Preset && th.Dark == md.Dark
-					swatch := NewThemeFromPreset(md.Preset, md.Dark).P.Brand
+					pal, _ := PaletteForPreset(md.Preset, md.Dark)
+					swatch := pal.Brand
 					kids[idx] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 							return m.themeOpts[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -673,9 +676,11 @@ func (m *MoreScreen) LayoutThisWeek(gtx layout.Context) layout.Dimensions {
 
 func (m *MoreScreen) LayoutSaved(gtx layout.Context) layout.Dimensions {
 	if m.savedClearBtn.Clicked(gtx) {
-		m.app.store.ClearSaved()
-		m.app.PushSavedToCloud()
-		m.app.Toast("Cleared saved bookmarks")
+		m.app.Confirm("Clear all saved?", "This will remove all saved courses, PYQs, and hackathons.", "Clear All", func() {
+			m.app.store.ClearSaved()
+			m.app.PushSavedToCloud()
+			m.app.Toast("Cleared saved bookmarks")
+		})
 	}
 	savedSlugs, bms := m.app.store.SavedSnapshot()
 	var items []data.Resource

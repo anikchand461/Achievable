@@ -170,33 +170,42 @@ type Theme struct {
 	Dark     bool
 	Thumbs   *ThumbCache
 	OnScroll func(delta int)
+
+	sheetTitle     string
+	sheetStart     time.Time
+	sheetLastFrame time.Time
+	menuStart      time.Time
+	menuLastFrame  time.Time
 }
 
 func NewTheme(dark bool) *Theme {
 	return NewThemeFromPreset("indigo", dark)
 }
 
+func PaletteForPreset(preset string, dark bool) (Palette, string) {
+	switch preset {
+	case "amoled":
+		return AmoledPalette, "amoled"
+	case "paper":
+		return PaperPalette, "paper"
+	case "emerald":
+		return EmeraldPalette, "emerald"
+	default:
+		if dark {
+			return DarkPalette, "indigo"
+		}
+		return LightPalette, "indigo"
+	}
+}
+
 func NewThemeFromPreset(preset string, dark bool) *Theme {
 	th := material.NewTheme()
 	th.Shaper = text.NewShaper(text.WithCollection(gofont.Collection()))
-	var p Palette
-	switch preset {
-	case "amoled":
-		p = AmoledPalette
+	p, preset := PaletteForPreset(preset, dark)
+	if preset == "amoled" || preset == "emerald" {
 		dark = true
-	case "paper":
-		p = PaperPalette
+	} else if preset == "paper" {
 		dark = false
-	case "emerald":
-		p = EmeraldPalette
-		dark = true
-	default:
-		preset = "indigo"
-		if dark {
-			p = DarkPalette
-		} else {
-			p = LightPalette
-		}
 	}
 	th.Palette = material.Palette{
 		Bg:         p.Bg,
@@ -503,7 +512,7 @@ func (t *Theme) GroupedSection(gtx layout.Context, title string, rows []layout.W
 
 // ShimmerCard draws an animated loading skeleton card.
 func (t *Theme) ShimmerCard(gtx layout.Context) layout.Dimensions {
-	gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(40 * time.Millisecond)})
+	gtx.Execute(op.InvalidateCmd{})
 	phase := 0.5 + 0.5*math.Sin(float64(gtx.Now.UnixMilli())/260.0)
 	c := t.P.Surface2
 	delta := uint8(14 * phase)
@@ -567,9 +576,18 @@ func (t *Theme) DisabledBtn(gtx layout.Context, label string) layout.Dimensions 
 	)
 }
 
+func pressShift(gtx layout.Context, pressed bool) op.TransformStack {
+	if !pressed {
+		return op.Offset(image.Point{}).Push(gtx.Ops)
+	}
+	return op.Offset(image.Pt(0, gtx.Dp(1))).Push(gtx.Ops)
+}
+
 func (t *Theme) SolidBtn(gtx layout.Context, clk *widget.Clickable, label string, bg, fg color.NRGBA) layout.Dimensions {
-	bg = blendPress(bg, clk.Pressed())
+	pressed := clk.Pressed()
+	bg = blendPress(bg, pressed)
 	return clk.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		defer pressShift(gtx, pressed).Pop()
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
 				t.neuRaised3D(gtx, gtx.Constraints.Min, 18, bg, color.NRGBA{R: 255, G: 255, B: 255, A: 55})
@@ -590,8 +608,10 @@ func (t *Theme) SolidBtn(gtx layout.Context, clk *widget.Clickable, label string
 }
 
 func (t *Theme) OutlinedBtn(gtx layout.Context, clk *widget.Clickable, label string, bg, fg, border color.NRGBA) layout.Dimensions {
-	bg = blendPress(bg, clk.Pressed())
+	pressed := clk.Pressed()
+	bg = blendPress(bg, pressed)
 	return clk.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		defer pressShift(gtx, pressed).Pop()
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
 				t.neuRaised3D(gtx, gtx.Constraints.Min, 18, bg, hairlineBorder(border))
@@ -621,8 +641,10 @@ func (t *Theme) SaveIconBtn(gtx layout.Context, clk *widget.Clickable, saved boo
 		fg = t.P.BrandText
 		border = t.P.Brand
 	}
-	bg = blendPress(bg, clk.Pressed())
+	pressed := clk.Pressed()
+	bg = blendPress(bg, pressed)
 	return clk.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		defer pressShift(gtx, pressed).Pop()
 		gtx.Constraints.Min = image.Point{}
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
@@ -668,8 +690,10 @@ func (t *Theme) Chip(gtx layout.Context, clk *widget.Clickable, label string, ac
 		fg = t.P.BrandText
 		border = t.P.Brand
 	}
-	bg = blendPress(bg, clk.Pressed())
+	pressed := clk.Pressed()
+	bg = blendPress(bg, pressed)
 	return clk.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		defer pressShift(gtx, pressed).Pop()
 		gtx.Constraints.Min = image.Point{}
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
@@ -1113,16 +1137,35 @@ func (t *Theme) NavIcon(gtx layout.Context, idx int, c color.NRGBA, dp unit.Dp) 
 	return layout.Dimensions{Size: image.Pt(sz, sz)}
 }
 
-// BottomSheet renders a Material-style dimmed overlay with a bottom-anchored sheet.
+// BottomSheet renders a Material-style dimmed overlay with a smoothly animated bottom-anchored sheet.
 func (t *Theme) BottomSheet(gtx layout.Context, title string, closeClk *widget.Clickable, body layout.Widget) layout.Dimensions {
+	if t.sheetTitle != title || gtx.Now.Sub(t.sheetLastFrame) > 120*time.Millisecond {
+		t.sheetTitle = title
+		t.sheetStart = gtx.Now
+	}
+	t.sheetLastFrame = gtx.Now
+	const animDur = 240 * time.Millisecond
+	elapsed := gtx.Now.Sub(t.sheetStart)
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	p := float32(1.0)
+	if elapsed < animDur {
+		p = easeOutQuint(float32(elapsed) / float32(animDur))
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	backdropAlpha := uint8(150 * p)
+	slideY := int(float32(gtx.Dp(72)) * (1 - p))
+
 	return layout.Stack{}.Layout(gtx,
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-			fillBox(gtx, gtx.Constraints.Max, 0, color.NRGBA{A: 150})
+			fillBox(gtx, gtx.Constraints.Max, 0, color.NRGBA{A: backdropAlpha})
 			return layout.Dimensions{Size: gtx.Constraints.Max}
 		}),
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min = gtx.Constraints.Max
 			return layout.S.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				defer op.Offset(image.Pt(0, slideY)).Push(gtx.Ops).Pop()
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
 				return layout.Background{}.Layout(gtx,
 					func(gtx layout.Context) layout.Dimensions {
@@ -1165,6 +1208,22 @@ func (t *Theme) BottomSheet(gtx layout.Context, title string, closeClk *widget.C
 // ThemeDropdownMenu renders a floating dropdown menu of all ThemeModes aligned to the top-right,
 // with a transparent backdrop to dismiss on outside tap.
 func (t *Theme) ThemeDropdownMenu(gtx layout.Context, backdrop *widget.Clickable, btns []widget.Clickable, onSelect func(ThemeMode), onDismiss func()) layout.Dimensions {
+	if gtx.Now.Sub(t.menuLastFrame) > 120*time.Millisecond {
+		t.menuStart = gtx.Now
+	}
+	t.menuLastFrame = gtx.Now
+	const animDur = 180 * time.Millisecond
+	elapsed := gtx.Now.Sub(t.menuStart)
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	p := float32(1.0)
+	if elapsed < animDur {
+		p = easeOutQuint(float32(elapsed) / float32(animDur))
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	dropY := -int(float32(gtx.Dp(10)) * (1 - p))
+
 	if backdrop.Clicked(gtx) {
 		onDismiss()
 	}
@@ -1182,6 +1241,7 @@ func (t *Theme) ThemeDropdownMenu(gtx layout.Context, backdrop *widget.Clickable
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min = gtx.Constraints.Max
 			return layout.NE.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				defer op.Offset(image.Pt(0, dropY)).Push(gtx.Ops).Pop()
 				return layout.Inset{Top: 54, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Max.X = gtx.Dp(190)
 					gtx.Constraints.Min.X = gtx.Dp(176)
@@ -1330,6 +1390,17 @@ func easeOutCubic(t float32) float32 {
 	}
 	u := 1 - t
 	return 1 - u*u*u
+}
+
+func easeOutQuint(t float32) float32 {
+	if t <= 0 {
+		return 0
+	}
+	if t >= 1 {
+		return 1
+	}
+	u := 1 - t
+	return 1 - u*u*u*u*u
 }
 
 type cachedBrandImg struct {

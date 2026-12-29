@@ -139,6 +139,16 @@ type App struct {
 	lastNavColor    color.NRGBA
 	miniGame        *MiniGame
 
+	confirmOpen      bool
+	confirmTitle     string
+	confirmMsg       string
+	confirmBtnLbl    string
+	confirmOnOK      func()
+	confirmStart     time.Time
+	confirmOKBtn     widget.Clickable
+	confirmCancelBtn widget.Clickable
+	confirmBackdrop  widget.Clickable
+
 	hbCancel context.CancelFunc
 }
 
@@ -453,7 +463,21 @@ func (a *App) pushHistory() {
 	}
 }
 
+func (a *App) Confirm(title, message, confirmLabel string, onConfirm func()) {
+	a.confirmOpen = true
+	a.confirmTitle = title
+	a.confirmMsg = message
+	a.confirmBtnLbl = confirmLabel
+	a.confirmOnOK = onConfirm
+	a.confirmStart = time.Now()
+	a.Invalidate()
+}
+
 func (a *App) GoBack() bool {
+	if a.confirmOpen {
+		a.confirmOpen = false
+		return true
+	}
 	if a.login != nil && a.login.showMenu {
 		a.login.showMenu = false
 		return true
@@ -672,17 +696,22 @@ func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimension
 					return a.layoutTopBar(gtx, u)
 				}),
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					const animDur = 220 * time.Millisecond
-					elapsed := gtx.Now.Sub(a.animStart)
+					const animDur = 260 * time.Millisecond
 					var offX int
-					if !a.animStart.IsZero() && elapsed < animDur {
-						p := easeOutCubic(float32(elapsed) / float32(animDur))
-						dist := gtx.Dp(28)
-						if a.animDir < 0 {
-							dist = -dist
+					if !a.animStart.IsZero() {
+						elapsed := gtx.Now.Sub(a.animStart)
+						if elapsed < 0 {
+							elapsed = 0
 						}
-						offX = int(float32(dist) * (1 - p))
-						gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(16 * time.Millisecond)})
+						if elapsed < animDur {
+							p := easeOutQuint(float32(elapsed) / float32(animDur))
+							dist := gtx.Dp(36)
+							if a.animDir < 0 {
+								dist = -dist
+							}
+							offX = int(float32(dist) * (1 - p))
+							gtx.Execute(op.InvalidateCmd{})
+						}
 					}
 					tr := op.Offset(image.Pt(offX, 0)).Push(gtx.Ops)
 					dims := a.layoutBody(gtx)
@@ -705,20 +734,26 @@ func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimension
 			if !toastValid || toast == "" {
 				return layout.Dimensions{}
 			}
-			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(16 * time.Millisecond)})
 			const anim = 220 * time.Millisecond
 			sinceStart := gtx.Now.Sub(toastStart)
+			if sinceStart < 0 {
+				sinceStart = 0
+			}
 			untilEnd := toastUntil.Sub(gtx.Now)
 			var alpha float32 = 1
 			var slideY int
 			if sinceStart < anim {
-				p := easeOutCubic(float32(sinceStart) / float32(anim))
+				p := easeOutQuint(float32(sinceStart) / float32(anim))
 				alpha = p
 				slideY = -int(float32(gtx.Dp(14)) * (1 - p))
+				gtx.Execute(op.InvalidateCmd{})
 			} else if untilEnd < anim {
 				p := easeOutCubic(float32(untilEnd) / float32(anim))
 				alpha = p
 				slideY = -int(float32(gtx.Dp(14)) * (1 - p))
+				gtx.Execute(op.InvalidateCmd{})
+			} else {
+				gtx.Execute(op.InvalidateCmd{At: toastUntil.Add(-anim)})
 			}
 			bg := a.th.P.Surface2
 			bg.A = uint8(float32(bg.A) * alpha)
@@ -737,6 +772,85 @@ func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimension
 			})
 			tr.Pop()
 			return dims
+		}),
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			return a.layoutConfirmDialog(gtx)
+		}),
+	)
+}
+
+func (a *App) layoutConfirmDialog(gtx layout.Context) layout.Dimensions {
+	if !a.confirmOpen {
+		return layout.Dimensions{}
+	}
+	if a.confirmCancelBtn.Clicked(gtx) || a.confirmBackdrop.Clicked(gtx) {
+		a.confirmOpen = false
+		return layout.Dimensions{}
+	}
+	if a.confirmOKBtn.Clicked(gtx) {
+		fn := a.confirmOnOK
+		a.confirmOpen = false
+		a.confirmOnOK = nil
+		if fn != nil {
+			fn()
+		}
+		return layout.Dimensions{}
+	}
+
+	const animDur = 210 * time.Millisecond
+	elapsed := gtx.Now.Sub(a.confirmStart)
+	if elapsed < 0 {
+		elapsed = 0
+	}
+	p := float32(1.0)
+	if elapsed < animDur {
+		p = easeOutQuint(float32(elapsed) / float32(animDur))
+		gtx.Execute(op.InvalidateCmd{})
+	}
+	bgAlpha := uint8(150 * p)
+	slideY := int(float32(gtx.Dp(26)) * (1 - p))
+	th := a.th
+
+	return layout.Stack{}.Layout(gtx,
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			return a.confirmBackdrop.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				fillBox(gtx, gtx.Constraints.Max, 0, color.NRGBA{A: bgAlpha})
+				return layout.Dimensions{Size: gtx.Constraints.Max}
+			})
+		}),
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min = gtx.Constraints.Max
+			return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				defer op.Offset(image.Pt(0, slideY)).Push(gtx.Ops).Pop()
+				maxW := gtx.Dp(340)
+				if gtx.Constraints.Max.X-gtx.Dp(32) < maxW {
+					maxW = gtx.Constraints.Max.X - gtx.Dp(32)
+				}
+				gtx.Constraints.Max.X = maxW
+				return th.Card(gtx, 20, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.H2(gtx, a.confirmTitle)
+						}),
+						layout.Rigid(layout.Spacer{Height: 6}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.Muted(gtx, a.confirmMsg)
+						}),
+						layout.Rigid(layout.Spacer{Height: 16}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+									return th.SecondaryBtn(gtx, &a.confirmCancelBtn, "Cancel")
+								}),
+								layout.Rigid(layout.Spacer{Width: 10}.Layout),
+								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+									return th.DangerBtn(gtx, &a.confirmOKBtn, a.confirmBtnLbl)
+								}),
+							)
+						}),
+					)
+				})
+			})
 		}),
 	)
 }
@@ -966,7 +1080,13 @@ func (a *App) layoutBody(gtx layout.Context) layout.Dimensions {
 }
 
 func easeOutBack(t float32) float32 {
-	const c1 = 1.25
+	if t <= 0 {
+		return 0
+	}
+	if t >= 1 {
+		return 1
+	}
+	const c1 = 1.15
 	const c3 = c1 + 1
 	u := t - 1
 	return 1 + c3*u*u*u + c1*u*u
@@ -978,9 +1098,12 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 	springP := float32(1.0)
 	if !a.dockAnimStart.IsZero() {
 		elapsed := gtx.Now.Sub(a.dockAnimStart)
+		if elapsed < 0 {
+			elapsed = 0
+		}
 		if elapsed < dockDur {
 			springP = easeOutBack(float32(elapsed) / float32(dockDur))
-			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(16 * time.Millisecond)})
+			gtx.Execute(op.InvalidateCmd{})
 		}
 	}
 
@@ -991,14 +1114,17 @@ func (a *App) layoutFloatingDock(gtx layout.Context) layout.Dimensions {
 	}
 	if !a.dockSlideStart.IsZero() {
 		elapsed := gtx.Now.Sub(a.dockSlideStart)
+		if elapsed < 0 {
+			elapsed = 0
+		}
 		if elapsed < slideDur {
 			t := float32(elapsed) / float32(slideDur)
 			if a.dockHidden {
-				slideFrac = easeOutCubic(t)
+				slideFrac = easeOutQuint(t)
 			} else {
-				slideFrac = 1.0 - easeOutBack(t)
+				slideFrac = 1.0 - easeOutQuint(t)
 			}
-			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(16 * time.Millisecond)})
+			gtx.Execute(op.InvalidateCmd{})
 		}
 	}
 	if slideFrac >= 0.99 && a.dockHidden {
