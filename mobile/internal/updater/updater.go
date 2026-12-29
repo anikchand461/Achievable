@@ -18,7 +18,7 @@ import (
 )
 
 // AppVersion is injected at build time via -ldflags.
-var AppVersion = "v1.0.36"
+var AppVersion = "v1.0.37"
 
 // CheckInterval controls how often automatic background checks run (every 2 days).
 const CheckInterval = 48 * time.Hour

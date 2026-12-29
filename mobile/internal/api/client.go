@@ -2,10 +2,12 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -41,12 +43,101 @@ type Client struct {
 	http    *http.Client
 }
 
+type dnsCacheEntry struct {
+	ips       []string
+	expiresAt time.Time
+}
+
+var (
+	fallbackDNSMu    sync.RWMutex
+	fallbackDNSCache = make(map[string]dnsCacheEntry)
+	publicDNSServers = []string{"1.1.1.1:53", "8.8.8.8:53", "9.9.9.9:53"}
+)
+
+func resolveViaPublicDNS(ctx context.Context, host string) ([]string, error) {
+	fallbackDNSMu.RLock()
+	if ent, ok := fallbackDNSCache[host]; ok && time.Now().Before(ent.expiresAt) && len(ent.ips) > 0 {
+		ips := append([]string(nil), ent.ips...)
+		fallbackDNSMu.RUnlock()
+		return ips, nil
+	}
+	fallbackDNSMu.RUnlock()
+
+	var lastErr error
+	for _, dnsAddr := range publicDNSServers {
+		server := dnsAddr
+		r := &net.Resolver{
+			PreferGo: true,
+			Dial: func(dCtx context.Context, network, _ string) (net.Conn, error) {
+				d := net.Dialer{Timeout: 4 * time.Second}
+				return d.DialContext(dCtx, "udp", server)
+			},
+		}
+		ips, err := r.LookupHost(ctx, host)
+		if err == nil && len(ips) > 0 {
+			fallbackDNSMu.Lock()
+			fallbackDNSCache[host] = dnsCacheEntry{ips: ips, expiresAt: time.Now().Add(5 * time.Minute)}
+			fallbackDNSMu.Unlock()
+			return ips, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("no addresses found for %s", host)
+	}
+	return nil, lastErr
+}
+
+// NewHTTPClient returns an *http.Client that falls back to public DNS servers
+// (1.1.1.1 / 8.8.8.8 / 9.9.9.9) when Android's system DNS lookup fails.
+func NewHTTPClient(timeout time.Duration) *http.Client {
+	baseDialer := &net.Dialer{
+		Timeout:   15 * time.Second,
+		KeepAlive: 30 * time.Second,
+	}
+	tr := &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		MaxIdleConns:          32,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   15 * time.Second,
+		ExpectContinueTimeout: 1 * time.Second,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			conn, err := baseDialer.DialContext(ctx, network, addr)
+			if err == nil {
+				return conn, nil
+			}
+			host, port, splitErr := net.SplitHostPort(addr)
+			if splitErr != nil || net.ParseIP(host) != nil {
+				return nil, err
+			}
+			var dnsErr *net.DNSError
+			if !errors.As(err, &dnsErr) && !strings.Contains(err.Error(), "no such host") {
+				return nil, err
+			}
+			ips, rErr := resolveViaPublicDNS(ctx, host)
+			if rErr != nil {
+				return nil, err
+			}
+			for _, ip := range ips {
+				if c, dErr := baseDialer.DialContext(ctx, network, net.JoinHostPort(ip, port)); dErr == nil {
+					return c, nil
+				}
+			}
+			return nil, err
+		},
+	}
+	return &http.Client{
+		Timeout:   timeout,
+		Transport: tr,
+	}
+}
+
 // NewClient creates a new FastAPI client with the given base URL and optional session token.
 func NewClient(baseURL, token string) *Client {
 	return &Client{
 		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
 		token:   strings.TrimSpace(token),
-		http:    &http.Client{Timeout: 60 * time.Second},
+		http:    NewHTTPClient(60 * time.Second),
 	}
 }
 

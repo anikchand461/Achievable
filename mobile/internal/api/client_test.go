@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestClientBearerAndEndpoints(t *testing.T) {
@@ -52,5 +53,19 @@ func TestClientBearerAndEndpoints(t *testing.T) {
 	c.SetToken("wrong")
 	if _, err := c.Me(); err == nil || err.Error() != "missing bearer" {
 		t.Fatalf("expected FastAPI detail error, got %v", err)
+	}
+}
+
+func TestResolveViaPublicDNS(t *testing.T) {
+	fallbackDNSMu.Lock()
+	fallbackDNSCache["cached.example.invalid"] = dnsCacheEntry{
+		ips:       []string{"127.0.0.1"},
+		expiresAt: time.Now().Add(time.Minute),
+	}
+	fallbackDNSMu.Unlock()
+
+	ips, err := resolveViaPublicDNS(t.Context(), "cached.example.invalid")
+	if err != nil || len(ips) != 1 || ips[0] != "127.0.0.1" {
+		t.Fatalf("expected cached fallback IP, got %v err=%v", ips, err)
 	}
 }

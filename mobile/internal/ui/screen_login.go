@@ -6,7 +6,9 @@ import (
 	"image"
 	"image/color"
 	"sync"
+	"time"
 
+	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/auth"
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -77,6 +79,10 @@ func (s *LoginScreen) startGoogleSignIn() {
 			s.app.client.SetToken(tok)
 			s.app.store.SetToken(tok)
 			u, err := s.app.client.Me()
+			if err != nil && !api.IsAuthRejectedError(err) {
+				time.Sleep(1200 * time.Millisecond)
+				u, err = s.app.client.Me()
+			}
 			if err != nil || u == nil {
 				s.setStatus(fmt.Sprintf("Sign-in verification failed: %v", err), true)
 				return
