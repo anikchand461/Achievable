@@ -18,7 +18,7 @@ import (
 )
 
 // AppVersion is injected at build time via -ldflags.
-var AppVersion = "v1.0.32"
+var AppVersion = "v1.0.33"
 
 // CheckInterval controls how often automatic background checks run (every 2 days).
 const CheckInterval = 48 * time.Hour
@@ -194,6 +194,7 @@ func (u *Updater) Install() error {
 
 func (u *Updater) fetchLatestRelease() (string, string, error) {
 	var lastErr error
+	var bestVer, bestURL string
 	for _, repo := range releaseRepos {
 		url := fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", repo)
 		req, err := http.NewRequest(http.MethodGet, url, nil)
@@ -224,9 +225,16 @@ func (u *Updater) fetchLatestRelease() (string, string, error) {
 		}
 		for _, a := range payload.Assets {
 			if strings.HasSuffix(strings.ToLower(a.Name), ".apk") && a.BrowserDownloadURL != "" {
-				return payload.TagName, a.BrowserDownloadURL, nil
+				if bestVer == "" || isNewerVersion(payload.TagName, bestVer) {
+					bestVer = payload.TagName
+					bestURL = a.BrowserDownloadURL
+				}
+				break
 			}
 		}
+	}
+	if bestVer != "" && bestURL != "" {
+		return bestVer, bestURL, nil
 	}
 	if lastErr == nil {
 		lastErr = fmt.Errorf("no APK release found")
