@@ -171,11 +171,10 @@ type Theme struct {
 	Thumbs   *ThumbCache
 	OnScroll func(delta int)
 
-	sheetTitle     string
-	sheetStart     time.Time
-	sheetLastFrame time.Time
-	menuStart      time.Time
-	menuLastFrame  time.Time
+	sheetTitle string
+	sheetStart time.Time
+	menuOpen   bool
+	menuStart  time.Time
 }
 
 func NewTheme(dark bool) *Theme {
@@ -1137,13 +1136,20 @@ func (t *Theme) NavIcon(gtx layout.Context, idx int, c color.NRGBA, dp unit.Dp) 
 	return layout.Dimensions{Size: image.Pt(sz, sz)}
 }
 
+func (t *Theme) ResetSheetAnim() {
+	t.sheetTitle = ""
+}
+
+func (t *Theme) ResetMenuAnim() {
+	t.menuOpen = false
+}
+
 // BottomSheet renders a Material-style dimmed overlay with a smoothly animated bottom-anchored sheet.
 func (t *Theme) BottomSheet(gtx layout.Context, title string, closeClk *widget.Clickable, body layout.Widget) layout.Dimensions {
-	if t.sheetTitle != title || gtx.Now.Sub(t.sheetLastFrame) > 120*time.Millisecond {
+	if t.sheetTitle != title {
 		t.sheetTitle = title
 		t.sheetStart = gtx.Now
 	}
-	t.sheetLastFrame = gtx.Now
 	const animDur = 240 * time.Millisecond
 	elapsed := gtx.Now.Sub(t.sheetStart)
 	if elapsed < 0 {
@@ -1208,10 +1214,10 @@ func (t *Theme) BottomSheet(gtx layout.Context, title string, closeClk *widget.C
 // ThemeDropdownMenu renders a floating dropdown menu of all ThemeModes aligned to the top-right,
 // with a transparent backdrop to dismiss on outside tap.
 func (t *Theme) ThemeDropdownMenu(gtx layout.Context, backdrop *widget.Clickable, btns []widget.Clickable, onSelect func(ThemeMode), onDismiss func()) layout.Dimensions {
-	if gtx.Now.Sub(t.menuLastFrame) > 120*time.Millisecond {
+	if !t.menuOpen {
+		t.menuOpen = true
 		t.menuStart = gtx.Now
 	}
-	t.menuLastFrame = gtx.Now
 	const animDur = 180 * time.Millisecond
 	elapsed := gtx.Now.Sub(t.menuStart)
 	if elapsed < 0 {

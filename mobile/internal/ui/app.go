@@ -689,6 +689,10 @@ func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimension
 		a.hideUpdBanner = true
 	}
 
+	if !a.bottomSheetOpen() {
+		a.th.ResetSheetAnim()
+	}
+
 	return layout.Stack{}.Layout(gtx,
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -810,6 +814,10 @@ func (a *App) layoutConfirmDialog(gtx layout.Context) layout.Dimensions {
 	bgAlpha := uint8(150 * p)
 	slideY := int(float32(gtx.Dp(26)) * (1 - p))
 	th := a.th
+
+	if !a.bottomSheetOpen() {
+		a.th.ResetSheetAnim()
+	}
 
 	return layout.Stack{}.Layout(gtx,
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {

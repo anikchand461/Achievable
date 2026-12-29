@@ -306,6 +306,7 @@ func (s *LoginScreen) Layout(gtx layout.Context) layout.Dimensions {
 	})
 
 	if !s.showMenu {
+		th.ResetMenuAnim()
 		return base
 	}
 
