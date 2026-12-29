@@ -12,6 +12,7 @@ import (
 	"campushive/mobile/internal/store"
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
 )
@@ -72,6 +73,12 @@ type CampusScreen struct {
 	paperBtns   []widget.Clickable
 	pyqSaveBtns []widget.Clickable
 	linkBtns    []widget.Clickable
+
+	// Cached filtered PYQs to avoid scanning 3,985 papers every frame
+	pyqCacheKey      string
+	pyqCachedPapers  []api.PyqPaper
+	pyqCachedMatched int
+	pyqCustomVer     int
 
 	// CGPA calculator
 	cgpaRows    []store.CgpaRow
@@ -277,7 +284,15 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := c.app.th
-	return th.List(gtx, &c.list, 2, func(gtx layout.Context, idx int) layout.Dimensions {
+	totalRows := 2
+	var pyqFiltered []api.PyqPaper
+	var pyqMatched int
+	if c.sub == CampusPyqs {
+		pyqFiltered, pyqMatched = c.preparePyqs(gtx)
+		totalRows = 2 + len(pyqFiltered)
+	}
+
+	return th.List(gtx, &c.list, totalRows, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				subNames := [3]string{"PYQs", "SGPA Calc", "Portals"}
@@ -311,10 +326,18 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 			})
 		}
 
+		if c.sub == CampusPyqs {
+			if idx == 1 {
+				return layout.Inset{Top: 4, Bottom: 6, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return c.layoutPyqControls(gtx, len(pyqFiltered), pyqMatched)
+				})
+			}
+			pIdx := idx - 2
+			return c.layoutPyqCard(gtx, pIdx, pyqFiltered[pIdx], len(pyqFiltered))
+		}
+
 		return layout.Inset{Top: 4, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			switch c.sub {
-			case CampusPyqs:
-				return c.layoutPyqs(gtx)
 			case CampusCgpa:
 				return c.layoutCgpa(gtx)
 			default:
@@ -392,7 +415,7 @@ func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
+func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 	if c.scopeToggle.Clicked(gtx) {
 		c.showScopeMenu = !c.showScopeMenu
 		if c.showScopeMenu {
@@ -441,7 +464,6 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 	}
 
 	scopes := [3]string{"all", "hit", "makaut"}
-	scopeLabels := [3]string{"All PYQs", "HIT Autonomous", "MAKAUT"}
 	for i := range c.pyqScopeBtns {
 		if c.pyqScopeBtns[i].Clicked(gtx) {
 			c.pyqScope = scopes[i]
@@ -450,55 +472,66 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 	}
 
 	c.mu.Lock()
-	customPapers := append([]api.PyqPaper(nil), c.papers...)
-	syncMsg := c.syncMsg
+	customCount := len(c.papers)
 	c.mu.Unlock()
 
-	hitPapers := make([]api.PyqPaper, 0, len(data.HitDrivePyqs)+len(customPapers))
-	seenIDs := make(map[string]bool, len(data.HitDrivePyqs))
-	for _, p := range data.HitDrivePyqs {
-		seenIDs[p.ID] = true
-		hitPapers = append(hitPapers, p)
-	}
-	for _, p := range customPapers {
-		if p.Status == "pending" || p.Status == "rejected" {
-			continue
-		}
-		if !seenIDs[p.ID] && !strings.HasPrefix(p.ID, "hit-2526") && !strings.HasPrefix(p.ID, "hit-it-") && !strings.HasPrefix(p.ID, "hit-cse-") {
+	q := strings.ToLower(strings.TrimSpace(c.pyqSearch.Text()))
+	cacheKey := fmt.Sprintf("%s|%s|%d|%s|%d", c.pyqScope, c.pyqBranch, c.pyqSem, q, customCount)
+	if cacheKey != c.pyqCacheKey {
+		c.mu.Lock()
+		customPapers := append([]api.PyqPaper(nil), c.papers...)
+		c.mu.Unlock()
+
+		hitPapers := make([]api.PyqPaper, 0, len(data.HitDrivePyqs)+len(customPapers))
+		seenIDs := make(map[string]bool, len(data.HitDrivePyqs))
+		for _, p := range data.HitDrivePyqs {
+			seenIDs[p.ID] = true
 			hitPapers = append(hitPapers, p)
 		}
+		for _, p := range customPapers {
+			if p.Status == "pending" || p.Status == "rejected" {
+				continue
+			}
+			if !seenIDs[p.ID] && !strings.HasPrefix(p.ID, "hit-2526") && !strings.HasPrefix(p.ID, "hit-it-") && !strings.HasPrefix(p.ID, "hit-cse-") {
+				hitPapers = append(hitPapers, p)
+			}
+		}
+
+		var papers []api.PyqPaper
+		switch c.pyqScope {
+		case "hit":
+			papers = hitPapers
+		case "makaut":
+			papers = data.MakautPyqs
+		default:
+			papers = make([]api.PyqPaper, 0, len(hitPapers)+len(data.MakautPyqs))
+			papers = append(papers, hitPapers...)
+			papers = append(papers, data.MakautPyqs...)
+		}
+
+		var filtered []api.PyqPaper
+		for _, p := range papers {
+			if c.pyqBranch != "All" && p.Branch != c.pyqBranch && p.Branch != "Common" {
+				continue
+			}
+			if c.pyqSem > 0 && p.Semester != c.pyqSem {
+				continue
+			}
+			if q != "" && !strings.Contains(strings.ToLower(p.Code+" "+p.Subject+" "+p.Years), q) {
+				continue
+			}
+			filtered = append(filtered, p)
+		}
+		totalMatched := len(filtered)
+		if len(filtered) > 60 {
+			filtered = filtered[:60]
+		}
+		c.pyqCacheKey = cacheKey
+		c.pyqCachedPapers = filtered
+		c.pyqCachedMatched = totalMatched
 	}
 
-	var papers []api.PyqPaper
-	switch c.pyqScope {
-	case "hit":
-		papers = hitPapers
-	case "makaut":
-		papers = data.MakautPyqs
-	default:
-		papers = make([]api.PyqPaper, 0, len(hitPapers)+len(data.MakautPyqs))
-		papers = append(papers, hitPapers...)
-		papers = append(papers, data.MakautPyqs...)
-	}
-
-	q := strings.ToLower(strings.TrimSpace(c.pyqSearch.Text()))
-	var filtered []api.PyqPaper
-	for _, p := range papers {
-		if c.pyqBranch != "All" && p.Branch != c.pyqBranch && p.Branch != "Common" {
-			continue
-		}
-		if c.pyqSem > 0 && p.Semester != c.pyqSem {
-			continue
-		}
-		if q != "" && !strings.Contains(strings.ToLower(p.Code+" "+p.Subject+" "+p.Years), q) {
-			continue
-		}
-		filtered = append(filtered, p)
-	}
-	totalMatched := len(filtered)
-	if len(filtered) > 60 {
-		filtered = filtered[:60]
-	}
+	filtered := c.pyqCachedPapers
 	if len(c.paperBtns) < len(filtered) {
 		c.paperBtns = make([]widget.Clickable, len(filtered))
 	}
@@ -527,11 +560,20 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 			openExternal(c.app, filtered[i].URL)
 		}
 	}
+	return filtered, c.pyqCachedMatched
+}
+
+func (c *CampusScreen) layoutPyqControls(gtx layout.Context, shownCount, totalMatched int) layout.Dimensions {
+	c.mu.Lock()
+	syncMsg := c.syncMsg
+	c.mu.Unlock()
+	scopes := [3]string{"all", "hit", "makaut"}
+	scopeLabels := [3]string{"All PYQs", "HIT Autonomous", "MAKAUT"}
 
 	th := c.app.th
 	cntLbl := fmt.Sprintf("%d papers", totalMatched)
-	if totalMatched > len(filtered) {
-		cntLbl = fmt.Sprintf("%d / %d", len(filtered), totalMatched)
+	if totalMatched > shownCount {
+		cntLbl = fmt.Sprintf("%d / %d", shownCount, totalMatched)
 	}
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -699,49 +741,48 @@ func (c *CampusScreen) layoutPyqs(gtx layout.Context) layout.Dimensions {
 		layout.Rigid(layout.Spacer{Height: 4}.Layout),
 	)
 
-	for i := range filtered {
-		idx := i
-		p := filtered[idx]
-		isSaved := c.app.store.IsBookmarked("pyq:" + p.ID)
-		children = append(children,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return c.paperBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.Badge(gtx, fmt.Sprintf("%s · %s · Sem %d · %s", p.Code, p.Branch, p.Semester, p.Years), th.P.Surface2, th.P.BrandText)
-										}),
-										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-											return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 1)}
-										}),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.SaveIconBtn(gtx, &c.pyqSaveBtns[idx], isSaved)
-										}),
-									)
-								}),
-								layout.Rigid(layout.Spacer{Height: 6}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									l := material.Body1(th.Mat, p.Subject)
-									l.Color = th.P.Text
-									l.Font.Weight = font.SemiBold
-									return l.Layout(gtx)
-								}),
-								layout.Rigid(layout.Spacer{Height: 4}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return th.Caption(gtx, "Tap to open PDF / portal ->")
-								}),
-							)
-						})
-					})
-				})
-			}),
-		)
-	}
-
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+func (c *CampusScreen) layoutPyqCard(gtx layout.Context, idx int, p api.PyqPaper, total int) layout.Dimensions {
+	th := c.app.th
+	isSaved := c.app.store.IsBookmarked("pyq:" + p.ID)
+	bottom := unit.Dp(8)
+	if idx == total-1 {
+		bottom = dockClearance
+	}
+	return layout.Inset{Top: 4, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return c.paperBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Badge(gtx, fmt.Sprintf("%s · %s · Sem %d · %s", p.Code, p.Branch, p.Semester, p.Years), th.P.Surface2, th.P.BrandText)
+							}),
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 1)}
+							}),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.SaveIconBtn(gtx, &c.pyqSaveBtns[idx], isSaved)
+							}),
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 6}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						l := material.Body1(th.Mat, p.Subject)
+						l.Color = th.P.Text
+						l.Font.Weight = font.SemiBold
+						return l.Layout(gtx)
+					}),
+					layout.Rigid(layout.Spacer{Height: 4}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.Caption(gtx, "Tap to open PDF / portal ->")
+					}),
+				)
+			})
+		})
+	})
 }
 
 func (c *CampusScreen) layoutCgpa(gtx layout.Context) layout.Dimensions {

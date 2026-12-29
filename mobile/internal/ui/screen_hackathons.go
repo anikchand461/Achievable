@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 
 	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
@@ -21,7 +22,12 @@ type HackathonsScreen struct {
 	mu       sync.Mutex
 	live     bool
 	hacks    []api.Hackathon
+	hacksVer int
 	syncedAt string
+
+	filterCacheKey string
+	cachedFiltered []api.Hackathon
+	cachedStatuses []hackStatusCache
 
 	region            string
 	modeFilter        string
@@ -44,6 +50,12 @@ type HackathonsScreen struct {
 	refreshBtn        widget.Clickable
 	itemBtns          []widget.Clickable
 	saveBtns          []widget.Clickable
+}
+
+type hackStatusCache struct {
+	lbl     string
+	urgent  bool
+	expired bool
 }
 
 type mobileLocOption struct {
@@ -148,6 +160,7 @@ func (h *HackathonsScreen) LoadLive() {
 		h.mu.Lock()
 		h.live = res.Live
 		h.hacks = merged
+		h.hacksVer++
 		h.syncedAt = res.SyncedAt
 		h.mu.Unlock()
 		h.app.store.SetCachedHackathons(merged)
@@ -213,56 +226,73 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 
 	h.mu.Lock()
-	all := append([]api.Hackathon(nil), h.hacks...)
 	isLive := h.live
+	hacksVer := h.hacksVer
 	h.mu.Unlock()
 
+	var locKeys []string
 	var activeKeywords []string
 	for _, loc := range mobileLocations {
 		if h.selectedLocs[loc.id] {
+			locKeys = append(locKeys, loc.id)
 			activeKeywords = append(activeKeywords, loc.keywords...)
 		}
 	}
 
-	hasPlatformFilter := false
-	platCount := 0
-	for _, v := range h.selectedPlatforms {
-		if v {
-			hasPlatformFilter = true
-			platCount++
+	var platKeys []string
+	for _, plat := range mobilePlatforms {
+		if h.selectedPlatforms[plat.id] {
+			platKeys = append(platKeys, plat.id)
 		}
 	}
+	hasPlatformFilter := len(platKeys) > 0
+	platCount := len(platKeys)
 
-	var filtered []api.Hackathon
-	for _, item := range all {
-		if h.modeFilter != "All" && data.HackathonMode(item) != h.modeFilter {
-			continue
-		}
-		if h.region != "All" && item.Region != h.region {
-			continue
-		}
-		if hasPlatformFilter && !h.selectedPlatforms[hackathonPlatform(item)] {
-			continue
-		}
-		if len(activeKeywords) > 0 {
-			hay := strings.ToLower(item.Location + " " + item.Title + " " + item.Organizer)
-			matched := false
-			for _, kw := range activeKeywords {
-				if strings.Contains(hay, kw) {
-					matched = true
-					break
-				}
-			}
-			if !matched {
+	minuteBucket := time.Now().Unix() / 60
+	cacheKey := fmt.Sprintf("%s|%s|%t|%s|%s|%d|%d", h.modeFilter, h.region, h.showEnded, strings.Join(locKeys, ","), strings.Join(platKeys, ","), hacksVer, minuteBucket)
+	if cacheKey != h.filterCacheKey {
+		h.mu.Lock()
+		all := append([]api.Hackathon(nil), h.hacks...)
+		h.mu.Unlock()
+
+		var filtered []api.Hackathon
+		var statuses []hackStatusCache
+		for _, item := range all {
+			if h.modeFilter != "All" && data.HackathonMode(item) != h.modeFilter {
 				continue
 			}
+			if h.region != "All" && item.Region != h.region {
+				continue
+			}
+			if hasPlatformFilter && !h.selectedPlatforms[hackathonPlatform(item)] {
+				continue
+			}
+			if len(activeKeywords) > 0 {
+				hay := strings.ToLower(item.Location + " " + item.Title + " " + item.Organizer)
+				matched := false
+				for _, kw := range activeKeywords {
+					if strings.Contains(hay, kw) {
+						matched = true
+						break
+					}
+				}
+				if !matched {
+					continue
+				}
+			}
+			lbl, urgent, expired, _ := data.HackathonStatus(item.DeadlineISO)
+			if expired && !h.showEnded {
+				continue
+			}
+			filtered = append(filtered, item)
+			statuses = append(statuses, hackStatusCache{lbl: lbl, urgent: urgent, expired: expired})
 		}
-		_, _, expired, _ := data.HackathonStatus(item.DeadlineISO)
-		if expired && !h.showEnded {
-			continue
-		}
-		filtered = append(filtered, item)
+		h.filterCacheKey = cacheKey
+		h.cachedFiltered = filtered
+		h.cachedStatuses = statuses
 	}
+	filtered := h.cachedFiltered
+	statuses := h.cachedStatuses
 
 	if len(h.itemBtns) < len(filtered) {
 		h.itemBtns = make([]widget.Clickable, len(filtered))
@@ -444,7 +474,8 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 		}
 
 		item := filtered[idx-1]
-		lbl, urgent, expired, _ := data.HackathonStatus(item.DeadlineISO)
+		st := statuses[idx-1]
+		lbl, urgent, expired := st.lbl, st.urgent, st.expired
 		bg, fg := th.P.BrandSoft, th.P.BrandText
 		if urgent {
 			bg, fg = th.P.WarnSoft, th.P.Warn

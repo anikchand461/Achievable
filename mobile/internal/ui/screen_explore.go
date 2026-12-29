@@ -45,8 +45,11 @@ type ExploreScreen struct {
 	sortBtns    []widget.Clickable
 	itemBtns    []widget.Clickable
 
-	mu          sync.Mutex
-	submissions []api.Submission
+	mu             sync.Mutex
+	submissions    []api.Submission
+	subsVer        int
+	filterCacheKey string
+	cachedItems    []data.Resource
 }
 
 var (
@@ -83,6 +86,7 @@ func (e *ExploreScreen) LoadSubmissions() {
 		}
 		e.mu.Lock()
 		e.submissions = subs
+		e.subsVer++
 		e.mu.Unlock()
 		e.app.Invalidate()
 	}()
@@ -132,6 +136,14 @@ func (e *ExploreScreen) combinedResources() []data.Resource {
 
 func (e *ExploreScreen) filtered() []data.Resource {
 	q := strings.ToLower(strings.TrimSpace(e.searchEd.Text()))
+	e.mu.Lock()
+	subsVer := e.subsVer
+	e.mu.Unlock()
+	cacheKey := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%d", e.selectedShelf, e.selectedType, e.selectedPricing, e.selectedLevel, e.sortBy, q, subsVer)
+	if cacheKey == e.filterCacheKey && e.cachedItems != nil {
+		return e.cachedItems
+	}
+
 	var out []data.Resource
 	for _, r := range e.combinedResources() {
 		if e.selectedShelf != "all" && r.Shelf != e.selectedShelf {
@@ -168,6 +180,8 @@ func (e *ExploreScreen) filtered() []data.Resource {
 			return out[i].Title < out[j].Title
 		})
 	}
+	e.filterCacheKey = cacheKey
+	e.cachedItems = out
 	return out
 }
 
