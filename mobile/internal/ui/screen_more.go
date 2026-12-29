@@ -36,15 +36,20 @@ type MoreScreen struct {
 	logoutRow  widget.Clickable
 
 	// News
-	mu          sync.Mutex
-	articles    []api.NewsArticle
-	newsLoading bool
-	newsLive    bool
-	newsSrc     string
-	newsSearch  widget.Editor
-	newsSrcBtn  [4]widget.Clickable
-	newsRefBtn  widget.Clickable
-	newsBtns    []widget.Clickable
+	mu           sync.Mutex
+	articles     []api.NewsArticle
+	newsVer      int
+	newsLoading  bool
+	newsLive     bool
+	newsSrc      string
+	newsSearch   widget.Editor
+	newsSrcBtn   [4]widget.Clickable
+	newsRefBtn   widget.Clickable
+	newsBtns     []widget.Clickable
+	newsCacheKey string
+	newsCached   []api.NewsArticle
+
+	thisWeekItems []data.Resource
 
 	// Issues (Programs)
 	issues     []api.GitHubIssue
@@ -127,6 +132,7 @@ func (m *MoreScreen) LoadNews() {
 			return
 		}
 		m.articles = res.Articles
+		m.newsVer++
 		m.newsLive = res.Live
 		m.mu.Unlock()
 		m.app.store.SetCachedNews(res.Articles)
@@ -512,21 +518,31 @@ func (m *MoreScreen) LayoutNews(gtx layout.Context) layout.Dimensions {
 	}
 
 	m.mu.Lock()
-	arts := append([]api.NewsArticle(nil), m.articles...)
 	loading := m.newsLoading
+	newsVer := m.newsVer
 	m.mu.Unlock()
 
 	q := strings.ToLower(strings.TrimSpace(m.newsSearch.Text()))
-	var filtered []api.NewsArticle
-	for _, a := range arts {
-		if m.newsSrc != "All" && a.Source != m.newsSrc {
-			continue
+	cacheKey := fmt.Sprintf("%s|%s|%d", m.newsSrc, q, newsVer)
+	if cacheKey != m.newsCacheKey {
+		m.mu.Lock()
+		arts := append([]api.NewsArticle(nil), m.articles...)
+		m.mu.Unlock()
+
+		var filtered []api.NewsArticle
+		for _, a := range arts {
+			if m.newsSrc != "All" && a.Source != m.newsSrc {
+				continue
+			}
+			if q != "" && !strings.Contains(strings.ToLower(a.Title+" "+a.Tag), q) {
+				continue
+			}
+			filtered = append(filtered, a)
 		}
-		if q != "" && !strings.Contains(strings.ToLower(a.Title+" "+a.Tag), q) {
-			continue
-		}
-		filtered = append(filtered, a)
+		m.newsCacheKey = cacheKey
+		m.newsCached = filtered
 	}
+	filtered := m.newsCached
 	if len(m.newsBtns) < len(filtered) {
 		m.newsBtns = make([]widget.Clickable, len(filtered))
 	}
@@ -623,13 +639,16 @@ func newsThumbKey(src string) string {
 }
 
 func (m *MoreScreen) LayoutThisWeek(gtx layout.Context) layout.Dimensions {
-	var items []data.Resource
-	for _, r := range data.Resources {
-		if r.IsThisWeek {
-			items = append(items, r)
+	if m.thisWeekItems == nil {
+		var items []data.Resource
+		for _, r := range data.Resources {
+			if r.IsThisWeek {
+				items = append(items, r)
+			}
 		}
+		m.thisWeekItems = items
 	}
-	return m.layoutResourceList(gtx, "This Week", "Recently added curated resources.", items, false)
+	return m.layoutResourceList(gtx, "This Week", "Recently added curated resources.", m.thisWeekItems, false)
 }
 
 func (m *MoreScreen) LayoutSaved(gtx layout.Context) layout.Dimensions {
@@ -637,14 +656,13 @@ func (m *MoreScreen) LayoutSaved(gtx layout.Context) layout.Dimensions {
 		m.app.store.ClearSaved()
 		m.app.Toast("Cleared saved bookmarks")
 	}
-	st := m.app.store.Get()
+	savedSlugs, bms := m.app.store.SavedSnapshot()
 	var items []data.Resource
-	for _, sl := range st.SavedSlugs {
+	for _, sl := range savedSlugs {
 		if r, ok := data.ResourceBySlug(sl); ok {
 			items = append(items, r)
 		}
 	}
-	bms := st.SavedBookmarks
 	if len(bms) == 0 {
 		return m.layoutResourceList(gtx, "Saved Bookmarks", fmt.Sprintf("%d saved locally on this device.", len(items)), items, len(items) > 0)
 	}

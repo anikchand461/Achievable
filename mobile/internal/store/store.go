@@ -293,6 +293,20 @@ func (s *Store) TotalSavedCount() int {
 	return len(s.state.SavedSlugs) + len(s.state.SavedBookmarks)
 }
 
+func (s *Store) SavedSnapshot() ([]string, []SavedBookmark) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	slugs := append([]string(nil), s.state.SavedSlugs...)
+	bms := append([]SavedBookmark(nil), s.state.SavedBookmarks...)
+	return slugs, bms
+}
+
+func (s *Store) CachedHackathons() []api.Hackathon {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return append([]api.Hackathon(nil), s.state.CachedHackathons...)
+}
+
 func hasStringID(slice []string, id string) bool {
 	for _, x := range slice {
 		if x == id {

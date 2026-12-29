@@ -48,6 +48,7 @@ type ExploreScreen struct {
 	mu             sync.Mutex
 	submissions    []api.Submission
 	subsVer        int
+	thisWeekCount  int
 	filterCacheKey string
 	cachedItems    []data.Resource
 }
@@ -60,6 +61,12 @@ var (
 )
 
 func NewExploreScreen(a *App) *ExploreScreen {
+	tw := 0
+	for _, r := range data.Resources {
+		if r.IsThisWeek {
+			tw++
+		}
+	}
 	return &ExploreScreen{
 		app:             a,
 		searchEd:        widget.Editor{SingleLine: true},
@@ -70,6 +77,7 @@ func NewExploreScreen(a *App) *ExploreScreen {
 		selectedPricing: "All",
 		selectedLevel:   "All",
 		sortBy:          "Score",
+		thisWeekCount:   tw,
 		shelfBtns:       make([]widget.Clickable, len(data.Shelves)+1),
 		typeBtns:        make([]widget.Clickable, len(exploreTypes)),
 		pricingBtns:     make([]widget.Clickable, len(explorePricing)),
@@ -254,13 +262,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := e.app.th
-
-	thisWeekCount := 0
-	for _, r := range data.Resources {
-		if r.IsThisWeek {
-			thisWeekCount++
-		}
-	}
+	thisWeekCount := e.thisWeekCount
 
 	base := th.List(gtx, &e.list, len(items)+1, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {

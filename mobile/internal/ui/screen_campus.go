@@ -568,7 +568,7 @@ func (c *CampusScreen) layoutPyqControls(gtx layout.Context, shownCount, totalMa
 	syncMsg := c.syncMsg
 	c.mu.Unlock()
 	scopes := [3]string{"all", "hit", "makaut"}
-	scopeLabels := [3]string{"All PYQs", "HIT Autonomous", "MAKAUT"}
+	scopeLabels := [3]string{"All PYQs", "HIT Haldia", "MAKAUT"}
 
 	th := c.app.th
 	cntLbl := fmt.Sprintf("%d papers", totalMatched)

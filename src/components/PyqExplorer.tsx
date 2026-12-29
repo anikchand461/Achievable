@@ -739,7 +739,7 @@ export function PyqExplorer({
           <div className="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:flex-wrap sm:items-center">
             {(
               [
-                { id: "hit", label: "HIT Autonomous PYQs" },
+                { id: "hit", label: "HIT Haldia PYQs" },
                 { id: "makaut", label: "MAKAUT University PYQs" },
               ] as const
             ).map((item) => (

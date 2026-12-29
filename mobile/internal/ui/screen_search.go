@@ -31,7 +31,11 @@ type SearchScreen struct {
 	extLoading bool
 	extItems   []api.ExternalSearchItem
 	extBooks   []api.LibraryBook
+	extVer     int
 	debounce   *time.Timer
+
+	cacheKey      string
+	cachedResults []searchResult
 }
 
 var searchCats = [6]string{"All", "Resources", "Library", "Cheat Sheets", "Research", "Tools & Perks"}
@@ -235,7 +239,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 			}
 		}
 
-		hacks := s.app.store.Get().CachedHackathons
+		hacks := s.app.store.CachedHackathons()
 		if len(hacks) == 0 {
 			hacks = data.StaticHackathons
 		}
@@ -329,6 +333,7 @@ func (s *SearchScreen) triggerExternalSearch(q string) {
 			s.extItems = webRes
 			s.extBooks = bookRes
 			s.extLoading = false
+			s.extVer++
 		}
 		s.extMu.Unlock()
 		s.app.Invalidate()
@@ -350,44 +355,56 @@ func (s *SearchScreen) Layout(gtx layout.Context) layout.Dimensions {
 
 	q := strings.ToLower(strings.TrimSpace(s.queryEd.Text()))
 	s.triggerExternalSearch(q)
-	results := s.collectResults(q)
 
 	s.extMu.Lock()
 	extLoading := s.extLoading
-	extBooks := append([]api.LibraryBook(nil), s.extBooks...)
-	extItems := append([]api.ExternalSearchItem(nil), s.extItems...)
+	extVer := s.extVer
 	s.extMu.Unlock()
 
-	if len(q) >= 2 && (s.catIdx == 0 || s.catIdx == 2) {
-		for _, bk := range extBooks {
-			book := bk
-			target := book.EmbedURL
-			if target == "" {
-				target = book.ReadURL
+	cacheKey := fmt.Sprintf("%d|%s|%d", s.catIdx, q, extVer)
+	if cacheKey != s.cacheKey {
+		results := s.collectResults(q)
+
+		s.extMu.Lock()
+		extBooks := append([]api.LibraryBook(nil), s.extBooks...)
+		extItems := append([]api.ExternalSearchItem(nil), s.extItems...)
+		s.extMu.Unlock()
+
+		if len(q) >= 2 && (s.catIdx == 0 || s.catIdx == 2) {
+			for _, bk := range extBooks {
+				book := bk
+				target := book.EmbedURL
+				if target == "" {
+					target = book.ReadURL
+				}
+				results = append(results, searchResult{
+					Category:    "Library",
+					Badge:       "Book · " + book.Source,
+					Title:       book.Title,
+					Subtitle:    book.Authors,
+					RemoteThumb: book.CoverURL,
+					onTap:       func() { openExternal(s.app, target) },
+				})
 			}
-			results = append(results, searchResult{
-				Category:    "Library",
-				Badge:       "Book · " + book.Source,
-				Title:       book.Title,
-				Subtitle:    book.Authors,
-				RemoteThumb: book.CoverURL,
-				onTap:       func() { openExternal(s.app, target) },
-			})
 		}
-	}
-	if len(q) >= 2 && s.catIdx == 0 {
-		for _, it := range extItems {
-			item := it
-			results = append(results, searchResult{
-				Category:    "Web",
-				Badge:       "Web · " + item.Source,
-				Title:       item.Title,
-				Subtitle:    item.Subtitle,
-				RemoteThumb: item.Thumbnail,
-				onTap:       func() { openExternal(s.app, item.URL) },
-			})
+		if len(q) >= 2 && s.catIdx == 0 {
+			for _, it := range extItems {
+				item := it
+				results = append(results, searchResult{
+					Category:    "Web",
+					Badge:       "Web · " + item.Source,
+					Title:       item.Title,
+					Subtitle:    item.Subtitle,
+					RemoteThumb: item.Thumbnail,
+					onTap:       func() { openExternal(s.app, item.URL) },
+				})
+			}
 		}
+		s.cacheKey = cacheKey
+		s.cachedResults = results
 	}
+
+	results := s.cachedResults
 	const maxDisplay = 60
 	truncated := len(results) > maxDisplay
 	if truncated {
