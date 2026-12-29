@@ -566,26 +566,38 @@ export function AppShell({
               )}
 
               {isAuthenticated ? (
-                <Link
-                  href="/saved"
-                  aria-label="Saved resources"
-                  className="relative inline-flex h-10 w-10 items-center justify-center rounded-full neu-pill text-muted-foreground hover:text-foreground transition-transform hover:-translate-y-0.5"
-                >
-                  <Bookmark className="h-4 w-4" />
-                  {savedCount > 0 && (
-                    <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white shadow">
-                      {savedCount}
-                    </span>
-                  )}
-                </Link>
+                <>
+                  <Link
+                    href="/download"
+                    aria-label="Download Android APK"
+                    title="Download Android APK"
+                    className="inline-flex md:hidden h-10 w-10 items-center justify-center rounded-full neu-pill text-brand-text hover:text-foreground transition-transform hover:-translate-y-0.5"
+                  >
+                    <Download className="h-4 w-4" />
+                  </Link>
+                  <Link
+                    href="/saved"
+                    aria-label="Saved resources"
+                    className="relative inline-flex h-10 w-10 items-center justify-center rounded-full neu-pill text-muted-foreground hover:text-foreground transition-transform hover:-translate-y-0.5"
+                  >
+                    <Bookmark className="h-4 w-4" />
+                    {savedCount > 0 && (
+                      <span className="absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-white shadow">
+                        {savedCount}
+                      </span>
+                    )}
+                  </Link>
+                </>
               ) : (
-                <Link
-                  href="/download"
-                  className="hidden sm:inline-flex h-10 items-center gap-1.5 rounded-full neu-pill px-3.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-transform hover:-translate-y-0.5"
+                <a
+                  href="/download/android"
+                  aria-label="Download CampusHive Android APK"
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full neu-pill px-3 sm:px-3.5 text-xs font-semibold text-brand-text hover:text-foreground transition-transform hover:-translate-y-0.5"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  <span>Android App</span>
-                </Link>
+                  <span className="sm:hidden">APK</span>
+                  <span className="hidden sm:inline">Android App</span>
+                </a>
               )}
 
               <button

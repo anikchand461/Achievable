@@ -237,7 +237,7 @@ export function SiteHeader() {
                   href="/download/android"
                   title="Download latest Android APK"
                   aria-label="Download latest Android APK"
-                  className="hidden h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-muted-foreground transition-all hover:border-indigo-500/40 hover:text-foreground md:inline-flex"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-background/60 text-muted-foreground transition-all hover:border-indigo-500/40 hover:text-foreground"
                 >
                   <Download className="h-3.5 w-3.5" />
                 </a>

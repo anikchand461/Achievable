@@ -4,10 +4,12 @@ import {
   BookOpen,
   Calculator,
   Compass,
+  Download,
   FileCode2,
   FlaskConical,
   GraduationCap,
   Map,
+  Smartphone,
   Trophy,
 } from "lucide-react";
 import { SHELVES } from "@/data/shelves";
@@ -60,6 +62,32 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-7 sm:py-8 space-y-14">
+      {/* Mobile-first direct Android APK download banner */}
+      <section className="md:hidden card-surface rounded-2xl p-4 flex items-center justify-between gap-3 border border-brand/25">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-text">
+            <Smartphone className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-foreground truncate">
+              CampusHive Android App
+            </div>
+            <div className="text-xs text-muted-foreground truncate">
+              Install CampusHive.apk directly
+            </div>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <a
+            href="/download/android"
+            className="btn-hive inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Download</span>
+          </a>
+        </div>
+      </section>
+
       {/* Primary Tactile Dashboard Overview */}
       <DashboardTopWidgets
         totalResources={RESOURCES.length}
