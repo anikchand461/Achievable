@@ -1,21 +1,14 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { signIn, useSession } from "@/components/AuthProvider";
-import { CheckCircle2, GraduationCap, Lock, ShieldAlert } from "lucide-react";
-import { HIT_BRANCHES } from "@/data/makaut";
-import type { HitProgramType, TrackedUser } from "@/lib/users-store";
+import { Lock, ShieldAlert } from "lucide-react";
+import type { TrackedUser } from "@/lib/users-store";
 
 export function CampusGate({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const [profile, setProfile] = useState<TrackedUser | null>(null);
   const [loadedEmail, setLoadedEmail] = useState<string | null>(null);
-
-  const [programType, setProgramType] =
-    useState<HitProgramType>("B.Tech (MAKAUT)");
-  const [branch, setBranch] = useState<string>("CSE");
-  const [error, setError] = useState("");
-  const [submitting, setSubmitting] = useState(false);
 
   const userEmail = session?.user?.email ?? null;
 
@@ -28,29 +21,6 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
       .catch(() => {})
       .finally(() => setLoadedEmail(userEmail));
   }, [userEmail, status]);
-
-  const handleCheckIn = async (e: FormEvent) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setError("");
-    try {
-      const res = await fetch("/api/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ programType, branch }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.detail ?? data.error ?? "Could not complete campus check-in.");
-      } else {
-        setProfile(data.user);
-      }
-    } catch {
-      setError("Network error while checking in.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const loadingProfile = status === "loading" || (Boolean(userEmail) && loadedEmail !== userEmail);
 
@@ -109,93 +79,5 @@ export function CampusGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (profile?.verificationStatus !== "verified") {
-    return (
-      <div className="mx-auto max-w-lg px-4 py-14">
-        <form
-          onSubmit={handleCheckIn}
-          className="rounded-3xl bg-surface p-7 sm:p-8 shadow-[var(--shadow-card)] space-y-5"
-        >
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 rounded-full bg-honey-soft px-3 py-1 text-xs font-medium text-honey-text">
-              <GraduationCap className="h-3.5 w-3.5" />
-              <span>Campus Check-In</span>
-            </div>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Complete your Campus Profile
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Signed in as{" "}
-              <strong className="text-foreground">{session.user.email}</strong>.
-              Enter your program and branch details once to unlock PYQ Hub For All.
-            </p>
-          </div>
-
-          {error && (
-            <div className="rounded-2xl bg-rose-500/10 p-3.5 text-xs text-rose-700 dark:text-rose-300">
-              {error}
-            </div>
-          )}
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label htmlFor="programType" className="text-xs font-medium">
-                Program Type
-              </label>
-              <select
-                id="programType"
-                value={programType}
-                onChange={(e) => setProgramType(e.target.value as HitProgramType)}
-                className="h-10 w-full rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
-              >
-                <option value="B.Tech (MAKAUT)">B.Tech</option>
-                <option value="M.Tech">M.Tech</option>
-                <option value="MCA / BCA">MCA / BCA</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="branch" className="text-xs font-medium">
-                Department
-              </label>
-              <select
-                id="branch"
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-                className="h-10 w-full rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
-              >
-                {HIT_BRANCHES.map((b) => (
-                  <option key={b} value={b}>
-                    {b}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="btn-hive w-full py-2.5 text-sm cursor-pointer disabled:opacity-60"
-          >
-            {submitting ? "Saving..." : "Check in & open PYQ Hub"}
-          </button>
-        </form>
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <div className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
-        <div className="inline-flex flex-wrap items-center gap-2 rounded-full bg-emerald-500/10 px-3.5 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>
-            Verified · {profile.branch} ({profile.programType})
-          </span>
-        </div>
-      </div>
-      {children}
-    </>
-  );
+  return <>{children}</>;
 }
