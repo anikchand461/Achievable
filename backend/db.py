@@ -203,6 +203,14 @@ _SCHEMA_STATEMENTS = (
         updated_at TEXT NOT NULL
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS daily_active_users (
+        day TEXT NOT NULL,
+        email TEXT NOT NULL,
+        active_seconds INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (day, email)
+    )
+    """,
 )
 
 
@@ -240,6 +248,9 @@ def init_db() -> None:
             conn.execute("ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS submitted_by TEXT")
             conn.execute("ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS college TEXT")
             conn.execute("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS thumbnail_url TEXT")
+            conn.execute(
+                "ALTER TABLE daily_active_users ADD COLUMN IF NOT EXISTS active_seconds INTEGER NOT NULL DEFAULT 0"
+            )
         else:
             existing_cols = {
                 row["name"]
@@ -277,6 +288,14 @@ def init_db() -> None:
             }
             if "thumbnail_url" not in sub_cols:
                 conn.execute("ALTER TABLE submissions ADD COLUMN thumbnail_url TEXT")
+            dau_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(daily_active_users)").fetchall()
+            }
+            if "active_seconds" not in dau_cols:
+                conn.execute(
+                    "ALTER TABLE daily_active_users ADD COLUMN active_seconds INTEGER NOT NULL DEFAULT 0"
+                )
 
         conn.execute("DROP INDEX IF EXISTS idx_users_roll_number_unique")
 

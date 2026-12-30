@@ -238,12 +238,39 @@ def health():
 # ---------- Users ----------
 
 
+_IST_TZ = timezone(timedelta(hours=5, minutes=30))
+
+
+def _today_ist() -> str:
+    return datetime.now(_IST_TZ).strftime("%Y-%m-%d")
+
+
+def _record_daily_active(conn, email: str, delta_seconds: int = 0) -> None:
+    clean = (email or "").strip().lower()
+    if not clean:
+        return
+    delta = max(0, int(delta_seconds))
+    try:
+        conn.execute(
+            """
+            INSERT INTO daily_active_users (day, email, active_seconds)
+            VALUES (?, ?, ?)
+            ON CONFLICT (day, email) DO UPDATE
+            SET active_seconds = COALESCE(daily_active_users.active_seconds, 0) + ?
+            """,
+            (_today_ist(), clean, delta, delta),
+        )
+    except Exception:
+        pass
+
+
 @app.get("/api/users")
 def list_or_me_users(me: str | None = Query(default=None), current_user: dict | None = Depends(get_current_user)):
     if me == "1":
         if not current_user:
             return {"user": None}
         with get_connection() as conn:
+            _record_daily_active(conn, current_user["email"])
             row = conn.execute(
                 "SELECT * FROM users WHERE LOWER(email) = LOWER(?)",
                 (current_user["email"],),
@@ -354,6 +381,7 @@ def record_heartbeat(payload: HeartbeatRequest, current_user: dict = Depends(req
     delta = max(0, min(int(payload.seconds), 120))
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
+        _record_daily_active(conn, current_user["email"], delta)
         conn.execute(
             """
             UPDATE users
@@ -364,6 +392,122 @@ def record_heartbeat(payload: HeartbeatRequest, current_user: dict = Depends(req
             (now, delta, current_user["email"]),
         )
     return {"ok": True}
+
+
+@app.get("/api/admin/daily-active")
+def get_daily_active(
+    days: int = Query(default=14, ge=1, le=60),
+    start: str | None = Query(default=None),
+    end: str | None = Query(default=None),
+    _: dict = Depends(require_owner),
+):
+    now_ist = datetime.now(_IST_TZ)
+    today_date = now_ist.date()
+
+    end_date = today_date
+    if end:
+        try:
+            end_date = datetime.strptime(end.strip()[:10], "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid end date (use YYYY-MM-DD).")
+
+    start_date = end_date - timedelta(days=days - 1)
+    if start:
+        try:
+            start_date = datetime.strptime(start.strip()[:10], "%Y-%m-%d").date()
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid start date (use YYYY-MM-DD).")
+
+    if start_date > end_date:
+        start_date, end_date = end_date, start_date
+
+    span_days = (end_date - start_date).days + 1
+    if span_days > 60:
+        start_date = end_date - timedelta(days=59)
+        span_days = 60
+
+    start_str = start_date.strftime("%Y-%m-%d")
+    end_str = end_date.strftime("%Y-%m-%d")
+    five_min_ago = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+
+    counts: dict[str, int] = {}
+    usage_secs: dict[str, int] = {}
+    active_now = 0
+    total_users = 0
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT day,
+                   COUNT(DISTINCT LOWER(email)) AS cnt,
+                   COALESCE(SUM(COALESCE(active_seconds, 0)), 0) AS secs
+            FROM daily_active_users
+            WHERE day >= ? AND day <= ?
+            GROUP BY day
+            """,
+            (start_str, end_str),
+        ).fetchall()
+        for r in rows:
+            day_k = str(r["day"])
+            counts[day_k] = int(r["cnt"] or 0)
+            usage_secs[day_k] = int(r["secs"] or 0)
+
+        # Include fallback counts from users' first_login_at, last_login_at, and
+        # last_active_at for days before daily_active_users tracking was deployed.
+        user_rows = conn.execute(
+            "SELECT email, first_login_at, last_active_at, last_login_at FROM users"
+        ).fetchall()
+        total_users = len(user_rows)
+        fallback_sets: dict[str, set[str]] = {}
+        for u in user_rows:
+            if u["last_active_at"] and str(u["last_active_at"]) >= five_min_ago:
+                active_now += 1
+            email_lower = str(u["email"]).lower()
+            for ts_raw in (u["first_login_at"], u["last_login_at"], u["last_active_at"]):
+                if not ts_raw:
+                    continue
+                try:
+                    dt = datetime.fromisoformat(str(ts_raw).replace("Z", "+00:00"))
+                    if dt.tzinfo is None:
+                        dt = dt.replace(tzinfo=timezone.utc)
+                    day_ist = dt.astimezone(_IST_TZ).strftime("%Y-%m-%d")
+                    if start_str <= day_ist <= end_str:
+                        fallback_sets.setdefault(day_ist, set()).add(email_lower)
+                except Exception:
+                    continue
+        for day_k, ems in fallback_sets.items():
+            if len(ems) > counts.get(day_k, 0):
+                counts[day_k] = len(ems)
+
+    series = []
+    peak = 0
+    for offset in range(span_days):
+        d = start_date + timedelta(days=offset)
+        day_str = d.strftime("%Y-%m-%d")
+        cnt = counts.get(day_str, 0)
+        secs = usage_secs.get(day_str, 0)
+        if cnt > peak:
+            peak = cnt
+        series.append(
+            {
+                "day": day_str,
+                "label": d.strftime("%b %d"),
+                "count": cnt,
+                "usageSeconds": secs,
+            }
+        )
+
+    today_str = today_date.strftime("%Y-%m-%d")
+    return {
+        "days": series,
+        "startDate": start_str,
+        "endDate": end_str,
+        "todayCount": counts.get(today_str, 0),
+        "todayUsageSeconds": usage_secs.get(today_str, 0),
+        "totalUsers": total_users,
+        "activeNow": active_now,
+        "peakCount": peak,
+        "updatedAt": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 class AvatarUpdateRequest(BaseModel):

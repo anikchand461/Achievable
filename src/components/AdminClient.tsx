@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, Clock, ExternalLink, FileText, RotateCcw, Search, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import type { StoredSubmission, SubmissionStatus } from "@/lib/submissions-store";
@@ -21,6 +21,23 @@ interface AdminPyqPaper {
   url: string;
   status: PyqReviewStatus;
   submittedBy?: string | null;
+  updatedAt: string;
+}
+
+interface DailyActivePoint {
+  day: string;
+  label: string;
+  count: number;
+  usageSeconds?: number;
+}
+
+interface DailyActiveStats {
+  days: DailyActivePoint[];
+  todayCount: number;
+  todayUsageSeconds?: number;
+  totalUsers?: number;
+  activeNow: number;
+  peakCount: number;
   updatedAt: string;
 }
 
@@ -60,7 +77,19 @@ export function AdminClient() {
   const [submissions, setSubmissions] = useState<StoredSubmission[]>([]);
   const [pyqs, setPyqs] = useState<AdminPyqPaper[]>([]);
   const [pyqFilter, setPyqFilter] = useState<"pending" | "all">("pending");
+  const [adminTab, setAdminTab] = useState<"analytics" | "users" | "reviews">("analytics");
   const [users, setUsers] = useState<TrackedUser[]>([]);
+  const [dailyStats, setDailyStats] = useState<DailyActiveStats | null>(null);
+  const [refreshingDaily, setRefreshingDaily] = useState(false);
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date(Date.now() + 5.5 * 3600 * 1000);
+    d.setUTCDate(d.getUTCDate() - 13);
+    return d.toISOString().slice(0, 10);
+  });
+  const [endDate, setEndDate] = useState(() =>
+    new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10)
+  );
+  const dailyAbortRef = useRef<AbortController | null>(null);
   const [userQuery, setUserQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const [pendingDelete, setPendingDelete] = useState<{
@@ -70,22 +99,77 @@ export function AdminClient() {
   } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const fetchDailyRange = async (from: string, to: string) => {
+    dailyAbortRef.current?.abort();
+    const controller = new AbortController();
+    dailyAbortRef.current = controller;
+    setRefreshingDaily(true);
+    try {
+      const params = new URLSearchParams();
+      if (from) params.set("start", from);
+      if (to) params.set("end", to);
+      const res = await fetch(`/api/admin/daily-active?${params.toString()}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (!controller.signal.aborted && d && Array.isArray(d.days)) {
+        setDailyStats(d);
+      }
+    } catch {
+      // ignore aborted or transient network errors
+    } finally {
+      if (dailyAbortRef.current === controller) {
+        setRefreshingDaily(false);
+      }
+    }
+  };
+
   const load = async () => {
     try {
-      const [subRes, usrRes, pyqRes] = await Promise.all([
+      const params = new URLSearchParams();
+      if (startDate) params.set("start", startDate);
+      if (endDate) params.set("end", endDate);
+      const [subRes, usrRes, pyqRes, dauRes] = await Promise.all([
         fetch("/api/submissions"),
         fetch("/api/users"),
         fetch("/api/pyqs?all=1"),
+        fetch(`/api/admin/daily-active?${params.toString()}`, { cache: "no-store" }),
       ]);
       const subData = await subRes.json();
       const usrData = await usrRes.json();
       const pyqData = await pyqRes.json().catch(() => ({}));
+      const dauData = dauRes.ok ? await dauRes.json().catch(() => null) : null;
       setSubmissions(subData.submissions ?? []);
       setUsers(usrData.users ?? []);
       setPyqs(pyqData.papers ?? []);
+      if (dauData && Array.isArray(dauData.days)) {
+        setDailyStats(dauData);
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  const refreshDailyStats = async () => {
+    setRefreshingDaily(true);
+    try {
+      await fetchDailyRange(startDate, endDate);
+    } finally {
+      setRefreshingDaily(false);
+    }
+  };
+
+  const applyRangePreset = (days: number) => {
+    const to = new Date(Date.now() + 5.5 * 3600 * 1000);
+    const from = new Date(to.getTime());
+    from.setUTCDate(from.getUTCDate() - (days - 1));
+    const fromStr = from.toISOString().slice(0, 10);
+    const toStr = to.toISOString().slice(0, 10);
+    setStartDate(fromStr);
+    setEndDate(toStr);
+    void fetchDailyRange(fromStr, toStr);
   };
 
   useEffect(() => {
@@ -253,12 +337,165 @@ export function AdminClient() {
         </div>
       </div>
 
-      {loading ? (
-        <div className="space-y-3">
-          <div className="h-24 animate-pulse rounded-2xl bg-surface" />
-          <div className="h-24 animate-pulse rounded-2xl bg-surface" />
-        </div>
-      ) : submissions.length === 0 ? (
+      {/* 3 Admin Sub-Pages: Analytics / Users / Catchups & Reviews */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-line pb-3">
+        {(
+          [
+            { id: "analytics", label: "Graph & Analytics" },
+            { id: "users", label: `Users (${users.length})` },
+            {
+              id: "reviews",
+              label: `Catchups & Reviews (${pendingSubmissions + pendingPyqs})`,
+            },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setAdminTab(tab.id)}
+            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              adminTab === tab.id
+                ? "bg-indigo-500 text-white shadow-sm"
+                : "bg-surface text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:text-foreground"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Page 1: Live Daily Users & Analytics */}
+      {adminTab === "analytics" && dailyStats && dailyStats.days.length > 0 && (
+        <section className="rounded-2xl bg-surface p-5 shadow-[var(--shadow-card)] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold">Daily Users</h2>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-500">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                  Live · {dailyStats.activeNow} online
+                </span>
+              </div>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Total users per day ({dailyStats.days.length} days, IST)
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <div className="flex items-center gap-1 rounded-full bg-surface-2 p-1 shadow-[inset_0_0_0_1px_var(--line)]">
+                {[7, 14, 30].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => applyRangePreset(d)}
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium cursor-pointer ${
+                      dailyStats.days.length === d
+                        ? "bg-indigo-500 text-white"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {d}D
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  value={startDate}
+                  max={endDate}
+                  onChange={(e) => {
+                    const nextStart = e.target.value;
+                    setStartDate(nextStart);
+                    if (nextStart && endDate) void fetchDailyRange(nextStart, endDate);
+                  }}
+                  aria-label="Start date"
+                  className="h-7 rounded-lg bg-surface-2 px-2 text-[11px] text-foreground shadow-[inset_0_0_0_1px_var(--line)]"
+                />
+                <span className="text-muted-foreground">to</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  min={startDate}
+                  onChange={(e) => {
+                    const nextEnd = e.target.value;
+                    setEndDate(nextEnd);
+                    if (startDate && nextEnd) void fetchDailyRange(startDate, nextEnd);
+                  }}
+                  aria-label="End date"
+                  className="h-7 rounded-lg bg-surface-2 px-2 text-[11px] text-foreground shadow-[inset_0_0_0_1px_var(--line)]"
+                />
+              </div>
+              <div>
+                <span className="text-muted-foreground">Today: </span>
+                <span className="font-mono font-semibold text-foreground">
+                  {dailyStats.todayCount}
+                </span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  ({formatDuration(dailyStats.todayUsageSeconds)})
+                </span>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Peak: </span>
+                <span className="font-mono font-semibold text-brand-text">
+                  {dailyStats.peakCount}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={refreshDailyStats}
+                disabled={refreshingDaily}
+                className="rounded-full bg-surface-2 px-3 py-1 text-[11px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:opacity-90 disabled:opacity-50 cursor-pointer"
+              >
+                {refreshingDaily ? "Refreshing..." : "Refresh"}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex h-44 items-end gap-1.5 pt-2 sm:gap-2">
+            {dailyStats.days.map((pt, idx) => {
+              const maxVal = Math.max(1, dailyStats.peakCount);
+              const pct = pt.count > 0 ? Math.max(10, Math.round((pt.count / maxVal) * 100)) : 3;
+              const isToday = idx === dailyStats.days.length - 1;
+              const showAllLabels = dailyStats.days.length <= 16;
+              return (
+                <div
+                  key={pt.day}
+                  title={`${pt.label}: ${pt.count} user${pt.count === 1 ? "" : "s"} · ${formatDuration(pt.usageSeconds)} total usage`}
+                  className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+                >
+                  <span className="flex h-4 items-end font-mono text-[10px] leading-none text-muted-foreground group-hover:text-foreground">
+                    {pt.count > 0 ? pt.count : ""}
+                  </span>
+                  <div className="flex w-full flex-1 items-end">
+                    <div
+                      style={{ height: `${pct}%` }}
+                      className={`w-full rounded-t-md transition-all duration-300 ${
+                        isToday
+                          ? "bg-indigo-500 shadow-[0_0_12px_rgba(99,102,241,0.45)]"
+                          : pt.count > 0
+                          ? "bg-indigo-500/45 group-hover:bg-indigo-500/75"
+                          : "bg-surface-2"
+                      }`}
+                    />
+                  </div>
+                  <span className="h-3.5 truncate text-[9px] leading-none text-muted-foreground">
+                    {showAllLabels || idx % 3 === 0 || isToday ? pt.day.slice(8, 10) : ""}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {adminTab === "reviews" && (
+        <>
+          {loading ? (
+            <div className="space-y-3">
+              <div className="h-24 animate-pulse rounded-2xl bg-surface" />
+              <div className="h-24 animate-pulse rounded-2xl bg-surface" />
+            </div>
+          ) : submissions.length === 0 ? (
         <div className="rounded-2xl bg-surface p-10 text-center shadow-[var(--shadow-card)] space-y-2">
           <Clock className="mx-auto h-6 w-6 text-faint" />
           <p className="font-medium">No submissions in the queue yet</p>
@@ -464,9 +701,12 @@ export function AdminClient() {
           </div>
         )}
       </section>
+      </>
+      )}
 
-      {/* Tracked Google Users */}
-      <section className="space-y-4 pt-4 border-t border-line">
+      {/* Page 2: Tracked Google Users */}
+      {adminTab === "users" && (
+      <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Users className="h-5 w-5 text-brand-text" />
@@ -618,8 +858,10 @@ export function AdminClient() {
           </div>
         )}
       </section>
-      {/* Removed Resources & PYQs */}
-      {(hiddenResourceSlugs.size > 0 || hiddenPyqIds.size > 0) && (
+      )}
+
+      {/* Removed Resources & PYQs (shown under Catchups & Reviews) */}
+      {adminTab === "reviews" && (hiddenResourceSlugs.size > 0 || hiddenPyqIds.size > 0) && (
         <section className="space-y-4 pt-4 border-t border-line">
           <div className="flex items-center gap-2">
             <Trash2 className="h-5 w-5 text-rose-500" />

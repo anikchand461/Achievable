@@ -2,13 +2,16 @@ package ui
 
 import (
 	"fmt"
+	"image"
 	"strings"
 	"sync"
 
 	"campushive/mobile/internal/api"
+	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 )
 
 type AdminScreen struct {
@@ -18,6 +21,11 @@ type AdminScreen struct {
 	mu          sync.Mutex
 	submissions []api.Submission
 	users       []api.UserRecord
+	dailyStats  *api.DailyActiveResponse
+	subTab      int // 0=Analytics, 1=Users, 2=Catchups
+	subTabBtns  [3]widget.Clickable
+	rangeDays   int
+	rangeBtns   [3]widget.Clickable
 	searchEd    widget.Editor
 	refreshBtn  widget.Clickable
 
@@ -32,22 +40,31 @@ type AdminScreen struct {
 
 func NewAdminScreen(a *App) *AdminScreen {
 	return &AdminScreen{
-		app:      a,
-		list:     widget.List{List: layout.List{Axis: layout.Vertical}},
-		searchEd: widget.Editor{SingleLine: true},
+		app:       a,
+		list:      widget.List{List: layout.List{Axis: layout.Vertical}},
+		rangeDays: 14,
+		searchEd:  widget.Editor{SingleLine: true},
 	}
 }
 
 func (ad *AdminScreen) LoadAll() {
+	days := ad.rangeDays
+	if days <= 0 {
+		days = 14
+	}
 	go func() {
 		subs, err1 := ad.app.client.ListSubmissions()
 		users, err2 := ad.app.client.ListUsers()
+		dau, err3 := ad.app.client.GetDailyActive(days)
 		ad.mu.Lock()
 		if err1 == nil {
 			ad.submissions = subs
 		}
 		if err2 == nil {
 			ad.users = users
+		}
+		if err3 == nil && dau != nil {
+			ad.dailyStats = dau
 		}
 		ad.mu.Unlock()
 		ad.app.Invalidate()
@@ -59,10 +76,34 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 		ad.LoadAll()
 		ad.app.Toast("Refreshing admin data...")
 	}
+	for i := range ad.subTabBtns {
+		if ad.subTabBtns[i].Clicked(gtx) {
+			ad.subTab = i
+		}
+	}
+	rangePresets := [3]int{7, 14, 30}
+	for i, d := range rangePresets {
+		if ad.rangeBtns[i].Clicked(gtx) && ad.rangeDays != d {
+			ad.rangeDays = d
+			ad.app.Invalidate()
+			go func(days int) {
+				dau, err := ad.app.client.GetDailyActive(days)
+				if err == nil && dau != nil {
+					ad.mu.Lock()
+					if ad.rangeDays == days {
+						ad.dailyStats = dau
+					}
+					ad.mu.Unlock()
+					ad.app.Invalidate()
+				}
+			}(d)
+		}
+	}
 
 	ad.mu.Lock()
 	subs := append([]api.Submission(nil), ad.submissions...)
 	users := append([]api.UserRecord(nil), ad.users...)
+	dailyStats := ad.dailyStats
 	ad.mu.Unlock()
 
 	if len(ad.subAppBtns) < len(subs) {
@@ -162,11 +203,41 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := ad.app.th
-	total := 1 + len(subs) + 1 + len(fUsers)
+	pendingCount := 0
+	for _, s := range subs {
+		if s.Status == "pending" {
+			pendingCount++
+		}
+	}
+	verifiedCount := 0
+	for _, u := range users {
+		if u.VerificationStatus == "verified" {
+			verifiedCount++
+		}
+	}
+
+	var total int
+	switch ad.subTab {
+	case 0: // Analytics
+		total = 1
+	case 1: // Users
+		total = 2 + len(fUsers)
+	default: // Catchups / Reviews
+		total = 1 + len(subs)
+		if len(subs) == 0 {
+			total = 2
+		}
+	}
+
 	return th.List(gtx, &ad.list, total, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				tabLabels := [3]string{
+					"Analytics",
+					fmt.Sprintf("Users (%d)", len(users)),
+					fmt.Sprintf("Catchups (%d)", pendingCount),
+				}
+				headerChildren := []layout.FlexChild{
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.H1(gtx, "Admin Console") }),
@@ -175,14 +246,58 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.Muted(gtx, fmt.Sprintf("%d submissions · %d users", len(subs), len(users)))
+						return th.Muted(gtx, fmt.Sprintf("%d users (%d verified) · %d submissions", len(users), verifiedCount, len(subs)))
 					}),
-				)
+					layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, ti int) layout.Dimensions {
+							return th.Chip(gtx, &ad.subTabBtns[ti], tabLabels[ti], ad.subTab == ti)
+						})
+					}),
+				}
+				if ad.subTab == 0 {
+					headerChildren = append(headerChildren,
+						layout.Rigid(layout.Spacer{Height: 12}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, ri int) layout.Dimensions {
+								lbl := fmt.Sprintf("%dD", rangePresets[ri])
+								return th.Chip(gtx, &ad.rangeBtns[ri], lbl, ad.rangeDays == rangePresets[ri])
+							})
+						}),
+					)
+					if dailyStats != nil && len(dailyStats.Days) > 0 {
+						headerChildren = append(headerChildren,
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Inset{Bottom: dockClearance}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									return ad.layoutDailyChart(gtx, dailyStats)
+								})
+							}),
+						)
+					} else {
+						headerChildren = append(headerChildren,
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+									return th.Muted(gtx, "Loading analytics...")
+								})
+							}),
+						)
+					}
+				}
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, headerChildren...)
 			})
 		}
 
 		isLast := idx == total-1
-		if idx <= len(subs) {
+		if ad.subTab == 2 {
+			if len(subs) == 0 {
+				return layout.Inset{Top: 8, Bottom: dockClearance, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+						return th.Muted(gtx, "No resource submissions or catchups in queue.")
+					})
+				})
+			}
 			si := idx - 1
 			s := subs[si]
 			bottom := unit.Dp(5)
@@ -217,23 +332,18 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 			})
 		}
 
-		if idx == len(subs)+1 {
+		// Tab 1: Users
+		if idx == 1 {
 			bottom := unit.Dp(8)
 			if isLast {
 				bottom = dockClearance
 			}
-			return layout.Inset{Top: 14, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Users") }),
-					layout.Rigid(layout.Spacer{Height: 8}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.InputBox(gtx, &ad.searchEd, "Search users by name, email, roll...")
-					}),
-				)
+			return layout.Inset{Top: 6, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return th.InputBox(gtx, &ad.searchEd, "Search users by name, email, roll...")
 			})
 		}
 
-		ui := idx - len(subs) - 2
+		ui := idx - 2
 		u := fUsers[ui]
 		roll := "No roll"
 		if u.RollNumber != nil && *u.RollNumber != "" {
@@ -271,5 +381,102 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 				)
 			})
 		})
+	})
+}
+
+func (ad *AdminScreen) layoutDailyChart(gtx layout.Context, stats *api.DailyActiveResponse) layout.Dimensions {
+	th := ad.app.th
+	maxVal := stats.PeakCount
+	if maxVal < 1 {
+		maxVal = 1
+	}
+	chartH := gtx.Dp(110)
+
+	return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						return th.H2(gtx, "Daily Users")
+					}),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.Badge(gtx, fmt.Sprintf("Live: %d online", stats.ActiveNow), th.P.SuccessSoft, th.P.Success)
+					}),
+				)
+			}),
+			layout.Rigid(layout.Spacer{Height: 4}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.Caption(gtx, fmt.Sprintf("Today: %d (%dm usage) · Total: %d · Peak: %d", stats.TodayCount, stats.TodayUsageSeconds/60, stats.TotalUsers, stats.PeakCount))
+			}),
+			layout.Rigid(layout.Spacer{Height: 10}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				bars := make([]layout.FlexChild, 0, len(stats.Days))
+				for i, pt := range stats.Days {
+					pt := pt
+					isToday := i == len(stats.Days)-1
+					showLabel := i%2 == 0 || isToday
+					bars = append(bars, layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						barH := gtx.Dp(4)
+						if pt.Count > 0 {
+							barH = (chartH * pt.Count) / maxVal
+							if barH < gtx.Dp(8) {
+								barH = gtx.Dp(8)
+							}
+						}
+						barCol := th.P.BrandSoft
+						if pt.Count > 0 {
+							barCol = th.P.Brand
+							barCol.A = 140
+						}
+						if isToday {
+							barCol = th.P.Brand
+						}
+						dayNum := ""
+						if showLabel && len(pt.Day) >= 10 {
+							dayNum = pt.Day[8:10]
+						}
+						cntLbl := ""
+						if pt.Count > 0 && (isToday || pt.Count == stats.PeakCount || i%2 == 0) {
+							cntLbl = fmt.Sprintf("%d", pt.Count)
+						}
+						return layout.Inset{Left: 2, Right: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									l := material.Label(th.Mat, unit.Sp(9), cntLbl)
+									l.Color = th.P.Muted
+									if isToday {
+										l.Color = th.P.BrandText
+										l.Font.Weight = font.Bold
+									}
+									return l.Layout(gtx)
+								}),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return layout.Spacer{Height: unit.Dp(float32(chartH-barH) / gtx.Metric.PxPerDp)}.Layout(gtx)
+								}),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									w := gtx.Constraints.Max.X
+									if w < gtx.Dp(6) {
+										w = gtx.Dp(6)
+									}
+									fillBox(gtx, image.Pt(w, barH), 4, barCol)
+									return layout.Dimensions{Size: image.Pt(w, barH)}
+								}),
+								layout.Rigid(layout.Spacer{Height: 4}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									l := material.Label(th.Mat, unit.Sp(9), dayNum)
+									l.Color = th.P.Muted
+									if isToday {
+										l.Color = th.P.Text
+										l.Font.Weight = font.Bold
+									}
+									return l.Layout(gtx)
+								}),
+							)
+						})
+					}))
+				}
+				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.End}.Layout(gtx, bars...)
+			}),
+		)
 	})
 }

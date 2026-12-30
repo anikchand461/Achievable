@@ -302,6 +302,15 @@ func (c *Client) ListUsers() ([]UserRecord, error) {
 	return res.Users, nil
 }
 
+func (c *Client) GetDailyActive(days int) (*DailyActiveResponse, error) {
+	var res DailyActiveResponse
+	path := fmt.Sprintf("/api/admin/daily-active?days=%d", days)
+	if err := c.doJSON(http.MethodGet, path, nil, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *Client) VerifyStudent(req VerifyRequest) (*UserRecord, error) {
 	var res struct {
 		User *UserRecord `json:"user"`

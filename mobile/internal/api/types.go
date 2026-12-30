@@ -218,3 +218,22 @@ type SavedResponse struct {
 	SavedBookmarks []SavedBookmark `json:"savedBookmarks"`
 	UpdatedAt      *string         `json:"updatedAt,omitempty"`
 }
+
+// DailyActivePoint represents one day in GET /api/admin/daily-active.
+type DailyActivePoint struct {
+	Day          string `json:"day"`
+	Label        string `json:"label"`
+	Count        int    `json:"count"`
+	UsageSeconds int    `json:"usageSeconds"`
+}
+
+// DailyActiveResponse represents GET /api/admin/daily-active.
+type DailyActiveResponse struct {
+	Days              []DailyActivePoint `json:"days"`
+	TodayCount        int                `json:"todayCount"`
+	TodayUsageSeconds int                `json:"todayUsageSeconds"`
+	TotalUsers        int                `json:"totalUsers"`
+	ActiveNow         int                `json:"activeNow"`
+	PeakCount         int                `json:"peakCount"`
+	UpdatedAt         string             `json:"updatedAt"`
+}
