@@ -121,12 +121,25 @@ async def _fetch_page_thumbnail(page_url: str) -> str | None:
             vid = path.strip("/").split("/")[0]
             if vid:
                 return f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
-        if "youtube.com" in host:
+        if "youtube.com" in host or "youtu.be" in host:
             m_v = re.search(r"[?&]v=([A-Za-z0-9_-]{6,})", parsed.query or "")
             if not m_v:
                 m_v = re.search(r"/(?:shorts|embed|live)/([A-Za-z0-9_-]{6,})", path)
             if m_v:
                 return f"https://i.ytimg.com/vi/{m_v.group(1)}/hqdefault.jpg"
+            # Handle YouTube playlists / channels / handles via official oEmbed API
+            try:
+                async with httpx.AsyncClient(timeout=4.5, follow_redirects=True) as yt_client:
+                    oe = await yt_client.get(
+                        "https://www.youtube.com/oembed",
+                        params={"url": page_url, "format": "json"},
+                    )
+                    if oe.status_code == 200:
+                        thumb = oe.json().get("thumbnail_url")
+                        if thumb and _is_safe_http_url(thumb):
+                            return str(thumb)[:500]
+            except Exception:
+                pass
         if host == "github.com" or host == "www.github.com":
             parts = [p for p in path.split("/") if p]
             if len(parts) >= 2:
@@ -771,7 +784,7 @@ def delete_user(id: str = Query(..., min_length=1), _: dict = Depends(require_ow
 # ---------- Submissions ----------
 
 @app.get("/api/submissions")
-def list_submissions(current_user: dict = Depends(require_user)):
+async def list_submissions(current_user: dict = Depends(require_user)):
     with get_connection() as conn:
         if current_user.get("isOwner"):
             rows = conn.execute(
@@ -781,7 +794,27 @@ def list_submissions(current_user: dict = Depends(require_user)):
             rows = conn.execute(
                 "SELECT * FROM submissions WHERE status = 'approved' ORDER BY created_at DESC"
             ).fetchall()
-    return {"submissions": [_row_to_submission(r) for r in rows]}
+
+    items = [_row_to_submission(r) for r in rows]
+    missing = [it for it in items if not it.get("thumbnailUrl") and _is_safe_http_url(it.get("url", ""))][:5]
+    if missing:
+        fetched = await asyncio.gather(
+            *[_fetch_page_thumbnail(it["url"]) for it in missing],
+            return_exceptions=True,
+        )
+        updates: list[tuple[str, str]] = []
+        for it, thumb in zip(missing, fetched):
+            if isinstance(thumb, str) and _is_safe_http_url(thumb):
+                it["thumbnailUrl"] = thumb
+                updates.append((thumb, it["id"]))
+        if updates:
+            with get_connection() as conn:
+                conn.executemany(
+                    "UPDATE submissions SET thumbnail_url = ? WHERE id = ?",
+                    updates,
+                )
+
+    return {"submissions": items}
 
 
 _SUBMISSION_WINDOW_SECONDS = 60

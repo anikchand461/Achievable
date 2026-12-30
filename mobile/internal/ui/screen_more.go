@@ -688,9 +688,14 @@ func (m *MoreScreen) LayoutSaved(gtx layout.Context) layout.Dimensions {
 		})
 	}
 	savedSlugs, bms := m.app.store.SavedSnapshot()
+	allRes := m.app.explore.combinedResources()
+	resBySlug := make(map[string]data.Resource, len(allRes))
+	for _, r := range allRes {
+		resBySlug[r.Slug] = r
+	}
 	var items []data.Resource
 	for _, sl := range savedSlugs {
-		if r, ok := data.ResourceBySlug(sl); ok {
+		if r, ok := resBySlug[sl]; ok {
 			items = append(items, r)
 		}
 	}

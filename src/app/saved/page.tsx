@@ -1,14 +1,60 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Bookmark, FileText, Trash2, Trophy } from "lucide-react";
-import { RESOURCES } from "@/data/resources";
+import { PricingTier, Resource, ResourceType, RESOURCES } from "@/data/resources";
 import { useSaved } from "@/components/SavedProvider";
+import { useSession } from "@/components/AuthProvider";
 import { ResourceCard } from "@/components/ResourceCard";
+import type { StoredSubmission } from "@/lib/submissions-store";
 
 export default function SavedPage() {
+  const { data: session } = useSession();
   const { savedSlugs, savedBookmarks, toggleBookmark, clearSaved } = useSaved();
-  const savedResources = RESOURCES.filter((r) => savedSlugs.includes(r.slug));
+  const [communityResources, setCommunityResources] = useState<Resource[]>([]);
+
+  useEffect(() => {
+    if (!session?.user) return;
+    fetch("/api/submissions")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || !Array.isArray(d.submissions)) return;
+        const subs = d.submissions as StoredSubmission[];
+        const mapped: Resource[] = subs
+          .filter((s) => s.status === "approved")
+          .map((s) => {
+            let domain = s.url;
+            try {
+              domain = new URL(s.url).hostname.replace(/^www\./, "");
+            } catch {
+              // keep raw
+            }
+            return {
+              slug: `sub-${s.id}`,
+              title: s.title,
+              url: s.url,
+              domain,
+              shelf: s.shelf,
+              type: (s.type as ResourceType) || "Course",
+              pricing: (s.pricing as PricingTier) || "Free",
+              summary: s.note || "Community-submitted resource approved by review.",
+              review: s.note || "Community-submitted resource.",
+              score: 8,
+              tags: ["Community Pick"],
+              addedAt: s.createdAt,
+              thumbnailUrl: s.thumbnailUrl ?? undefined,
+            };
+          });
+        setCommunityResources(mapped);
+      })
+      .catch(() => {});
+  }, [session?.user]);
+
+  const savedResources = useMemo(() => {
+    const all = [...communityResources, ...RESOURCES];
+    return all.filter((r) => savedSlugs.includes(r.slug));
+  }, [communityResources, savedSlugs]);
   const savedPyqs = savedBookmarks.filter((b) => b.kind === "pyq");
   const savedHackathons = savedBookmarks.filter((b) => b.kind === "hackathon");
   const totalCount = savedResources.length + savedBookmarks.length;
