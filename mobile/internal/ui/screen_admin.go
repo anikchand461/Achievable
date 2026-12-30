@@ -5,6 +5,7 @@ import (
 	"image"
 	"strings"
 	"sync"
+	"time"
 
 	"campushive/mobile/internal/api"
 	"gioui.org/font"
@@ -22,11 +23,16 @@ type AdminScreen struct {
 	submissions []api.Submission
 	users       []api.UserRecord
 	dailyStats  *api.DailyActiveResponse
-	subTab      int // 0=Analytics, 1=Users, 2=Catchups
-	subTabBtns  [3]widget.Clickable
-	rangeDays   int
-	rangeBtns   [3]widget.Clickable
-	searchEd    widget.Editor
+	subTab        int // 0=Analytics, 1=Users, 2=Catchups
+	subTabBtns    [3]widget.Clickable
+	rangeDays     int // 7, 14, 30, or 0 for Custom
+	showRangeMenu bool
+	rangeToggle   widget.Clickable
+	rangeBtns     [4]widget.Clickable
+	startEd       widget.Editor
+	endEd         widget.Editor
+	applyRangeBtn widget.Clickable
+	searchEd      widget.Editor
 	refreshBtn  widget.Clickable
 
 	subAppBtns []widget.Clickable
@@ -39,12 +45,19 @@ type AdminScreen struct {
 }
 
 func NewAdminScreen(a *App) *AdminScreen {
-	return &AdminScreen{
+	ist := time.FixedZone("IST", 5*3600+30*60)
+	nowIST := time.Now().In(ist)
+	ad := &AdminScreen{
 		app:       a,
 		list:      widget.List{List: layout.List{Axis: layout.Vertical}},
 		rangeDays: 14,
+		startEd:   widget.Editor{SingleLine: true},
+		endEd:     widget.Editor{SingleLine: true},
 		searchEd:  widget.Editor{SingleLine: true},
 	}
+	ad.startEd.SetText(nowIST.AddDate(0, 0, -13).Format("2006-01-02"))
+	ad.endEd.SetText(nowIST.Format("2006-01-02"))
+	return ad
 }
 
 func (ad *AdminScreen) LoadAll() {
@@ -81,22 +94,62 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 			ad.subTab = i
 		}
 	}
+	if ad.rangeToggle.Clicked(gtx) {
+		ad.showRangeMenu = !ad.showRangeMenu
+	}
 	rangePresets := [3]int{7, 14, 30}
 	for i, d := range rangePresets {
-		if ad.rangeBtns[i].Clicked(gtx) && ad.rangeDays != d {
-			ad.rangeDays = d
-			ad.app.Invalidate()
-			go func(days int) {
-				dau, err := ad.app.client.GetDailyActive(days)
-				if err == nil && dau != nil {
-					ad.mu.Lock()
-					if ad.rangeDays == days {
-						ad.dailyStats = dau
+		if ad.rangeBtns[i].Clicked(gtx) {
+			ad.showRangeMenu = false
+			if ad.rangeDays != d {
+				ad.rangeDays = d
+				ist := time.FixedZone("IST", 5*3600+30*60)
+				nowIST := time.Now().In(ist)
+				ad.startEd.SetText(nowIST.AddDate(0, 0, -(d - 1)).Format("2006-01-02"))
+				ad.endEd.SetText(nowIST.Format("2006-01-02"))
+				ad.app.Invalidate()
+				go func(days int) {
+					dau, err := ad.app.client.GetDailyActive(days)
+					if err == nil && dau != nil {
+						ad.mu.Lock()
+						if ad.rangeDays == days {
+							ad.dailyStats = dau
+						}
+						ad.mu.Unlock()
+						ad.app.Invalidate()
 					}
+				}(d)
+			}
+		}
+	}
+	if ad.rangeBtns[3].Clicked(gtx) {
+		ad.rangeDays = 0
+		ad.showRangeMenu = false
+		ad.app.Invalidate()
+	}
+	if ad.applyRangeBtn.Clicked(gtx) {
+		s := strings.TrimSpace(ad.startEd.Text())
+		e := strings.TrimSpace(ad.endEd.Text())
+		if _, err1 := time.Parse("2006-01-02", s); err1 != nil {
+			ad.app.Toast("Invalid start date (use YYYY-MM-DD)")
+		} else if _, err2 := time.Parse("2006-01-02", e); err2 != nil {
+			ad.app.Toast("Invalid end date (use YYYY-MM-DD)")
+		} else {
+			ad.rangeDays = 0
+			ad.app.Invalidate()
+			go func(startStr, endStr string) {
+				dau, err := ad.app.client.GetDailyActiveRange(startStr, endStr)
+				if err != nil {
+					ad.app.Toast(err.Error())
+					return
+				}
+				if dau != nil {
+					ad.mu.Lock()
+					ad.dailyStats = dau
 					ad.mu.Unlock()
 					ad.app.Invalidate()
 				}
-			}(d)
+			}(s, e)
 		}
 	}
 
@@ -256,21 +309,60 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 					}),
 				}
 				if ad.subTab == 0 {
+					rangeLbl := "Custom range"
+					if ad.rangeDays > 0 {
+						rangeLbl = fmt.Sprintf("Last %d days", ad.rangeDays)
+					}
+					rangeOpts := [4]string{"Last 7 days", "Last 14 days", "Last 30 days", "Custom range"}
 					headerChildren = append(headerChildren,
 						layout.Rigid(layout.Spacer{Height: 12}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, ri int) layout.Dimensions {
-								lbl := fmt.Sprintf("%dD", rangePresets[ri])
-								return th.Chip(gtx, &ad.rangeBtns[ri], lbl, ad.rangeDays == rangePresets[ri])
-							})
+							return th.Chip(gtx, &ad.rangeToggle, "Range: "+rangeLbl+" v", ad.showRangeMenu)
 						}),
 					)
+					if ad.showRangeMenu {
+						headerChildren = append(headerChildren,
+							layout.Rigid(layout.Spacer{Height: 6}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+									return th.FlowWrap(gtx, 6, 6, 4, func(gtx layout.Context, ri int) layout.Dimensions {
+										active := (ri < 3 && ad.rangeDays == rangePresets[ri]) || (ri == 3 && ad.rangeDays == 0)
+										return th.Chip(gtx, &ad.rangeBtns[ri], rangeOpts[ri], active)
+									})
+								})
+							}),
+						)
+					}
+					if ad.rangeDays == 0 {
+						headerChildren = append(headerChildren,
+							layout.Rigid(layout.Spacer{Height: 8}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+										return th.InputBox(gtx, &ad.startEd, "From YYYY-MM-DD")
+									}),
+									layout.Rigid(layout.Spacer{Width: 6}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+										return th.InputBox(gtx, &ad.endEd, "To YYYY-MM-DD")
+									}),
+									layout.Rigid(layout.Spacer{Width: 6}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.SecondaryBtn(gtx, &ad.applyRangeBtn, "Go")
+									}),
+								)
+							}),
+						)
+					}
 					if dailyStats != nil && len(dailyStats.Days) > 0 {
 						headerChildren = append(headerChildren,
 							layout.Rigid(layout.Spacer{Height: 10}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return ad.layoutDailyChart(gtx, dailyStats)
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 								return layout.Inset{Bottom: dockClearance}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-									return ad.layoutDailyChart(gtx, dailyStats)
+									return ad.layoutExtraAnalytics(gtx, dailyStats)
 								})
 							}),
 						)
@@ -479,4 +571,159 @@ func (ad *AdminScreen) layoutDailyChart(gtx layout.Context, stats *api.DailyActi
 			}),
 		)
 	})
+}
+
+func (ad *AdminScreen) layoutExtraAnalytics(gtx layout.Context, stats *api.DailyActiveResponse) layout.Dimensions {
+	th := ad.app.th
+	fmtMins := func(secs int) string {
+		if secs < 60 {
+			return fmt.Sprintf("%ds", secs)
+		}
+		m := secs / 60
+		if m < 60 {
+			return fmt.Sprintf("%dm", m)
+		}
+		return fmt.Sprintf("%dh %dm", m/60, m%60)
+	}
+
+	children := []layout.FlexChild{
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "User Engagement") }),
+					layout.Rigid(layout.Spacer{Height: 8}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "7d / 30d Users") }),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.H2(gtx, fmt.Sprintf("%d / %d", stats.WAU, stats.MAU))
+									}),
+								)
+							}),
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "New Signups") }),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.H2(gtx, fmt.Sprintf("+%d today (+%d 7d)", stats.NewToday, stats.NewWeek))
+									}),
+								)
+							}),
+						)
+					}),
+					layout.Rigid(layout.Spacer{Height: 8}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Avg / Total Usage") }),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.H2(gtx, fmt.Sprintf("%s / %s", fmtMins(stats.AvgActiveSeconds), fmtMins(stats.TotalActiveSeconds)))
+									}),
+								)
+							}),
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Bookmarks Active") }),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.H2(gtx, fmt.Sprintf("%d users", stats.SavedUsersCount))
+									}),
+								)
+							}),
+						)
+					}),
+				)
+			})
+		}),
+	}
+
+	if len(stats.Branches) > 0 {
+		children = append(children,
+			layout.Rigid(layout.Spacer{Height: 10}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+					rows := []layout.FlexChild{
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Top Branches") }),
+						layout.Rigid(layout.Spacer{Height: 6}.Layout),
+					}
+					for _, b := range stats.Branches {
+						b := b
+						rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return layout.Inset{Top: 2, Bottom: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.Body(gtx, b.Label) }),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, fmt.Sprintf("%d", b.Count), th.P.BrandSoft, th.P.BrandText) }),
+								)
+							})
+						}))
+					}
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+				})
+			}),
+		)
+	}
+
+	if len(stats.Colleges) > 0 {
+		children = append(children,
+			layout.Rigid(layout.Spacer{Height: 10}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+					rows := []layout.FlexChild{
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Top Colleges") }),
+						layout.Rigid(layout.Spacer{Height: 6}.Layout),
+					}
+					for _, c := range stats.Colleges {
+						c := c
+						rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return layout.Inset{Top: 2, Bottom: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.Body(gtx, c.Label) }),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, fmt.Sprintf("%d", c.Count), th.P.SuccessSoft, th.P.Success) }),
+								)
+							})
+						}))
+					}
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+				})
+			}),
+		)
+	}
+
+	if len(stats.TopUsers) > 0 {
+		children = append(children,
+			layout.Rigid(layout.Spacer{Height: 10}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+					rows := []layout.FlexChild{
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Most Active Students") }),
+						layout.Rigid(layout.Spacer{Height: 6}.Layout),
+					}
+					for _, tu := range stats.TopUsers {
+						tu := tu
+						rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return layout.Inset{Top: 3, Bottom: 3}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Body(gtx, tu.Name) }),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.Caption(gtx, fmt.Sprintf("%s · %d logins", tu.Branch, tu.LoginCount))
+											}),
+										)
+									}),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.Badge(gtx, fmtMins(tu.ActiveSeconds), th.P.Surface2, th.P.BrandText)
+									}),
+								)
+							})
+						}))
+					}
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+				})
+			}),
+		)
+	}
+
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }

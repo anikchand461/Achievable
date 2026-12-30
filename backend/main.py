@@ -454,14 +454,77 @@ def get_daily_active(
         # Include fallback counts from users' first_login_at, last_login_at, and
         # last_active_at for days before daily_active_users tracking was deployed.
         user_rows = conn.execute(
-            "SELECT email, first_login_at, last_active_at, last_login_at FROM users"
+            """
+            SELECT email, name, branch, college, university, verification_status,
+                   login_count, active_seconds, first_login_at, last_active_at, last_login_at
+            FROM users
+            """
         ).fetchall()
         total_users = len(user_rows)
+
+        today_str = today_date.strftime("%Y-%m-%d")
+        wau_cutoff = (today_date - timedelta(days=6)).strftime("%Y-%m-%d")
+        mau_cutoff = (today_date - timedelta(days=29)).strftime("%Y-%m-%d")
+
+        wau_emails: set[str] = set()
+        mau_emails: set[str] = set()
+        dau_30_rows = conn.execute(
+            "SELECT DISTINCT day, LOWER(email) AS email FROM daily_active_users WHERE day >= ?",
+            (mau_cutoff,),
+        ).fetchall()
+        for dr in dau_30_rows:
+            d_str = str(dr["day"])
+            em = str(dr["email"])
+            mau_emails.add(em)
+            if d_str >= wau_cutoff:
+                wau_emails.add(em)
+
+        new_today = 0
+        new_week = 0
+        total_active_secs = 0
+        branch_counts: dict[str, int] = {}
+        college_counts: dict[str, int] = {}
+        user_activity_list: list[dict] = []
+
         fallback_sets: dict[str, set[str]] = {}
         for u in user_rows:
             if u["last_active_at"] and str(u["last_active_at"]) >= five_min_ago:
                 active_now += 1
             email_lower = str(u["email"]).lower()
+            secs = int(u["active_seconds"] or 0)
+            total_active_secs += secs
+
+            br = (u["branch"] or "").strip()
+            if br:
+                branch_counts[br] = branch_counts.get(br, 0) + 1
+            col = (u["college"] or u["university"] or "").strip()
+            if col:
+                college_counts[col] = college_counts.get(col, 0) + 1
+
+            user_activity_list.append(
+                {
+                    "name": (u["name"] or email_lower.split("@")[0])[:40],
+                    "email": email_lower,
+                    "branch": br or "—",
+                    "loginCount": int(u["login_count"] or 0),
+                    "activeSeconds": secs,
+                }
+            )
+
+            first_raw = u["first_login_at"]
+            if first_raw:
+                try:
+                    fdt = datetime.fromisoformat(str(first_raw).replace("Z", "+00:00"))
+                    if fdt.tzinfo is None:
+                        fdt = fdt.replace(tzinfo=timezone.utc)
+                    f_ist = fdt.astimezone(_IST_TZ).strftime("%Y-%m-%d")
+                    if f_ist == today_str:
+                        new_today += 1
+                    if f_ist >= wau_cutoff:
+                        new_week += 1
+                except Exception:
+                    pass
+
             for ts_raw in (u["first_login_at"], u["last_login_at"], u["last_active_at"]):
                 if not ts_raw:
                     continue
@@ -470,6 +533,10 @@ def get_daily_active(
                     if dt.tzinfo is None:
                         dt = dt.replace(tzinfo=timezone.utc)
                     day_ist = dt.astimezone(_IST_TZ).strftime("%Y-%m-%d")
+                    if day_ist >= mau_cutoff:
+                        mau_emails.add(email_lower)
+                    if day_ist >= wau_cutoff:
+                        wau_emails.add(email_lower)
                     if start_str <= day_ist <= end_str:
                         fallback_sets.setdefault(day_ist, set()).add(email_lower)
                 except Exception:
@@ -477,6 +544,11 @@ def get_daily_active(
         for day_k, ems in fallback_sets.items():
             if len(ems) > counts.get(day_k, 0):
                 counts[day_k] = len(ems)
+
+        saved_row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM user_saved WHERE saved_slugs != '[]' OR saved_bookmarks != '[]'"
+        ).fetchone()
+        saved_users_count = int(saved_row["cnt"] or 0) if saved_row else 0
 
     series = []
     peak = 0
@@ -496,7 +568,19 @@ def get_daily_active(
             }
         )
 
-    today_str = today_date.strftime("%Y-%m-%d")
+    top_branches = [
+        {"label": k, "count": v}
+        for k, v in sorted(branch_counts.items(), key=lambda x: (-x[1], x[0]))[:8]
+    ]
+    top_colleges = [
+        {"label": k, "count": v}
+        for k, v in sorted(college_counts.items(), key=lambda x: (-x[1], x[0]))[:6]
+    ]
+    top_users = sorted(
+        user_activity_list,
+        key=lambda x: (-x["activeSeconds"], -x["loginCount"]),
+    )[:5]
+
     return {
         "days": series,
         "startDate": start_str,
@@ -506,6 +590,16 @@ def get_daily_active(
         "totalUsers": total_users,
         "activeNow": active_now,
         "peakCount": peak,
+        "wau": len(wau_emails),
+        "mau": len(mau_emails),
+        "newToday": new_today,
+        "newWeek": new_week,
+        "totalActiveSeconds": total_active_secs,
+        "avgActiveSeconds": (total_active_secs // total_users) if total_users > 0 else 0,
+        "savedUsersCount": saved_users_count,
+        "branches": top_branches,
+        "colleges": top_colleges,
+        "topUsers": top_users,
         "updatedAt": datetime.now(timezone.utc).isoformat(),
     }
 

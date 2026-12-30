@@ -283,7 +283,7 @@ func baseFontCollection() []font.FontFace {
 		col := append([]font.FontFace(nil), gofont.Collection()...)
 		if faces, err := opentype.ParseCollection(assets.GetEmojiFont()); err == nil && len(faces) > 0 {
 			for i := range faces {
-				faces[i].Font.Typeface = "Go"
+				faces[i].Font.Typeface = "NotoEmoji"
 			}
 			col = append(col, faces...)
 		}

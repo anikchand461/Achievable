@@ -31,6 +31,19 @@ interface DailyActivePoint {
   usageSeconds?: number;
 }
 
+interface DailyBreakdownItem {
+  label: string;
+  count: number;
+}
+
+interface TopActiveUser {
+  name: string;
+  email: string;
+  branch: string;
+  loginCount: number;
+  activeSeconds: number;
+}
+
 interface DailyActiveStats {
   days: DailyActivePoint[];
   todayCount: number;
@@ -38,6 +51,16 @@ interface DailyActiveStats {
   totalUsers?: number;
   activeNow: number;
   peakCount: number;
+  wau?: number;
+  mau?: number;
+  newToday?: number;
+  newWeek?: number;
+  totalActiveSeconds?: number;
+  avgActiveSeconds?: number;
+  savedUsersCount?: number;
+  branches?: DailyBreakdownItem[];
+  colleges?: DailyBreakdownItem[];
+  topUsers?: TopActiveUser[];
   updatedAt: string;
 }
 
@@ -484,6 +507,112 @@ export function AdminClient() {
                 </div>
               );
             })}
+          </div>
+
+          {/* Engagement KPIs */}
+          <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-4">
+            <div className="rounded-xl bg-surface-2 p-3">
+              <div className="text-[11px] text-muted-foreground">7d / 30d Users</div>
+              <div className="mt-1 font-mono text-base font-semibold">
+                {dailyStats.wau ?? 0} <span className="text-xs font-normal text-muted-foreground">/ {dailyStats.mau ?? 0}</span>
+              </div>
+            </div>
+            <div className="rounded-xl bg-surface-2 p-3">
+              <div className="text-[11px] text-muted-foreground">New Signups</div>
+              <div className="mt-1 font-mono text-base font-semibold text-emerald-500">
+                +{dailyStats.newToday ?? 0} today
+              </div>
+              <div className="text-[10px] text-muted-foreground">+{dailyStats.newWeek ?? 0} in 7 days</div>
+            </div>
+            <div className="rounded-xl bg-surface-2 p-3">
+              <div className="text-[11px] text-muted-foreground">Avg / Total Usage</div>
+              <div className="mt-1 font-mono text-base font-semibold">
+                {formatDuration(dailyStats.avgActiveSeconds)}
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                {formatDuration(dailyStats.totalActiveSeconds)} all-time
+              </div>
+            </div>
+            <div className="rounded-xl bg-surface-2 p-3">
+              <div className="text-[11px] text-muted-foreground">Using Bookmarks</div>
+              <div className="mt-1 font-mono text-base font-semibold text-brand-text">
+                {dailyStats.savedUsersCount ?? 0} users
+              </div>
+            </div>
+          </div>
+
+          {/* Breakdowns: Branches, Colleges, Top Active Users */}
+          <div className="grid gap-4 pt-2 lg:grid-cols-3">
+            <div className="rounded-xl bg-surface-2 p-4 space-y-2.5">
+              <div className="text-xs font-semibold text-foreground">Top Branches</div>
+              {(dailyStats.branches ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">No branch data yet.</p>
+              ) : (
+                (dailyStats.branches ?? []).map((b) => {
+                  const maxB = Math.max(1, dailyStats.branches?.[0]?.count ?? 1);
+                  return (
+                    <div key={b.label} className="space-y-1">
+                      <div className="flex justify-between text-[11px]">
+                        <span className="font-medium text-foreground">{b.label}</span>
+                        <span className="font-mono text-muted-foreground">{b.count}</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-background">
+                        <div
+                          style={{ width: `${Math.round((b.count / maxB) * 100)}%` }}
+                          className="h-full rounded-full bg-indigo-500"
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="rounded-xl bg-surface-2 p-4 space-y-2.5">
+              <div className="text-xs font-semibold text-foreground">Top Colleges</div>
+              {(dailyStats.colleges ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">No college data yet.</p>
+              ) : (
+                (dailyStats.colleges ?? []).map((c) => {
+                  const maxC = Math.max(1, dailyStats.colleges?.[0]?.count ?? 1);
+                  return (
+                    <div key={c.label} className="space-y-1">
+                      <div className="flex justify-between gap-2 text-[11px]">
+                        <span className="truncate font-medium text-foreground">{c.label}</span>
+                        <span className="shrink-0 font-mono text-muted-foreground">{c.count}</span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-background">
+                        <div
+                          style={{ width: `${Math.round((c.count / maxC) * 100)}%` }}
+                          className="h-full rounded-full bg-emerald-500"
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="rounded-xl bg-surface-2 p-4 space-y-2.5">
+              <div className="text-xs font-semibold text-foreground">Most Active Students</div>
+              {(dailyStats.topUsers ?? []).length === 0 ? (
+                <p className="text-xs text-muted-foreground">No activity yet.</p>
+              ) : (
+                (dailyStats.topUsers ?? []).map((tu) => (
+                  <div key={tu.email} className="flex items-center justify-between gap-2 text-[11px]">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-foreground">{tu.name}</div>
+                      <div className="truncate text-[10px] text-muted-foreground">
+                        {tu.branch} · {tu.loginCount} logins
+                      </div>
+                    </div>
+                    <span className="shrink-0 font-mono font-semibold text-brand-text">
+                      {formatDuration(tu.activeSeconds)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </section>
       )}

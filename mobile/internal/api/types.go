@@ -227,13 +227,38 @@ type DailyActivePoint struct {
 	UsageSeconds int    `json:"usageSeconds"`
 }
 
+// DailyBreakdownItem represents a branch or college count in DailyActiveResponse.
+type DailyBreakdownItem struct {
+	Label string `json:"label"`
+	Count int    `json:"count"`
+}
+
+// TopActiveUser represents a top engaged user in DailyActiveResponse.
+type TopActiveUser struct {
+	Name          string `json:"name"`
+	Email         string `json:"email"`
+	Branch        string `json:"branch"`
+	LoginCount    int    `json:"loginCount"`
+	ActiveSeconds int    `json:"activeSeconds"`
+}
+
 // DailyActiveResponse represents GET /api/admin/daily-active.
 type DailyActiveResponse struct {
-	Days              []DailyActivePoint `json:"days"`
-	TodayCount        int                `json:"todayCount"`
-	TodayUsageSeconds int                `json:"todayUsageSeconds"`
-	TotalUsers        int                `json:"totalUsers"`
-	ActiveNow         int                `json:"activeNow"`
-	PeakCount         int                `json:"peakCount"`
-	UpdatedAt         string             `json:"updatedAt"`
+	Days               []DailyActivePoint   `json:"days"`
+	TodayCount         int                  `json:"todayCount"`
+	TodayUsageSeconds  int                  `json:"todayUsageSeconds"`
+	TotalUsers         int                  `json:"totalUsers"`
+	ActiveNow          int                  `json:"activeNow"`
+	PeakCount          int                  `json:"peakCount"`
+	WAU                int                  `json:"wau"`
+	MAU                int                  `json:"mau"`
+	NewToday           int                  `json:"newToday"`
+	NewWeek            int                  `json:"newWeek"`
+	TotalActiveSeconds int                  `json:"totalActiveSeconds"`
+	AvgActiveSeconds   int                  `json:"avgActiveSeconds"`
+	SavedUsersCount    int                  `json:"savedUsersCount"`
+	Branches           []DailyBreakdownItem `json:"branches"`
+	Colleges           []DailyBreakdownItem `json:"colleges"`
+	TopUsers           []TopActiveUser      `json:"topUsers"`
+	UpdatedAt          string               `json:"updatedAt"`
 }

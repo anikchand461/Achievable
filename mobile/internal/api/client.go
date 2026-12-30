@@ -311,6 +311,15 @@ func (c *Client) GetDailyActive(days int) (*DailyActiveResponse, error) {
 	return &res, nil
 }
 
+func (c *Client) GetDailyActiveRange(start, end string) (*DailyActiveResponse, error) {
+	var res DailyActiveResponse
+	path := fmt.Sprintf("/api/admin/daily-active?start=%s&end=%s", start, end)
+	if err := c.doJSON(http.MethodGet, path, nil, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *Client) VerifyStudent(req VerifyRequest) (*UserRecord, error) {
 	var res struct {
 		User *UserRecord `json:"user"`
