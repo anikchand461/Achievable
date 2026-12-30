@@ -11,6 +11,7 @@ interface DbPyqRow {
   semester: number;
   years: string;
   url: string;
+  college: string | null;
   resource_slug: string | null;
   updated_at: string;
 }
@@ -24,6 +25,7 @@ function mapRow(row: DbPyqRow): PyqPaper {
     semester: row.semester,
     years: row.years,
     url: row.url,
+    college: row.college ?? undefined,
     resourceSlug: row.resource_slug ?? undefined,
     updatedAt: row.updated_at,
   };
@@ -73,8 +75,8 @@ export async function insertPyqs(items: PyqPaper[]): Promise<void> {
     const sql = getSql();
     for (const p of items) {
       await sql`
-        insert into achievable_pyqs (id, code, subject, branch, semester, years, url, resource_slug, updated_at)
-        values (${p.id}, ${p.code}, ${p.subject}, ${p.branch}, ${p.semester}, ${p.years}, ${p.url}, ${p.resourceSlug ?? null}, ${p.updatedAt})
+        insert into achievable_pyqs (id, code, subject, branch, semester, years, url, college, resource_slug, updated_at)
+        values (${p.id}, ${p.code}, ${p.subject}, ${p.branch}, ${p.semester}, ${p.years}, ${p.url}, ${p.college ?? null}, ${p.resourceSlug ?? null}, ${p.updatedAt})
         on conflict (id) do nothing
       `;
     }

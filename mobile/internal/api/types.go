@@ -75,6 +75,7 @@ type PyqPaper struct {
 	Semester    int    `json:"semester"`
 	Years       string `json:"years"`
 	URL         string `json:"url"`
+	College     string `json:"college,omitempty"`
 	Status      string `json:"status,omitempty"`
 	SubmittedBy string `json:"submittedBy,omitempty"`
 	UpdatedAt   string `json:"updatedAt"`
@@ -104,6 +105,7 @@ type CreatePyqRequest struct {
 	Branch   string `json:"branch"`
 	Semester int    `json:"semester"`
 	Years    string `json:"years"`
+	College  string `json:"college,omitempty"`
 }
 
 // CreatePyqResponse represents POST /api/pyqs for manual PYQ entry.

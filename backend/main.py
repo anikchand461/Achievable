@@ -34,7 +34,7 @@ from config import (
     is_owner_email,
     is_protected_admin_email,
 )
-from db import close_pool, get_connection, init_db
+from db import DATABASE_URL, close_pool, get_connection, init_db
 
 
 @asynccontextmanager
@@ -119,6 +119,7 @@ def _row_to_pyq(row) -> dict:
         "semester": row["semester"],
         "years": row["years"],
         "url": safe_url,
+        "college": row["college"] if "college" in keys and row["college"] else None,
         "status": (row["status"] if "status" in keys and row["status"] else "approved"),
         "submittedBy": row["submitted_by"] if "submitted_by" in keys else None,
         "updatedAt": row["updated_at"],
@@ -162,6 +163,7 @@ class PyqRequest(BaseModel):
     branch: str = "CSE"
     semester: int = 1
     years: str = "2025"
+    college: str | None = None
 
 
 class UpdatePyqStatusRequest(BaseModel):
@@ -708,8 +710,8 @@ async def create_or_sync_pyq(
             with get_connection() as conn:
                 conn.executemany(
                     """
-                    INSERT INTO pyqs (id, code, subject, branch, semester, years, url, status, submitted_by, updated_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 'approved', ?, ?)
+                    INSERT INTO pyqs (id, code, subject, branch, semester, years, url, college, status, submitted_by, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, 'HIT Haldia', 'approved', ?, ?)
                     ON CONFLICT (id) DO NOTHING
                     """,
                     [
@@ -749,6 +751,7 @@ async def create_or_sync_pyq(
     code = (payload.code or "").strip()[:30]
     subject = (payload.subject or "").strip()[:160]
     url = (payload.url or "").strip()[:500]
+    college = (payload.college or "").strip()[:120] or None
     if not code or not subject or not url:
         raise HTTPException(status_code=400, detail="Subject code, name, and URL are required.")
     if not _is_safe_http_url(url):
@@ -763,8 +766,8 @@ async def create_or_sync_pyq(
     with get_connection() as conn:
         conn.execute(
             """
-            INSERT INTO pyqs (id, code, subject, branch, semester, years, url, status, submitted_by, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO pyqs (id, code, subject, branch, semester, years, url, college, status, submitted_by, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 paper_id,
@@ -774,6 +777,7 @@ async def create_or_sync_pyq(
                 payload.semester,
                 payload.years.strip() or "2025",
                 url,
+                college,
                 initial_status,
                 current_user["email"],
                 today,
@@ -1881,3 +1885,99 @@ def put_saved(payload: SavedPayload, user: dict = Depends(require_user)):
                 (email, slugs_json, bookmarks_json, now),
             )
     return {"savedSlugs": slugs, "savedBookmarks": bookmarks, "updatedAt": now}
+
+
+# ---------- Fuzzy & Full-Text Search (Postgres pg_trgm + FTS) ----------
+
+
+@app.get("/api/search")
+def search_archive(
+    q: str = Query(default="", max_length=120),
+    limit: int = Query(default=25, ge=1, le=100),
+    _: dict = Depends(require_user),
+):
+    query = q.strip()
+    if not query:
+        return {"pyqs": [], "submissions": []}
+
+    like_pat = f"%{query.lower()}%"
+    with get_connection() as conn:
+        if DATABASE_URL:
+            try:
+                pyq_rows = conn.execute(
+                    """
+                    SELECT *,
+                        GREATEST(
+                            similarity(LOWER(COALESCE(code, '') || ' ' || COALESCE(subject, '') || ' ' || COALESCE(college, '')), LOWER(?)),
+                            ts_rank(
+                                to_tsvector('english', COALESCE(code, '') || ' ' || COALESCE(subject, '') || ' ' || COALESCE(college, '') || ' ' || COALESCE(branch, '')),
+                                plainto_tsquery('english', ?)
+                            )
+                        ) AS rank_score
+                    FROM pyqs
+                    WHERE COALESCE(status, 'approved') = 'approved'
+                      AND (
+                          LOWER(COALESCE(code, '') || ' ' || COALESCE(subject, '') || ' ' || COALESCE(college, '') || ' ' || COALESCE(branch, '')) LIKE ?
+                          OR LOWER(COALESCE(code, '') || ' ' || COALESCE(subject, '') || ' ' || COALESCE(college, '')) % LOWER(?)
+                          OR to_tsvector('english', COALESCE(code, '') || ' ' || COALESCE(subject, '') || ' ' || COALESCE(college, '') || ' ' || COALESCE(branch, '')) @@ plainto_tsquery('english', ?)
+                      )
+                    ORDER BY rank_score DESC, updated_at DESC
+                    LIMIT ?
+                    """,
+                    (query, query, like_pat, query, query, limit),
+                ).fetchall()
+                sub_rows = conn.execute(
+                    """
+                    SELECT *,
+                        GREATEST(
+                            similarity(LOWER(COALESCE(title, '') || ' ' || COALESCE(note, '') || ' ' || COALESCE(shelf, '')), LOWER(?)),
+                            ts_rank(
+                                to_tsvector('english', COALESCE(title, '') || ' ' || COALESCE(note, '') || ' ' || COALESCE(shelf, '')),
+                                plainto_tsquery('english', ?)
+                            )
+                        ) AS rank_score
+                    FROM submissions
+                    WHERE status = 'approved'
+                      AND (
+                          LOWER(COALESCE(title, '') || ' ' || COALESCE(note, '') || ' ' || COALESCE(shelf, '')) LIKE ?
+                          OR LOWER(COALESCE(title, '') || ' ' || COALESCE(note, '') || ' ' || COALESCE(shelf, '')) % LOWER(?)
+                          OR to_tsvector('english', COALESCE(title, '') || ' ' || COALESCE(note, '') || ' ' || COALESCE(shelf, '')) @@ plainto_tsquery('english', ?)
+                      )
+                    ORDER BY rank_score DESC, created_at DESC
+                    LIMIT ?
+                    """,
+                    (query, query, like_pat, query, query, limit),
+                ).fetchall()
+                return {
+                    "engine": "postgres_trgm_fts",
+                    "pyqs": [_row_to_pyq(r) for r in pyq_rows],
+                    "submissions": [_row_to_submission(r) for r in sub_rows],
+                }
+            except Exception:
+                pass
+
+        pyq_rows = conn.execute(
+            """
+            SELECT * FROM pyqs
+            WHERE COALESCE(status, 'approved') = 'approved'
+              AND LOWER(COALESCE(code, '') || ' ' || COALESCE(subject, '') || ' ' || COALESCE(college, '') || ' ' || COALESCE(branch, '')) LIKE ?
+            ORDER BY updated_at DESC
+            LIMIT ?
+            """,
+            (like_pat, limit),
+        ).fetchall()
+        sub_rows = conn.execute(
+            """
+            SELECT * FROM submissions
+            WHERE status = 'approved'
+              AND LOWER(COALESCE(title, '') || ' ' || COALESCE(note, '') || ' ' || COALESCE(shelf, '')) LIKE ?
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (like_pat, limit),
+        ).fetchall()
+    return {
+        "engine": "sqlite_like",
+        "pyqs": [_row_to_pyq(r) for r in pyq_rows],
+        "submissions": [_row_to_submission(r) for r in sub_rows],
+    }

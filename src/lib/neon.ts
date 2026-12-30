@@ -57,9 +57,13 @@ export async function ensureNeonSchema(): Promise<void> {
           semester integer not null,
           years text not null,
           url text not null,
+          college text,
           resource_slug text,
           updated_at text not null
         )
+      `;
+      await sql`
+        alter table achievable_pyqs add column if not exists college text
       `;
     })().catch((err) => {
       schemaReadyPromise = null;

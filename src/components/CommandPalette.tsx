@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { RESOURCES } from "@/data/resources";
 import { SHELVES } from "@/data/shelves";
+import { fuzzyScore } from "@/lib/fuzzy";
 import { HACKATHONS } from "@/data/events";
 import { HIT_PYQS, MAKAUT_PYQS } from "@/data/makaut";
 import type { ExternalSearchResult } from "@/app/search-api/route";
@@ -125,16 +126,17 @@ export function CommandPalette({
   }, []);
 
   const siteResults = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return allSiteItems.slice(0, 6);
     return allSiteItems
-      .filter(
-        (item) =>
-          item.title.toLowerCase().includes(q) ||
-          item.subtitle.toLowerCase().includes(q) ||
-          item.kind.toLowerCase().includes(q)
-      )
-      .slice(0, 7);
+      .map((item) => ({
+        item,
+        score: fuzzyScore(q, [item.title, item.subtitle, item.kind]),
+      }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 7)
+      .map((entry) => entry.item);
   }, [allSiteItems, query]);
 
   useEffect(() => {

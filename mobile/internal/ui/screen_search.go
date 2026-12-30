@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -48,6 +49,7 @@ type searchResult struct {
 	Subtitle    string
 	ThumbKey    string
 	RemoteThumb string
+	score       int
 	onTap       func()
 }
 
@@ -61,12 +63,14 @@ func NewSearchScreen(a *App) *SearchScreen {
 
 func (s *SearchScreen) collectResults(q string) []searchResult {
 	cat := searchCats[s.catIdx]
+	lastScore := 1
 	match := func(fields ...string) bool {
 		if q == "" {
+			lastScore = 1
 			return true
 		}
-		hay := strings.ToLower(strings.Join(fields, " "))
-		return strings.Contains(hay, q)
+		lastScore = fuzzyScore(q, fields...)
+		return lastScore > 0
 	}
 
 	var out []searchResult
@@ -76,7 +80,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, r := range s.app.explore.combinedResources() {
 			res := r
 			if match(res.Title, res.Summary, res.Domain, res.Shelf, res.Type, strings.Join(res.Tags, " ")) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Resources",
 					Badge:    fmt.Sprintf("%s · %s · %d/9", data.ShelfName(res.Shelf), res.Type, res.Score),
 					Title:    res.Title,
@@ -89,7 +93,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, sh := range data.Shelves {
 			shelf := sh
 			if match(shelf.Name, shelf.Description, shelf.Group, shelf.Slug) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Resources",
 					Badge:    "Shelf · " + shelf.Group,
 					Title:    shelf.Name,
@@ -112,7 +116,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, it := range data.LibraryItems {
 			item := it
 			if match(item.Title, item.Category, item.Provider, item.Summary) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Library",
 					Badge:    item.Category + " · " + item.Provider,
 					Title:    item.Title,
@@ -125,7 +129,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, cb := range data.ContributorBooks {
 			book := cb
 			if match(book.Title, book.Filename, book.Category, book.Contributor) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Library",
 					Badge:    "PDF · " + book.Category,
 					Title:    book.Title,
@@ -144,7 +148,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, cs := range data.CheatSheets {
 			sheet := cs
 			if match(sheet.Title, sheet.Category, sheet.Summary, strings.Join(sheet.Snippets, " ")) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Cheat Sheets",
 					Badge:    "Cheat Sheet · " + sheet.Category,
 					Title:    sheet.Title,
@@ -161,7 +165,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, f := range data.FacultyDirectory {
 			fac := f
 			if match(fac.Institute, fac.Department, fac.Focus) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Research",
 					Badge:    "Faculty Directory",
 					Title:    fac.Institute + " — " + fac.Department,
@@ -173,7 +177,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, d := range data.DrdoLabs {
 			lab := d
 			if match(lab.Code, lab.Name, lab.City, lab.Domain) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Research",
 					Badge:    "DRDO · " + lab.Code + " · " + lab.City,
 					Title:    lab.Name,
@@ -211,7 +215,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, ap := range appPages {
 			item := ap
 			if match(item.badge, item.title, item.sub) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Tools & Perks",
 					Badge:    item.badge,
 					Title:    item.title,
@@ -224,7 +228,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, lp := range data.LearningPaths {
 			path := lp
 			if match(path.Title, path.Subtitle, path.Audience) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Tools & Perks",
 					Badge:    "Learning Path · " + path.Duration,
 					Title:    path.Title,
@@ -247,7 +251,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, h := range hacks {
 			hack := h
 			if match(hack.Title, hack.Organizer, hack.Location, hack.Region, hack.Source, strings.Join(hack.Tags, " ")) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Tools & Perks",
 					Badge:    "Hackathon · " + hack.Region,
 					Title:    hack.Title,
@@ -260,7 +264,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, dl := range data.StudentDeals {
 			deal := dl
 			if match(deal.Title, deal.Provider, deal.Category, deal.Badge, deal.Summary) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Tools & Perks",
 					Badge:    "Student Deal · " + deal.Provider,
 					Title:    deal.Title,
@@ -273,7 +277,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		for _, pr := range data.Programs {
 			prog := pr
 			if match(prog.Title, prog.Organizer, prog.Stipend, prog.Description) {
-				out = append(out, searchResult{
+				out = append(out, searchResult{score: lastScore,
 					Category: "Tools & Perks",
 					Badge:    "Open Source · " + prog.Organizer,
 					Title:    prog.Title,
@@ -284,6 +288,11 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 		}
 	}
 
+	if q != "" {
+		sort.SliceStable(out, func(i, j int) bool {
+			return out[i].score > out[j].score
+		})
+	}
 	return out
 }
 

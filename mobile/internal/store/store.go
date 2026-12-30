@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -35,6 +36,7 @@ type AppState struct {
 	SavedBookmarks    []SavedBookmark `json:"savedBookmarks,omitempty"`
 	PathStepsDone     []string  `json:"pathStepsDone,omitempty"`
 	ResearchStepsDone []string  `json:"researchStepsDone,omitempty"`
+	CustomPyqColleges []string  `json:"customPyqColleges,omitempty"`
 	CgpaRows          []CgpaRow `json:"cgpaRows"`
 
 	// Stale-while-revalidate offline cache
@@ -404,5 +406,26 @@ func (s *Store) SetCgpaRows(rows []CgpaRow) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.state.CgpaRows = append([]CgpaRow(nil), rows...)
+	s.saveLocked()
+}
+
+// AddCustomPyqCollege persists a user-entered college name for future PYQ submissions.
+func (s *Store) AddCustomPyqCollege(name string) {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" {
+		return
+	}
+	lower := strings.ToLower(trimmed)
+	if lower == "hit haldia" || lower == "makaut" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, existing := range s.state.CustomPyqColleges {
+		if strings.ToLower(existing) == lower {
+			return
+		}
+	}
+	s.state.CustomPyqColleges = append(s.state.CustomPyqColleges, trimmed)
 	s.saveLocked()
 }

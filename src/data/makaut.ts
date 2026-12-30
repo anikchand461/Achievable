@@ -14,6 +14,7 @@ export interface PyqPaper {
   resourceSlug?: string;
   updatedAt: string;
   scope?: "hit" | "makaut";
+  college?: string;
 }
 
 export interface DepartmentHub {

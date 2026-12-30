@@ -31,6 +31,7 @@ import {
   PyqPaper,
 } from "@/data/makaut";
 import { getResourceBySlug } from "@/data/resources";
+import { fuzzyScore } from "@/lib/fuzzy";
 
 type GroupByMode = "subject" | "semester" | "year" | "flat";
 type ScopeMode = "hit" | "makaut";
@@ -68,8 +69,14 @@ function matchesYearFilter(yearsText: string, targetYear: string): boolean {
   return false;
 }
 
+const DEFAULT_PYQ_COLLEGES = ["HIT Haldia", "MAKAUT"] as const;
+const CUSTOM_COLLEGES_STORAGE_KEY = "achievable.customPyqColleges";
+
 function inferScope(paper: PyqPaper): "hit" | "makaut" {
   if (paper.scope) return paper.scope;
+  if (paper.college && paper.college.toLowerCase().includes("makaut")) {
+    return "makaut";
+  }
   if (
     paper.id.startsWith("makaut-") ||
     paper.url.includes("makaut.com") ||
@@ -141,9 +148,48 @@ export function PyqExplorer({
   const [code, setCode] = useState("");
   const [subject, setSubject] = useState("");
   const [url, setUrl] = useState("");
-  const [newBranch, setNewBranch] = useState<HitBranch>("CSE");
-  const [newSem, setNewSem] = useState(5);
-  const [years, setYears] = useState("2021 – 2025");
+  const [newBranch, setNewBranch] = useState<HitBranch | "Common">("CSE");
+  const [newSem, setNewSem] = useState<number | "">("");
+  const [years, setYears] = useState("");
+  const [addError, setAddError] = useState("");
+  const [collegeOption, setCollegeOption] = useState<string>(
+    effectiveDefaultScope === "makaut" ? "MAKAUT" : "HIT Haldia"
+  );
+  const [customCollege, setCustomCollege] = useState("");
+  const [savedCustomColleges, setSavedCustomColleges] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(CUSTOM_COLLEGES_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setSavedCustomColleges(
+            parsed.filter((item): item is string => typeof item === "string" && item.trim() !== "")
+          );
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const collegeOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    const pushUnique = (name?: string) => {
+      const trimmed = (name ?? "").trim();
+      if (!trimmed) return;
+      const key = trimmed.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push(trimmed);
+    };
+    for (const c of DEFAULT_PYQ_COLLEGES) pushUnique(c);
+    for (const c of savedCustomColleges) pushUnique(c);
+    for (const p of papers) pushUnique(p.college);
+    return list;
+  }, [savedCustomColleges, papers]);
 
   useEffect(() => {
     fetch("/api/pyqs")
@@ -213,8 +259,8 @@ export function PyqExplorer({
   }, [papers, scope, branch, semester, yearFilter, hiddenPyqIds]);
 
   const filtered = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return papers.filter((p) => {
+    const q = searchQuery.trim();
+    const matches = papers.filter((p) => {
       if (hiddenPyqIds.has(p.id)) return false;
       if (inferScope(p) !== scope) return false;
       if (branch !== "All" && p.branch !== branch && p.branch !== "Common") {
@@ -223,13 +269,24 @@ export function PyqExplorer({
       if (semester !== "All" && p.semester !== semester) return false;
       if (!matchesYearFilter(p.years, yearFilter)) return false;
       if (subjectFilter !== "All" && p.subject !== subjectFilter) return false;
-      if (q) {
-        const hay =
-          `${p.subject} ${p.code} ${p.branch} ${p.years} sem ${p.semester} semester ${p.semester} s${p.semester}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       return true;
     });
+    if (!q) return matches;
+    return matches
+      .map((p) => ({
+        paper: p,
+        score: fuzzyScore(q, [
+          p.code,
+          p.subject,
+          p.college ?? "",
+          p.branch,
+          p.years,
+          `sem ${p.semester} semester ${p.semester} s${p.semester}`,
+        ]),
+      }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((entry) => entry.paper);
   }, [papers, scope, branch, semester, yearFilter, subjectFilter, searchQuery, hiddenPyqIds]);
 
   const grouped = useMemo(() => {
@@ -372,17 +429,86 @@ export function PyqExplorer({
 
   const handleAdd = async (e: FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || !subject.trim() || !url.trim()) return;
+    setAddError("");
+
+    const trimmedCode = code.trim();
+    const trimmedSubject = subject.trim();
+    const trimmedUrl = url.trim();
+    const trimmedYears = years.trim();
+    const resolvedCollege =
+      collegeOption === "__other__" ? customCollege.trim() : collegeOption.trim();
+
+    if (resolvedCollege.length < 2) {
+      setAddError("Please enter a valid college / university name.");
+      return;
+    }
+    if (trimmedCode.length < 2 || trimmedCode.length > 30) {
+      setAddError("Invalid paper code: enter 2–30 characters (e.g. PCC-CS502).");
+      return;
+    }
+    if (trimmedSubject.length < 2 || trimmedSubject.length > 160) {
+      setAddError("Invalid subject name: enter 2–160 characters.");
+      return;
+    }
+    let validUrl = false;
+    try {
+      const parsed = new URL(trimmedUrl);
+      validUrl =
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        parsed.hostname.includes(".");
+    } catch {
+      validUrl = false;
+    }
+    if (!validUrl) {
+      setAddError("Invalid URL: enter a valid http:// or https:// link.");
+      return;
+    }
+    if (
+      newSem === "" ||
+      !Number.isInteger(newSem) ||
+      newSem < 1 ||
+      newSem > 8
+    ) {
+      setAddError("Invalid semester: please select Semester 1 to 8.");
+      return;
+    }
+    if (!/^(?:19\d{2}|20\d{2})(?:\s*[-–]\s*(?:19\d{2}|20\d{2}))?$/.test(trimmedYears)) {
+      setAddError("Invalid year: use YYYY or YYYY-YYYY (e.g. 2021-2022).");
+      return;
+    }
+
+    const isDefault = DEFAULT_PYQ_COLLEGES.some(
+      (c) => c.toLowerCase() === resolvedCollege.toLowerCase()
+    );
+    if (!isDefault) {
+      setSavedCustomColleges((prev) => {
+        const exists = prev.some(
+          (c) => c.toLowerCase() === resolvedCollege.toLowerCase()
+        );
+        const next = exists ? prev : [...prev, resolvedCollege];
+        try {
+          window.localStorage.setItem(
+            CUSTOM_COLLEGES_STORAGE_KEY,
+            JSON.stringify(next)
+          );
+        } catch {
+          // ignore storage errors
+        }
+        return next;
+      });
+    }
+
     const res = await fetch("/api/pyqs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        code,
-        subject,
-        url,
+        code: trimmedCode,
+        subject: trimmedSubject,
+        url: trimmedUrl,
         branch: newBranch,
         semester: newSem,
-        years,
+        years: trimmedYears,
+        college: resolvedCollege,
       }),
     });
     const data = await res.json().catch(() => ({}));
@@ -394,7 +520,10 @@ export function PyqExplorer({
       } else {
         const addedPaper: PyqPaper = {
           ...data.paper,
-          scope: data.paper.scope ?? (scope === "makaut" ? "makaut" : "hit"),
+          college: data.paper.college ?? resolvedCollege,
+          scope:
+            data.paper.scope ??
+            (resolvedCollege.toLowerCase().includes("makaut") ? "makaut" : "hit"),
         };
         setPapers((prev) => [addedPaper, ...prev]);
         setSyncMessage("PYQ paper added to the archive.");
@@ -402,9 +531,14 @@ export function PyqExplorer({
       setCode("");
       setSubject("");
       setUrl("");
+      setNewSem("");
+      setYears("");
+      setAddError("");
+      setCollegeOption(resolvedCollege);
+      setCustomCollege("");
       setShowAdd(false);
     } else {
-      setSyncMessage(data.detail ?? "Could not add PYQ paper.");
+      setAddError(data.detail ?? data.error ?? "Could not add PYQ paper.");
     }
   };
 
@@ -669,25 +803,23 @@ export function PyqExplorer({
 
       {showAdd && (
         <form
+          noValidate
           onSubmit={handleAdd}
           className="grid grid-cols-1 gap-3 rounded-2xl bg-surface-2 p-4 sm:grid-cols-2 lg:grid-cols-3"
         >
           <input
-            required
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="Code (e.g. PCC-CS502)"
             className="h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
           />
           <input
-            required
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
             placeholder="Subject name"
             className="h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
           />
           <input
-            required
             type="url"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -696,7 +828,7 @@ export function PyqExplorer({
           />
           <select
             value={newBranch}
-            onChange={(e) => setNewBranch(e.target.value as HitBranch)}
+            onChange={(e) => setNewBranch(e.target.value as HitBranch | "Common")}
             className="h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
           >
             {HIT_BRANCHES.map((b) => (
@@ -704,23 +836,52 @@ export function PyqExplorer({
                 {b}
               </option>
             ))}
+            <option value="Common">Common</option>
           </select>
           <select
+            required
             value={newSem}
-            onChange={(e) => setNewSem(Number(e.target.value))}
-            className="h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
+            onChange={(e) => setNewSem(e.target.value ? Number(e.target.value) : "")}
+            className={`h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)] ${
+              newSem === "" ? "text-muted-foreground" : ""
+            }`}
           >
+            <option value="" disabled>
+              Semester
+            </option>
             {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
               <option key={s} value={s}>
                 Semester {s}
               </option>
             ))}
           </select>
+          <select
+            value={collegeOption}
+            onChange={(e) => setCollegeOption(e.target.value)}
+            aria-label="College or university"
+            className="h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
+          >
+            {collegeOptions.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+            <option value="__other__">Other (specify)...</option>
+          </select>
+          {collegeOption === "__other__" && (
+            <input
+              required
+              value={customCollege}
+              onChange={(e) => setCustomCollege(e.target.value)}
+              placeholder="Enter college / university name"
+              className="h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
+            />
+          )}
           <div className="flex gap-2">
             <input
               value={years}
               onChange={(e) => setYears(e.target.value)}
-              placeholder="Years"
+              placeholder="Year (e.g. 2021-2022)"
               className="h-9 flex-1 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
             />
             <button
@@ -730,6 +891,11 @@ export function PyqExplorer({
               Save
             </button>
           </div>
+          {addError && (
+            <div className="sm:col-span-2 lg:col-span-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+              {addError}
+            </div>
+          )}
         </form>
       )}
 

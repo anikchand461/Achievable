@@ -154,6 +154,7 @@ func (e *ExploreScreen) filtered() []data.Resource {
 	}
 
 	var out []data.Resource
+	scores := make(map[string]int)
 	for _, r := range e.combinedResources() {
 		if e.selectedShelf != "all" && r.Shelf != e.selectedShelf {
 			continue
@@ -168,10 +169,11 @@ func (e *ExploreScreen) filtered() []data.Resource {
 			continue
 		}
 		if q != "" {
-			hay := strings.ToLower(r.Title + " " + r.Summary + " " + r.Domain + " " + strings.Join(r.Tags, " "))
-			if !strings.Contains(hay, q) {
+			sc := fuzzyScore(q, r.Title, r.Domain, strings.Join(r.Tags, " "), r.Summary)
+			if sc == 0 {
 				continue
 			}
+			scores[r.Slug] = sc
 		}
 		out = append(out, r)
 	}
@@ -183,6 +185,9 @@ func (e *ExploreScreen) filtered() []data.Resource {
 		sort.Slice(out, func(i, j int) bool { return out[i].Title < out[j].Title })
 	default:
 		sort.Slice(out, func(i, j int) bool {
+			if q != "" && scores[out[i].Slug] != scores[out[j].Slug] {
+				return scores[out[i].Slug] > scores[out[j].Slug]
+			}
 			if out[i].Score != out[j].Score {
 				return out[i].Score > out[j].Score
 			}

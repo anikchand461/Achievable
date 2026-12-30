@@ -197,6 +197,7 @@ export async function POST(request: Request) {
     const branch = (body.branch ?? "CSE") as PyqPaper["branch"];
     const semester = Number(body.semester ?? 1);
     const years = String(body.years ?? "2025").trim();
+    const college = String(body.college ?? "").trim().slice(0, 120) || undefined;
 
     if (!code || !subject || !url) {
       return NextResponse.json(
@@ -213,6 +214,7 @@ export async function POST(request: Request) {
       semester,
       years,
       url,
+      college,
       updatedAt: new Date().toISOString().slice(0, 10),
     };
 

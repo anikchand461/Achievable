@@ -179,6 +179,7 @@ _SCHEMA_STATEMENTS = (
         semester INTEGER NOT NULL,
         years TEXT NOT NULL,
         url TEXT NOT NULL,
+        college TEXT,
         status TEXT NOT NULL DEFAULT 'approved',
         submitted_by TEXT,
         updated_at TEXT NOT NULL
@@ -236,6 +237,7 @@ def init_db() -> None:
                 "ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'approved'"
             )
             conn.execute("ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS submitted_by TEXT")
+            conn.execute("ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS college TEXT")
         else:
             existing_cols = {
                 row["name"]
@@ -265,6 +267,8 @@ def init_db() -> None:
                 )
             if "submitted_by" not in pyq_cols:
                 conn.execute("ALTER TABLE pyqs ADD COLUMN submitted_by TEXT")
+            if "college" not in pyq_cols:
+                conn.execute("ALTER TABLE pyqs ADD COLUMN college TEXT")
 
         conn.execute("DROP INDEX IF EXISTS idx_users_roll_number_unique")
 
@@ -277,6 +281,24 @@ def init_db() -> None:
                 WHERE roll_number IS NOT NULL AND roll_number != ''
                 """
             )
+            if DATABASE_URL:
+                idx_conn.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
+                idx_conn.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_pyqs_search_trgm
+                    ON pyqs USING gin (
+                        (LOWER(COALESCE(code, '') || ' ' || COALESCE(subject, '') || ' ' || COALESCE(college, ''))) gin_trgm_ops
+                    )
+                    """
+                )
+                idx_conn.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_submissions_search_trgm
+                    ON submissions USING gin (
+                        (LOWER(COALESCE(title, '') || ' ' || COALESCE(note, '') || ' ' || COALESCE(shelf, ''))) gin_trgm_ops
+                    )
+                    """
+                )
     except Exception:
         pass
 
