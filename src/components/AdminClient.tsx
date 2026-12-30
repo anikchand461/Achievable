@@ -541,58 +541,8 @@ export function AdminClient() {
             </div>
           </div>
 
-          {/* Breakdowns: Branches, Colleges, Top Active Users */}
-          <div className="grid gap-4 pt-2 lg:grid-cols-3">
-            <div className="rounded-xl bg-surface-2 p-4 space-y-2.5">
-              <div className="text-xs font-semibold text-foreground">Top Branches</div>
-              {(dailyStats.branches ?? []).length === 0 ? (
-                <p className="text-xs text-muted-foreground">No branch data yet.</p>
-              ) : (
-                (dailyStats.branches ?? []).map((b) => {
-                  const maxB = Math.max(1, dailyStats.branches?.[0]?.count ?? 1);
-                  return (
-                    <div key={b.label} className="space-y-1">
-                      <div className="flex justify-between text-[11px]">
-                        <span className="font-medium text-foreground">{b.label}</span>
-                        <span className="font-mono text-muted-foreground">{b.count}</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-background">
-                        <div
-                          style={{ width: `${Math.round((b.count / maxB) * 100)}%` }}
-                          className="h-full rounded-full bg-indigo-500"
-                        />
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            <div className="rounded-xl bg-surface-2 p-4 space-y-2.5">
-              <div className="text-xs font-semibold text-foreground">Top Colleges</div>
-              {(dailyStats.colleges ?? []).length === 0 ? (
-                <p className="text-xs text-muted-foreground">No college data yet.</p>
-              ) : (
-                (dailyStats.colleges ?? []).map((c) => {
-                  const maxC = Math.max(1, dailyStats.colleges?.[0]?.count ?? 1);
-                  return (
-                    <div key={c.label} className="space-y-1">
-                      <div className="flex justify-between gap-2 text-[11px]">
-                        <span className="truncate font-medium text-foreground">{c.label}</span>
-                        <span className="shrink-0 font-mono text-muted-foreground">{c.count}</span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-background">
-                        <div
-                          style={{ width: `${Math.round((c.count / maxC) * 100)}%` }}
-                          className="h-full rounded-full bg-emerald-500"
-                        />
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
+          {/* Most Active Students */}
+          <div className="pt-2">
             <div className="rounded-xl bg-surface-2 p-4 space-y-2.5">
               <div className="text-xs font-semibold text-foreground">Most Active Students</div>
               {(dailyStats.topUsers ?? []).length === 0 ? (

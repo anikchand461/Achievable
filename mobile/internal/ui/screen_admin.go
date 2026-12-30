@@ -638,58 +638,6 @@ func (ad *AdminScreen) layoutExtraAnalytics(gtx layout.Context, stats *api.Daily
 		}),
 	}
 
-	if len(stats.Branches) > 0 {
-		children = append(children,
-			layout.Rigid(layout.Spacer{Height: 10}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-					rows := []layout.FlexChild{
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Top Branches") }),
-						layout.Rigid(layout.Spacer{Height: 6}.Layout),
-					}
-					for _, b := range stats.Branches {
-						b := b
-						rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return layout.Inset{Top: 2, Bottom: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.Body(gtx, b.Label) }),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, fmt.Sprintf("%d", b.Count), th.P.BrandSoft, th.P.BrandText) }),
-								)
-							})
-						}))
-					}
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
-				})
-			}),
-		)
-	}
-
-	if len(stats.Colleges) > 0 {
-		children = append(children,
-			layout.Rigid(layout.Spacer{Height: 10}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-					rows := []layout.FlexChild{
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Top Colleges") }),
-						layout.Rigid(layout.Spacer{Height: 6}.Layout),
-					}
-					for _, c := range stats.Colleges {
-						c := c
-						rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return layout.Inset{Top: 2, Bottom: 2}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.Body(gtx, c.Label) }),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Badge(gtx, fmt.Sprintf("%d", c.Count), th.P.SuccessSoft, th.P.Success) }),
-								)
-							})
-						}))
-					}
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
-				})
-			}),
-		)
-	}
-
 	if len(stats.TopUsers) > 0 {
 		children = append(children,
 			layout.Rigid(layout.Spacer{Height: 10}.Layout),
