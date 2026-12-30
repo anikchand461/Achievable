@@ -173,7 +173,8 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		{"news", "Tech Feed", "Live Hacker News, Dev.to & Lobste.rs", SubNews, th.P.Cyan},
 		{"week", "This Week", "Recently added curated picks", SubThisWeek, th.P.Success},
 		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved items", m.app.store.TotalSavedCount()), SubSaved, th.P.BrandText},
-		{"submit", "Submit & Feedback", "Propose a resource or send feedback", SubSubmit, th.P.Cyan},
+		{"submit", "Submit Resource", "Propose a new learning resource", SubSubmit, th.P.Cyan},
+		{"news", "Send Feedback", "Report a bug or suggest a feature", SubFeedback, th.P.Success},
 	}
 	tools := []hubItem{
 		{"research", "Research Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap", SubResearch, th.P.BrandText},
@@ -1018,24 +1019,6 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 						)
 					})
 				}),
-				layout.Rigid(layout.Spacer{Height: 14}.Layout),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Send Feedback") }),
-							layout.Rigid(layout.Spacer{Height: 8}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.SecondaryBtn(gtx, &m.fbCatBtn, "Category: "+fbCategories[m.fbCatIdx]+"  v")
-							}),
-							layout.Rigid(layout.Spacer{Height: 8}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.InputBox(gtx, &m.fbMsgEd, "Write your feedback (min 5 chars)...")
-							}),
-							layout.Rigid(layout.Spacer{Height: 10}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.PrimaryBtn(gtx, &m.fbSendBtn, "Send Feedback") }),
-						)
-					})
-				}),
 			)
 		})
 	})
@@ -1058,30 +1041,112 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 				if gtx.Constraints.Max.Y > maxH {
 					gtx.Constraints.Max.Y = maxH
 				}
-				return th.List(gtx, &m.pickerList, len(opts), func(gtx layout.Context, idx int) layout.Dimensions {
-					active := idx == activeIdx
-					return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return m.pickerBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							bg, border := th.P.Surface2, hairlineBorder(th.P.Line)
+				return m.layoutPickerSheet(gtx, opts, activeIdx)
+			})
+		}),
+	)
+}
+
+func (m *MoreScreen) layoutPickerSheet(gtx layout.Context, opts []string, activeIdx int) layout.Dimensions {
+	th := m.app.th
+	return th.List(gtx, &m.pickerList, len(opts), func(gtx layout.Context, idx int) layout.Dimensions {
+		active := idx == activeIdx
+		return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return m.pickerBtns[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				bg, border := th.P.Surface2, hairlineBorder(th.P.Line)
+				if active {
+					bg, border = th.P.BrandSoft, th.P.Brand
+				}
+				return th.CardBg(gtx, 12, bg, border, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+							return th.Body(gtx, opts[idx])
+						}),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							if active {
-								bg, border = th.P.BrandSoft, th.P.Brand
+								return th.Badge(gtx, "Selected", th.P.BrandSoft, th.P.BrandText)
 							}
-							return th.CardBg(gtx, 12, bg, border, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-										return th.Body(gtx, opts[idx])
-									}),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										if active {
-											return th.Badge(gtx, "Selected", th.P.BrandSoft, th.P.BrandText)
-										}
-										return layout.Dimensions{}
-									}),
-								)
-							})
-						})
-					})
+							return layout.Dimensions{}
+						}),
+					)
 				})
+			})
+		})
+	})
+}
+
+func (m *MoreScreen) LayoutFeedback(gtx layout.Context) layout.Dimensions {
+	if m.fbCatBtn.Clicked(gtx) {
+		m.pickerKind = "fbcat"
+	}
+	if m.pickerClose.Clicked(gtx) {
+		m.pickerKind = ""
+	}
+	if m.fbSendBtn.Clicked(gtx) {
+		cat := fbCategories[m.fbCatIdx]
+		msg := strings.TrimSpace(m.fbMsgEd.Text())
+		go func() {
+			if err := m.app.client.SubmitFeedback(cat, msg); err != nil {
+				m.app.Toast("Feedback error: " + err.Error())
+				return
+			}
+			m.fbMsgEd.SetText("")
+			m.app.Toast("Feedback sent! Thank you.")
+		}()
+	}
+
+	if m.pickerKind == "fbcat" {
+		if len(m.pickerBtns) < len(fbCategories) {
+			m.pickerBtns = make([]widget.Clickable, len(fbCategories))
+		}
+		for i := range fbCategories {
+			if m.pickerBtns[i].Clicked(gtx) {
+				m.fbCatIdx = i
+				m.pickerKind = ""
+			}
+		}
+	}
+
+	th := m.app.th
+	base := th.List(gtx, &m.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+		return layout.Inset{Top: 14, Bottom: dockClearance, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Send Feedback") }),
+					layout.Rigid(layout.Spacer{Height: 8}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.SecondaryBtn(gtx, &m.fbCatBtn, "Category: "+fbCategories[m.fbCatIdx]+"  v")
+					}),
+					layout.Rigid(layout.Spacer{Height: 8}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.InputBox(gtx, &m.fbMsgEd, "Write your feedback (min 5 chars)...")
+					}),
+					layout.Rigid(layout.Spacer{Height: 10}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.PrimaryBtn(gtx, &m.fbSendBtn, "Send Feedback") }),
+				)
+			})
+		})
+	})
+
+	if m.pickerKind != "fbcat" {
+		return base
+	}
+
+	return layout.Stack{}.Layout(gtx,
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions { return base }),
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			return th.BottomSheet(gtx, "Select Category", &m.pickerClose, func(gtx layout.Context) layout.Dimensions {
+				maxH := gtx.Dp(320)
+				if avail := gtx.Constraints.Max.Y - gtx.Dp(120); avail < maxH {
+					maxH = avail
+				}
+				if maxH < gtx.Dp(100) {
+					maxH = gtx.Dp(100)
+				}
+				if gtx.Constraints.Max.Y > maxH {
+					gtx.Constraints.Max.Y = maxH
+				}
+				return m.layoutPickerSheet(gtx, fbCategories, m.fbCatIdx)
 			})
 		}),
 	)

@@ -51,6 +51,7 @@ const (
 	SubThisWeek
 	SubSaved
 	SubSubmit
+	SubFeedback
 	SubPrograms
 	SubDeals
 	SubAbout
@@ -991,7 +992,9 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 							case SubSaved:
 								title = "Saved"
 							case SubSubmit:
-								title = "Submit & Feedback"
+								title = "Submit Resource"
+							case SubFeedback:
+								title = "Send Feedback"
 							case SubPrograms:
 								title = "Open Source"
 							case SubDeals:
@@ -1095,6 +1098,8 @@ func (a *App) layoutBody(gtx layout.Context) layout.Dimensions {
 		return a.more.LayoutSaved(gtx)
 	case SubSubmit:
 		return a.more.LayoutSubmit(gtx)
+	case SubFeedback:
+		return a.more.LayoutFeedback(gtx)
 	case SubPrograms:
 		return a.more.LayoutPrograms(gtx)
 	case SubDeals:

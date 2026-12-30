@@ -38,7 +38,7 @@ type ExploreScreen struct {
 	savedStat   widget.Clickable
 	marStat     widget.Clickable
 	weekStat    widget.Clickable
-	quickBtns   [5]widget.Clickable
+	quickBtns   [6]widget.Clickable
 	shelfBtns   []widget.Clickable
 	typeBtns    []widget.Clickable
 	pricingBtns []widget.Clickable
@@ -222,7 +222,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 		e.app.tabSub[TabCampus] = SubNone
 		e.app.triggerAnim(1)
 	}
-	quickDests := [5]SubScreen{SubSGPA, SubTimer, SubLibrary, SubCheatSheets, SubResearch}
+	quickDests := [6]SubScreen{SubSGPA, SubTimer, SubLibrary, SubCheatSheets, SubResearch, SubFeedback}
 	for i := range e.quickBtns {
 		if e.quickBtns[i].Clicked(gtx) {
 			e.app.OpenSub(quickDests[i])
@@ -408,12 +408,13 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						type bentoTile struct {
 							icon, title, sub string
 						}
-						tiles := [5]bentoTile{
+						tiles := [6]bentoTile{
 							{"sgpa", "SGPA & 75%", "Calc & attendance"},
 							{"timer", "Study Timer", "25m focus sprint"},
 							{"library", "Books & Labs", "AICTE · SQL · Git"},
 							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
-							{"research", "Research & DRDO Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap"},
+							{"research", "Research & DRDO", "Faculty, labs & roadmap"},
+							{"news", "Send Feedback", "Report bug or idea"},
 						}
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
@@ -495,7 +496,11 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							}),
 							layout.Rigid(layout.Spacer{Height: 10}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return renderTile(gtx, 4)
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 4) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 5) }),
+								)
 							}),
 						)
 					}),
@@ -661,12 +666,13 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						type bentoTile struct {
 							icon, title, sub string
 						}
-						tiles := [5]bentoTile{
+						tiles := [6]bentoTile{
 							{"sgpa", "SGPA & 75%", "Calc & attendance"},
 							{"timer", "Study Timer", "25m focus sprint"},
 							{"library", "Books & Labs", "AICTE · SQL · Git"},
 							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
-							{"research", "Research & DRDO Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap"},
+							{"research", "Research & DRDO", "Faculty, labs & roadmap"},
+							{"news", "Send Feedback", "Report bug or idea"},
 						}
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
@@ -748,7 +754,11 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							}),
 							layout.Rigid(layout.Spacer{Height: 10}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return renderTile(gtx, 4)
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 4) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 5) }),
+								)
 							}),
 						)
 					}),
@@ -766,12 +776,13 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						type bentoTile struct {
 							icon, title, sub string
 						}
-						tiles := [5]bentoTile{
+						tiles := [6]bentoTile{
 							{"sgpa", "SGPA & 75%", "Calc & attendance"},
 							{"timer", "Study Timer", "25m focus sprint"},
 							{"library", "Books & Labs", "AICTE · SQL · Git"},
 							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
-							{"research", "Research & DRDO Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap"},
+							{"research", "Research & DRDO", "Faculty, labs & roadmap"},
+							{"news", "Send Feedback", "Report bug or idea"},
 						}
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
@@ -853,7 +864,11 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							}),
 							layout.Rigid(layout.Spacer{Height: 10}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return renderTile(gtx, 4)
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 4) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 5) }),
+								)
 							}),
 						)
 					}),
@@ -871,12 +886,13 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 						type bentoTile struct {
 							icon, title, sub string
 						}
-						tiles := [5]bentoTile{
+						tiles := [6]bentoTile{
 							{"sgpa", "SGPA & 75%", "Calc & attendance"},
 							{"timer", "Study Timer", "25m focus sprint"},
 							{"library", "Books & Labs", "AICTE · SQL · Git"},
 							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
-							{"research", "Research & DRDO Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap"},
+							{"research", "Research & DRDO", "Faculty, labs & roadmap"},
+							{"news", "Send Feedback", "Report bug or idea"},
 						}
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
@@ -958,7 +974,11 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							}),
 							layout.Rigid(layout.Spacer{Height: 10}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return renderTile(gtx, 4)
+								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 4) }),
+									layout.Rigid(layout.Spacer{Width: 10}.Layout),
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return renderTile(gtx, 5) }),
+								)
 							}),
 						)
 					}),
