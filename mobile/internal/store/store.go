@@ -313,7 +313,7 @@ func (s *Store) CachedHackathons() []api.Hackathon {
 }
 
 // MergeRemoteSaved merges cloud-synced slugs and bookmarks with local state.
-func (s *Store) MergeRemoteSaved(remoteSlugs []string, remoteBookmarks []SavedBookmark) ([]string, []SavedBookmark, bool) {
+func (s *Store) MergeRemoteSaved(remoteSlugs []string, remoteBookmarks []SavedBookmark, hasRemote bool) ([]string, []SavedBookmark, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -325,10 +325,12 @@ func (s *Store) MergeRemoteSaved(remoteSlugs []string, remoteBookmarks []SavedBo
 			mergedSlugs = append(mergedSlugs, sl)
 		}
 	}
-	for _, sl := range s.state.SavedSlugs {
-		if sl != "" && !seenSlugs[sl] {
-			seenSlugs[sl] = true
-			mergedSlugs = append(mergedSlugs, sl)
+	if !hasRemote {
+		for _, sl := range s.state.SavedSlugs {
+			if sl != "" && !seenSlugs[sl] {
+				seenSlugs[sl] = true
+				mergedSlugs = append(mergedSlugs, sl)
+			}
 		}
 	}
 
@@ -340,14 +342,16 @@ func (s *Store) MergeRemoteSaved(remoteSlugs []string, remoteBookmarks []SavedBo
 			mergedBookmarks = append(mergedBookmarks, b)
 		}
 	}
-	for _, b := range s.state.SavedBookmarks {
-		if b.Key != "" && !seenKeys[b.Key] {
-			seenKeys[b.Key] = true
-			mergedBookmarks = append(mergedBookmarks, b)
+	if !hasRemote {
+		for _, b := range s.state.SavedBookmarks {
+			if b.Key != "" && !seenKeys[b.Key] {
+				seenKeys[b.Key] = true
+				mergedBookmarks = append(mergedBookmarks, b)
+			}
 		}
 	}
 
-	localHadExtra := len(mergedSlugs) > len(remoteSlugs) || len(mergedBookmarks) > len(remoteBookmarks)
+	localHadExtra := !hasRemote && (len(mergedSlugs) > 0 || len(mergedBookmarks) > 0)
 	s.state.SavedSlugs = mergedSlugs
 	s.state.SavedBookmarks = mergedBookmarks
 	s.saveLocked()

@@ -347,7 +347,8 @@ func (a *App) syncSavedFromCloud() {
 		if err != nil || res == nil {
 			return
 		}
-		mergedSlugs, mergedBookmarks, localHadExtra := a.store.MergeRemoteSaved(res.SavedSlugs, res.SavedBookmarks)
+		hasRemote := res.UpdatedAt != nil && *res.UpdatedAt != ""
+		mergedSlugs, mergedBookmarks, localHadExtra := a.store.MergeRemoteSaved(res.SavedSlugs, res.SavedBookmarks, hasRemote)
 		if localHadExtra {
 			_, _ = a.client.PutSaved(mergedSlugs, mergedBookmarks)
 		}
@@ -548,6 +549,8 @@ func (a *App) OpenSub(sub SubScreen) {
 	a.tabSub[a.tab] = sub
 	a.triggerAnim(1)
 	switch sub {
+	case SubSaved:
+		a.syncSavedFromCloud()
 	case SubNews:
 		a.more.LoadNews()
 	case SubPrograms:

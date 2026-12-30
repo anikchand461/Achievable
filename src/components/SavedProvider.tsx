@@ -1,6 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { useSession } from "./AuthProvider";
 
 export interface UserSubmission {
@@ -53,14 +60,27 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
   const [savedBookmarks, setSavedBookmarks] = useState<SavedBookmark[]>([]);
   const [submissions, setSubmissions] = useState<UserSubmission[]>([]);
 
+  const savedSlugsRef = useRef<string[]>([]);
+  const savedBookmarksRef = useRef<SavedBookmark[]>([]);
+  savedSlugsRef.current = savedSlugs;
+  savedBookmarksRef.current = savedBookmarks;
+
   useEffect(() => {
     try {
       const rawSaved =
         localStorage.getItem("campushive-saved") ??
         localStorage.getItem("achievable-saved");
-      if (rawSaved) setSavedSlugs(JSON.parse(rawSaved));
+      if (rawSaved) {
+        const parsed = JSON.parse(rawSaved);
+        setSavedSlugs(parsed);
+        savedSlugsRef.current = parsed;
+      }
       const rawBookmarks = localStorage.getItem("campushive-saved-bookmarks");
-      if (rawBookmarks) setSavedBookmarks(JSON.parse(rawBookmarks));
+      if (rawBookmarks) {
+        const parsed = JSON.parse(rawBookmarks);
+        setSavedBookmarks(parsed);
+        savedBookmarksRef.current = parsed;
+      }
       const rawSubs =
         localStorage.getItem("campushive-submissions") ??
         localStorage.getItem("achievable-submissions");
@@ -70,87 +90,86 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const syncToBackend = (slugs: string[], bookmarks: SavedBookmark[]) => {
-    if (!session?.user) return;
-    fetch("/api/saved", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ savedSlugs: slugs, savedBookmarks: bookmarks }),
-    }).catch(() => {});
-  };
+  const syncToBackend = useCallback(
+    (slugs: string[], bookmarks: SavedBookmark[]) => {
+      if (!session?.user) return;
+      fetch("/api/saved", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ savedSlugs: slugs, savedBookmarks: bookmarks }),
+      }).catch(() => {});
+    },
+    [session?.user]
+  );
 
-  useEffect(() => {
+  const pullFromBackend = useCallback(async () => {
     if (!session?.user?.email) return;
-    let active = true;
-    fetch("/api/saved", { credentials: "include" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((remote) => {
-        if (!active || !remote) return;
-        const remoteSlugs: string[] = Array.isArray(remote.savedSlugs)
-          ? remote.savedSlugs
-          : [];
-        const remoteBookmarks: SavedBookmark[] = Array.isArray(
-          remote.savedBookmarks
-        )
-          ? remote.savedBookmarks
-          : [];
+    try {
+      const res = await fetch("/api/saved", {
+        credentials: "include",
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const remote = await res.json();
+      if (!remote) return;
 
-        let localSlugs: string[] = [];
-        let localBookmarks: SavedBookmark[] = [];
+      const remoteSlugs: string[] = Array.isArray(remote.savedSlugs)
+        ? remote.savedSlugs
+        : [];
+      const remoteBookmarks: SavedBookmark[] = Array.isArray(
+        remote.savedBookmarks
+      )
+        ? remote.savedBookmarks
+        : [];
+      const hasRemote = Boolean(remote.updatedAt);
+
+      if (hasRemote) {
+        // Cloud is authoritative once initialized so deletions on mobile/web stay deleted.
+        savedSlugsRef.current = remoteSlugs;
+        savedBookmarksRef.current = remoteBookmarks;
+        setSavedSlugs(remoteSlugs);
+        setSavedBookmarks(remoteBookmarks);
         try {
-          const rs =
-            localStorage.getItem("campushive-saved") ??
-            localStorage.getItem("achievable-saved");
-          if (rs) localSlugs = JSON.parse(rs);
-          const rb = localStorage.getItem("campushive-saved-bookmarks");
-          if (rb) localBookmarks = JSON.parse(rb);
-        } catch {
-          // ignore
-        }
-
-        const mergedSlugs = Array.from(new Set([...remoteSlugs, ...localSlugs]));
-        const seenKeys = new Set<string>();
-        const mergedBookmarks: SavedBookmark[] = [];
-        for (const b of [...remoteBookmarks, ...localBookmarks]) {
-          if (b?.key && !seenKeys.has(b.key)) {
-            seenKeys.add(b.key);
-            mergedBookmarks.push(b);
-          }
-        }
-
-        setSavedSlugs(mergedSlugs);
-        setSavedBookmarks(mergedBookmarks);
-        try {
-          localStorage.setItem("campushive-saved", JSON.stringify(mergedSlugs));
+          localStorage.setItem("campushive-saved", JSON.stringify(remoteSlugs));
           localStorage.setItem(
             "campushive-saved-bookmarks",
-            JSON.stringify(mergedBookmarks)
+            JSON.stringify(remoteBookmarks)
           );
         } catch {
           // ignore
         }
+        return;
+      }
 
-        if (
-          mergedSlugs.length > remoteSlugs.length ||
-          mergedBookmarks.length > remoteBookmarks.length
-        ) {
-          fetch("/api/saved", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({
-              savedSlugs: mergedSlugs,
-              savedBookmarks: mergedBookmarks,
-            }),
-          }).catch(() => {});
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
+      // Brand-new cloud account: upload any pre-existing local bookmarks once.
+      const localSlugs = savedSlugsRef.current;
+      const localBookmarks = savedBookmarksRef.current;
+      if (localSlugs.length > 0 || localBookmarks.length > 0) {
+        syncToBackend(localSlugs, localBookmarks);
+      }
+    } catch {
+      // ignore transient network errors
+    }
+  }, [session?.user?.email, syncToBackend]);
+
+  useEffect(() => {
+    if (!session?.user?.email) return;
+    void pullFromBackend();
+
+    const onFocus = () => void pullFromBackend();
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void pullFromBackend();
+      }
     };
-  }, [session?.user?.email]);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [session?.user?.email, pullFromBackend]);
 
   const requireAuthOrRedirect = () => {
     if (session?.user) return true;
@@ -165,34 +184,40 @@ export function SavedProvider({ children }: { children: React.ReactNode }) {
 
   const toggleSave = (slug: string) => {
     if (!requireAuthOrRedirect()) return;
-    setSavedSlugs((prev) => {
-      const next = prev.includes(slug) ? prev.filter((s) => s !== slug) : [slug, ...prev];
-      try {
-        localStorage.setItem("campushive-saved", JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      syncToBackend(next, savedBookmarks);
-      return next;
-    });
+    const prev = savedSlugsRef.current;
+    const next = prev.includes(slug)
+      ? prev.filter((s) => s !== slug)
+      : [slug, ...prev];
+    savedSlugsRef.current = next;
+    setSavedSlugs(next);
+    try {
+      localStorage.setItem("campushive-saved", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    syncToBackend(next, savedBookmarksRef.current);
   };
 
   const toggleBookmark = (item: SavedBookmark) => {
     if (!requireAuthOrRedirect()) return;
-    setSavedBookmarks((prev) => {
-      const exists = prev.some((b) => b.key === item.key);
-      const next = exists ? prev.filter((b) => b.key !== item.key) : [item, ...prev];
-      try {
-        localStorage.setItem("campushive-saved-bookmarks", JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      syncToBackend(savedSlugs, next);
-      return next;
-    });
+    const prev = savedBookmarksRef.current;
+    const exists = prev.some((b) => b.key === item.key);
+    const next = exists
+      ? prev.filter((b) => b.key !== item.key)
+      : [item, ...prev];
+    savedBookmarksRef.current = next;
+    setSavedBookmarks(next);
+    try {
+      localStorage.setItem("campushive-saved-bookmarks", JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    syncToBackend(savedSlugsRef.current, next);
   };
 
   const clearSaved = () => {
+    savedSlugsRef.current = [];
+    savedBookmarksRef.current = [];
     setSavedSlugs([]);
     setSavedBookmarks([]);
     try {
