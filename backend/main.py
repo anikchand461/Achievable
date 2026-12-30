@@ -534,6 +534,7 @@ def update_user_avatar(payload: AvatarUpdateRequest, current_user: dict = Depend
 
 class FeedbackRequest(BaseModel):
     category: str = "General feedback"
+    platform: str = "Web"
     message: str
 
 
@@ -542,10 +543,11 @@ _FEEDBACK_MAX_PER_WINDOW = 3
 _feedback_timestamps: dict[str, list[float]] = {}
 
 
-def _send_feedback_email(sender_email: str, sender_name: str, category: str, message: str) -> None:
-    subject = f"[CampusHive Feedback] {category}"
+def _send_feedback_email(sender_email: str, sender_name: str, category: str, platform: str, message: str) -> None:
+    subject = f"[CampusHive Feedback · {platform}] {category}"
     body = (
         f"From: {sender_name} ({sender_email})\n"
+        f"Platform: {platform}\n"
         f"Category: {category}\n\n"
         f"{message}\n"
     )
@@ -610,6 +612,7 @@ def submit_feedback(payload: FeedbackRequest, current_user: dict = Depends(requi
         )
 
     category = payload.category.strip()[:60] or "General feedback"
+    platform = payload.platform.strip()[:20] or "Web"
     message = payload.message.strip()[:2000]
     if len(message) < 5:
         raise HTTPException(status_code=400, detail="Please enter at least 5 characters.")
@@ -619,6 +622,7 @@ def submit_feedback(payload: FeedbackRequest, current_user: dict = Depends(requi
             sender_email=current_user["email"],
             sender_name=current_user.get("name") or current_user["email"],
             category=category,
+            platform=platform,
             message=message,
         )
     except Exception as exc:

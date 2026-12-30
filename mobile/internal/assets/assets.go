@@ -19,6 +19,14 @@ var brandMarkLightPNG []byte
 //go:embed campushive-mark-dark.png
 var brandMarkDarkPNG []byte
 
+//go:embed NotoEmoji.ttf
+var notoEmojiTTF []byte
+
+// GetEmojiFont returns the embedded NotoEmoji TrueType font bytes.
+func GetEmojiFont() []byte {
+	return notoEmojiTTF
+}
+
 // GetBrandLogo returns the embedded transparent PNG bytes for the full CampusHive wordmark.
 func GetBrandLogo(dark bool) []byte {
 	if dark {

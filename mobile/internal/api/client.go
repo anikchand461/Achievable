@@ -340,9 +340,10 @@ func (c *Client) Heartbeat(seconds int) error {
 	return c.doJSON(http.MethodPost, "/api/users/heartbeat", map[string]int{"seconds": seconds}, nil)
 }
 
-func (c *Client) SubmitFeedback(category, message string) error {
+func (c *Client) SubmitFeedback(category, platform, message string) error {
 	return c.doJSON(http.MethodPost, "/api/feedback", map[string]string{
 		"category": category,
+		"platform": platform,
 		"message":  message,
 	}, nil)
 }

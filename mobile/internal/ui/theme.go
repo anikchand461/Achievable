@@ -13,6 +13,7 @@ import (
 	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/font/gofont"
+	"gioui.org/font/opentype"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
@@ -251,6 +252,12 @@ var ThemeModes = []ThemeMode{
 	{Preset: "ocean", Dark: false, Label: "Ocean Breeze"},
 }
 
+type delAccelState struct {
+	prevLen    int
+	streak     int
+	lastShrink time.Time
+}
+
 type Theme struct {
 	Mat      *material.Theme
 	P        Palette
@@ -259,10 +266,30 @@ type Theme struct {
 	Thumbs   *ThumbCache
 	OnScroll func(delta int)
 
+	delStates  map[*widget.Editor]*delAccelState
 	sheetTitle string
 	sheetStart time.Time
 	menuOpen   bool
 	menuStart  time.Time
+}
+
+var (
+	baseFontsOnce sync.Once
+	baseFonts     []font.FontFace
+)
+
+func baseFontCollection() []font.FontFace {
+	baseFontsOnce.Do(func() {
+		col := append([]font.FontFace(nil), gofont.Collection()...)
+		if faces, err := opentype.ParseCollection(assets.GetEmojiFont()); err == nil && len(faces) > 0 {
+			for i := range faces {
+				faces[i].Font.Typeface = "Go"
+			}
+			col = append(col, faces...)
+		}
+		baseFonts = col
+	})
+	return baseFonts
 }
 
 func NewTheme(dark bool) *Theme {
@@ -295,7 +322,7 @@ func PaletteForPreset(preset string, dark bool) (Palette, string) {
 
 func NewThemeFromPreset(preset string, dark bool) *Theme {
 	th := material.NewTheme()
-	th.Shaper = text.NewShaper(text.WithCollection(gofont.Collection()))
+	th.Shaper = text.NewShaper(text.WithCollection(baseFontCollection()))
 	p, preset := PaletteForPreset(preset, dark)
 	if preset == "amoled" || preset == "emerald" || preset == "sunset" || preset == "cyber" {
 		dark = true
@@ -856,6 +883,50 @@ func (t *Theme) Badge(gtx layout.Context, label string, bg, fg color.NRGBA) layo
 }
 
 // InputBox renders a full-width styled text input with a focus-aware border.
+func (t *Theme) accelerateDelete(gtx layout.Context, ed *widget.Editor) {
+	if t.delStates == nil {
+		t.delStates = make(map[*widget.Editor]*delAccelState)
+	}
+	st, ok := t.delStates[ed]
+	if !ok {
+		st = &delAccelState{prevLen: ed.Len()}
+		t.delStates[ed] = st
+		return
+	}
+	if !gtx.Focused(ed) {
+		st.prevLen = ed.Len()
+		st.streak = 0
+		return
+	}
+	curLen := ed.Len()
+	if curLen < st.prevLen && st.prevLen-curLen <= 2 {
+		if !st.lastShrink.IsZero() && gtx.Now.Sub(st.lastShrink) <= 200*time.Millisecond {
+			st.streak++
+		} else {
+			st.streak = 1
+		}
+		st.lastShrink = gtx.Now
+		if curLen > 0 {
+			extra := 0
+			switch {
+			case st.streak >= 12:
+				extra = 6
+			case st.streak >= 7:
+				extra = 4
+			case st.streak >= 4:
+				extra = 2
+			}
+			if extra > 0 {
+				ed.Delete(-extra)
+				curLen = ed.Len()
+			}
+		}
+	} else if curLen > st.prevLen {
+		st.streak = 0
+	}
+	st.prevLen = curLen
+}
+
 func (t *Theme) InputBox(gtx layout.Context, ed *widget.Editor, hint string) layout.Dimensions {
 	gtx.Constraints.Min.X = gtx.Constraints.Max.X
 	border := hairlineBorder(t.P.Line)
@@ -875,7 +946,9 @@ func (t *Theme) InputBox(gtx layout.Context, ed *widget.Editor, hint string) lay
 				e.Color = t.P.Text
 				e.HintColor = t.P.Faint
 				e.TextSize = unit.Sp(14)
-				return e.Layout(gtx)
+				dims := e.Layout(gtx)
+				t.accelerateDelete(gtx, ed)
+				return dims
 			})
 		},
 	)

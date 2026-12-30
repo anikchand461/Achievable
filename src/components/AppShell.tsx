@@ -20,6 +20,7 @@ import {
   LogOut,
   Map,
   Menu,
+  MessageSquare,
   Moon,
   Newspaper,
   PanelLeftClose,
@@ -76,6 +77,7 @@ const PAGE_TITLES: Array<{ match: string; title: string }> = [
   { match: "/this-week", title: "This Week" },
   { match: "/download", title: "Android App" },
   { match: "/submit", title: "Submit a Pick" },
+  { match: "/feedback", title: "Send Feedback" },
   { match: "/about", title: "How CampusHive Works" },
   { match: "/admin", title: "Admin Console" },
   { match: "/student-deals", title: "Student Deals" },
@@ -449,6 +451,14 @@ export function AppShell({
             <PlusCircle className="h-3.5 w-3.5" />
             <span>Submit a Resource</span>
           </Link>
+          <Link
+            href="/feedback"
+            onClick={onNavigate}
+            className="flex items-center justify-center gap-2 rounded-2xl border border-white/12 bg-white/5 px-3 py-2 text-xs font-medium text-[#d5e4ef] hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span>Send Feedback</span>
+          </Link>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-2">
@@ -465,6 +475,13 @@ export function AppShell({
             className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/12 bg-white/5 text-[#d5e4ef] hover:bg-white/10 hover:text-white transition-colors"
           >
             <PlusCircle className="h-4 w-4" />
+          </Link>
+          <Link
+            href="/feedback"
+            title="Send Feedback"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/12 bg-white/5 text-[#d5e4ef] hover:bg-white/10 hover:text-white transition-colors"
+          >
+            <MessageSquare className="h-4 w-4" />
           </Link>
         </div>
       )}

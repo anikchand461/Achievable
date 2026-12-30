@@ -452,6 +452,23 @@ func (a *App) triggerAnim(dir int) {
 	a.animStart = time.Now()
 	a.animDir = dir
 	a.showDock()
+	a.Invalidate()
+}
+
+// SelectTab switches to a top-level tab with dock/screen animation and redraws immediately.
+func (a *App) SelectTab(tab Tab) {
+	a.pushHistory()
+	dir := 1
+	if tab < a.tab {
+		dir = -1
+	}
+	a.dockPrevTab = a.tab
+	a.dockAnimStart = time.Now()
+	a.tabSub[a.tab] = a.sub
+	a.tab = tab
+	a.sub = SubNone
+	a.tabSub[tab] = SubNone
+	a.triggerAnim(dir)
 }
 
 func (a *App) pushHistory() {

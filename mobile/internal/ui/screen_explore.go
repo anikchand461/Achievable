@@ -12,6 +12,7 @@ import (
 	"campushive/mobile/internal/data"
 	"gioui.org/font"
 	"gioui.org/layout"
+	"gioui.org/op"
 	"gioui.org/unit"
 	"gioui.org/widget"
 	"gioui.org/widget/material"
@@ -213,24 +214,30 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 	}
 	if e.fabBtn.Clicked(gtx) {
 		e.app.OpenSub(SubSubmit)
+		gtx.Execute(op.InvalidateCmd{})
+		return e.app.layoutBody(gtx)
 	}
 	if e.savedStat.Clicked(gtx) {
 		e.app.OpenSub(SubSaved)
+		gtx.Execute(op.InvalidateCmd{})
+		return e.app.layoutBody(gtx)
 	}
 	if e.weekStat.Clicked(gtx) {
 		e.app.OpenSub(SubThisWeek)
+		gtx.Execute(op.InvalidateCmd{})
+		return e.app.layoutBody(gtx)
 	}
 	if e.marStat.Clicked(gtx) {
-		e.app.pushHistory()
-		e.app.tab = TabCampus
-		e.app.sub = SubNone
-		e.app.tabSub[TabCampus] = SubNone
-		e.app.triggerAnim(1)
+		e.app.SelectTab(TabCampus)
+		gtx.Execute(op.InvalidateCmd{})
+		return e.app.layoutBody(gtx)
 	}
 	quickDests := [6]SubScreen{SubSGPA, SubTimer, SubLibrary, SubCheatSheets, SubResearch, SubFeedback}
 	for i := range e.quickBtns {
 		if e.quickBtns[i].Clicked(gtx) {
 			e.app.OpenSub(quickDests[i])
+			gtx.Execute(op.InvalidateCmd{})
+			return e.app.layoutBody(gtx)
 		}
 	}
 	if e.shelfBtns[0].Clicked(gtx) {

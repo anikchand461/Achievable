@@ -83,12 +83,14 @@ type MoreScreen struct {
 	subPriceBtn widget.Clickable
 	subSendBtn  widget.Clickable
 
-	fbCatIdx  int
-	fbCatBtn  widget.Clickable
-	fbMsgEd   widget.Editor
-	fbSendBtn widget.Clickable
+	fbCatIdx      int
+	fbCatBtn      widget.Clickable
+	fbPlatformIdx int
+	fbPlatformBtn widget.Clickable
+	fbMsgEd       widget.Editor
+	fbSendBtn     widget.Clickable
 
-	pickerKind  string // "", "shelf", "type", "price", "fbcat"
+	pickerKind  string // "", "shelf", "type", "price", "fbcat", "fbplatform"
 	pickerClose widget.Clickable
 	pickerList  widget.List
 	pickerBtns  []widget.Clickable
@@ -97,6 +99,7 @@ type MoreScreen struct {
 var (
 	newsSources  = []string{"All", "Hacker News", "Dev.to", "Lobste.rs"}
 	fbCategories = []string{"Feature request", "Bug report", "Resource suggestion", "Campus Hub"}
+	fbPlatforms  = []string{"Mobile", "Web"}
 )
 
 func NewMoreScreen(a *App) *MoreScreen {
@@ -922,19 +925,6 @@ func (m *MoreScreen) LayoutSubmit(gtx layout.Context) layout.Dimensions {
 		}()
 	}
 
-	if m.fbSendBtn.Clicked(gtx) {
-		cat := fbCategories[m.fbCatIdx]
-		msg := strings.TrimSpace(m.fbMsgEd.Text())
-		go func() {
-			if err := m.app.client.SubmitFeedback(cat, msg); err != nil {
-				m.app.Toast("Feedback error: " + err.Error())
-				return
-			}
-			m.fbMsgEd.SetText("")
-			m.app.Toast("Feedback sent! Thank you.")
-		}()
-	}
-
 	var title string
 	var opts []string
 	var activeIdx int
@@ -1079,14 +1069,18 @@ func (m *MoreScreen) LayoutFeedback(gtx layout.Context) layout.Dimensions {
 	if m.fbCatBtn.Clicked(gtx) {
 		m.pickerKind = "fbcat"
 	}
+	if m.fbPlatformBtn.Clicked(gtx) {
+		m.pickerKind = "fbplatform"
+	}
 	if m.pickerClose.Clicked(gtx) {
 		m.pickerKind = ""
 	}
 	if m.fbSendBtn.Clicked(gtx) {
 		cat := fbCategories[m.fbCatIdx]
+		plat := fbPlatforms[m.fbPlatformIdx]
 		msg := strings.TrimSpace(m.fbMsgEd.Text())
 		go func() {
-			if err := m.app.client.SubmitFeedback(cat, msg); err != nil {
+			if err := m.app.client.SubmitFeedback(cat, plat, msg); err != nil {
 				m.app.Toast("Feedback error: " + err.Error())
 				return
 			}
@@ -1095,13 +1089,31 @@ func (m *MoreScreen) LayoutFeedback(gtx layout.Context) layout.Dimensions {
 		}()
 	}
 
-	if m.pickerKind == "fbcat" {
-		if len(m.pickerBtns) < len(fbCategories) {
-			m.pickerBtns = make([]widget.Clickable, len(fbCategories))
+	var fbSheetTitle string
+	var fbOpts []string
+	var fbActive int
+	switch m.pickerKind {
+	case "fbcat":
+		fbSheetTitle = "Select Category"
+		fbOpts = fbCategories
+		fbActive = m.fbCatIdx
+	case "fbplatform":
+		fbSheetTitle = "Select Platform"
+		fbOpts = fbPlatforms
+		fbActive = m.fbPlatformIdx
+	}
+
+	if len(fbOpts) > 0 {
+		if len(m.pickerBtns) < len(fbOpts) {
+			m.pickerBtns = make([]widget.Clickable, len(fbOpts))
 		}
-		for i := range fbCategories {
+		for i := range fbOpts {
 			if m.pickerBtns[i].Clicked(gtx) {
-				m.fbCatIdx = i
+				if m.pickerKind == "fbcat" {
+					m.fbCatIdx = i
+				} else {
+					m.fbPlatformIdx = i
+				}
 				m.pickerKind = ""
 			}
 		}
@@ -1115,7 +1127,15 @@ func (m *MoreScreen) LayoutFeedback(gtx layout.Context) layout.Dimensions {
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Send Feedback") }),
 					layout.Rigid(layout.Spacer{Height: 8}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.SecondaryBtn(gtx, &m.fbCatBtn, "Category: "+fbCategories[m.fbCatIdx]+"  v")
+						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return th.SecondaryBtn(gtx, &m.fbPlatformBtn, "Platform: "+fbPlatforms[m.fbPlatformIdx]+"  v")
+							}),
+							layout.Rigid(layout.Spacer{Width: 8}.Layout),
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return th.SecondaryBtn(gtx, &m.fbCatBtn, "Category: "+fbCategories[m.fbCatIdx]+"  v")
+							}),
+						)
 					}),
 					layout.Rigid(layout.Spacer{Height: 8}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -1128,14 +1148,14 @@ func (m *MoreScreen) LayoutFeedback(gtx layout.Context) layout.Dimensions {
 		})
 	})
 
-	if m.pickerKind != "fbcat" {
+	if len(fbOpts) == 0 {
 		return base
 	}
 
 	return layout.Stack{}.Layout(gtx,
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions { return base }),
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-			return th.BottomSheet(gtx, "Select Category", &m.pickerClose, func(gtx layout.Context) layout.Dimensions {
+			return th.BottomSheet(gtx, fbSheetTitle, &m.pickerClose, func(gtx layout.Context) layout.Dimensions {
 				maxH := gtx.Dp(320)
 				if avail := gtx.Constraints.Max.Y - gtx.Dp(120); avail < maxH {
 					maxH = avail
@@ -1146,7 +1166,7 @@ func (m *MoreScreen) LayoutFeedback(gtx layout.Context) layout.Dimensions {
 				if gtx.Constraints.Max.Y > maxH {
 					gtx.Constraints.Max.Y = maxH
 				}
-				return m.layoutPickerSheet(gtx, fbCategories, m.fbCatIdx)
+				return m.layoutPickerSheet(gtx, fbOpts, fbActive)
 			})
 		}),
 	)

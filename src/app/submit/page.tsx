@@ -18,6 +18,7 @@ export default function SubmitPage() {
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [fbCategory, setFbCategory] = useState("General feedback");
+  const [fbPlatform, setFbPlatform] = useState("Web");
   const [fbMessage, setFbMessage] = useState("");
   const [fbSending, setFbSending] = useState(false);
   const [fbError, setFbError] = useState("");
@@ -76,7 +77,11 @@ export default function SubmitPage() {
       const res = await fetch("/api/feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: fbCategory, message: fbMessage }),
+        body: JSON.stringify({
+          category: fbCategory,
+          platform: fbPlatform,
+          message: fbMessage,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -296,7 +301,10 @@ export default function SubmitPage() {
         </section>
       )}
 
-      <section className="rounded-3xl bg-surface p-6 sm:p-8 shadow-[var(--shadow-card)] space-y-5">
+      <section
+        id="feedback"
+        className="rounded-3xl bg-surface p-6 sm:p-8 shadow-[var(--shadow-card)] space-y-5"
+      >
         <div className="space-y-1">
           <h2 className="text-xl font-semibold tracking-tight">Send feedback</h2>
           <p className="text-sm text-muted-foreground">
@@ -305,20 +313,36 @@ export default function SubmitPage() {
         </div>
 
         <form onSubmit={handleFeedback} className="space-y-4">
-          <div className="space-y-1.5">
-            <label htmlFor="fb-category" className="text-sm font-medium">
-              Category
-            </label>
-            <select
-              id="fb-category"
-              value={fbCategory}
-              onChange={(e) => setFbCategory(e.target.value)}
-              className="h-10 w-full sm:w-64 rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
-            >
-              <option value="General feedback">General feedback</option>
-              <option value="Bug report">Bug report</option>
-              <option value="Feature request">Feature request</option>
-            </select>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor="fb-platform" className="text-sm font-medium">
+                Platform
+              </label>
+              <select
+                id="fb-platform"
+                value={fbPlatform}
+                onChange={(e) => setFbPlatform(e.target.value)}
+                className="h-10 w-full rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
+              >
+                <option value="Web">Web</option>
+                <option value="Mobile">Mobile</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="fb-category" className="text-sm font-medium">
+                Category
+              </label>
+              <select
+                id="fb-category"
+                value={fbCategory}
+                onChange={(e) => setFbCategory(e.target.value)}
+                className="h-10 w-full rounded-xl bg-background px-3 text-sm shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none"
+              >
+                <option value="General feedback">General feedback</option>
+                <option value="Bug report">Bug report</option>
+                <option value="Feature request">Feature request</option>
+              </select>
+            </div>
           </div>
 
           <div className="space-y-1.5">
