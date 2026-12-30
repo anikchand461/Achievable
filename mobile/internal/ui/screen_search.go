@@ -85,8 +85,9 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 					Badge:    fmt.Sprintf("%s · %s · %d/9", data.ShelfName(res.Shelf), res.Type, res.Score),
 					Title:    res.Title,
 					Subtitle: res.Summary,
-					ThumbKey: res.Slug,
-					onTap:    func() { s.app.OpenResource(res) },
+					ThumbKey:    res.Slug,
+					RemoteThumb: res.ThumbnailURL,
+					onTap:       func() { s.app.OpenResource(res) },
 				})
 			}
 		}

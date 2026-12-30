@@ -12,6 +12,7 @@ export interface StoredSubmission {
   type: string;
   pricing: string;
   note: string;
+  thumbnailUrl?: string | null;
   status: SubmissionStatus;
   createdAt: string;
 }
@@ -24,6 +25,7 @@ interface DbSubmissionRow {
   type: string;
   pricing: string;
   note: string;
+  thumbnailUrl?: string | null;
   status: SubmissionStatus;
   created_at: string;
 }

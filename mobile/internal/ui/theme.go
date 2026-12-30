@@ -1090,6 +1090,42 @@ func (t *Theme) RowIcon(gtx layout.Context, kind string, c color.NRGBA, dp unit.
 		p.LineTo(f32.Pt(12*s, 11*s))
 		p.Close()
 		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "campus":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		// Graduation cap diamond top
+		p.MoveTo(f32.Pt(12*s, 4*s))
+		p.LineTo(f32.Pt(21.5*s, 9*s))
+		p.LineTo(f32.Pt(12*s, 14*s))
+		p.LineTo(f32.Pt(2.5*s, 9*s))
+		p.Close()
+		// Cap base
+		p.MoveTo(f32.Pt(6.5*s, 11.2*s))
+		p.LineTo(f32.Pt(6.5*s, 16.5*s))
+		p.QuadTo(f32.Pt(12*s, 20*s), f32.Pt(17.5*s, 16.5*s))
+		p.LineTo(f32.Pt(17.5*s, 11.2*s))
+		// Tassel
+		p.MoveTo(f32.Pt(20*s, 10*s))
+		p.LineTo(f32.Pt(20*s, 17*s))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
+	case "feedback":
+		var p clip.Path
+		p.Begin(gtx.Ops)
+		// Speech bubble with bottom-left tail
+		p.MoveTo(f32.Pt(4*s, 5*s))
+		p.LineTo(f32.Pt(20*s, 5*s))
+		p.LineTo(f32.Pt(20*s, 16*s))
+		p.LineTo(f32.Pt(9.5*s, 16*s))
+		p.LineTo(f32.Pt(5*s, 20*s))
+		p.LineTo(f32.Pt(5*s, 16*s))
+		p.LineTo(f32.Pt(4*s, 16*s))
+		p.Close()
+		// Chat lines inside
+		p.MoveTo(f32.Pt(8*s, 9.5*s))
+		p.LineTo(f32.Pt(16*s, 9.5*s))
+		p.MoveTo(f32.Pt(8*s, 12.5*s))
+		p.LineTo(f32.Pt(13.5*s, 12.5*s))
+		paint.FillShape(gtx.Ops, c, clip.Stroke{Path: p.End(), Width: sw}.Op())
 	case "logout":
 		var p clip.Path
 		p.Begin(gtx.Ops)

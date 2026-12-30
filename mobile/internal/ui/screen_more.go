@@ -174,7 +174,7 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		{"week", "This Week", "Recently added curated picks", SubThisWeek, th.P.Success},
 		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved items", m.app.store.TotalSavedCount()), SubSaved, th.P.BrandText},
 		{"submit", "Submit Resource", "Propose a new learning resource", SubSubmit, th.P.Cyan},
-		{"news", "Send Feedback", "Report a bug or suggest a feature", SubFeedback, th.P.Success},
+		{"feedback", "Send Feedback", "Report a bug or suggest a feature", SubFeedback, th.P.Success},
 	}
 	tools := []hubItem{
 		{"research", "Research Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap", SubResearch, th.P.BrandText},
@@ -795,7 +795,7 @@ func (m *MoreScreen) LayoutSaved(gtx layout.Context) layout.Dimensions {
 				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return DrawThumb(gtx, th, r.Slug, "", 76, 56, 10)
+							return DrawThumb(gtx, th, r.Slug, r.ThumbnailURL, 76, 56, 10)
 						}),
 						layout.Rigid(layout.Spacer{Width: 12}.Layout),
 						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -864,7 +864,7 @@ func (m *MoreScreen) layoutResourceList(gtx layout.Context, title, sub string, i
 				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return DrawThumb(gtx, th, r.Slug, "", 76, 56, 10)
+							return DrawThumb(gtx, th, r.Slug, r.ThumbnailURL, 76, 56, 10)
 						}),
 						layout.Rigid(layout.Spacer{Width: 12}.Layout),
 						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {

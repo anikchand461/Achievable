@@ -6,7 +6,7 @@ import json
 import re
 import secrets
 import smtplib
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -94,6 +94,7 @@ def _row_to_user(row) -> dict:
 def _row_to_submission(row) -> dict:
     raw_url = row["url"] or ""
     safe_url = raw_url if _is_safe_http_url(raw_url) else "#"
+    keys = row.keys()
     return {
         "id": row["id"],
         "title": row["title"],
@@ -102,9 +103,57 @@ def _row_to_submission(row) -> dict:
         "type": row["type"],
         "pricing": row["pricing"],
         "note": row["note"],
+        "thumbnailUrl": row["thumbnail_url"] if "thumbnail_url" in keys and row["thumbnail_url"] else None,
         "status": row["status"],
         "createdAt": row["created_at"],
     }
+
+
+async def _fetch_page_thumbnail(page_url: str) -> str | None:
+    """Resolve an OpenGraph/Twitter preview image or platform thumbnail for a submitted URL."""
+    try:
+        parsed = urlparse(page_url)
+        host = (parsed.hostname or "").lower()
+        path = parsed.path or ""
+
+        # Fast-path well-known platforms
+        if "youtu.be" in host:
+            vid = path.strip("/").split("/")[0]
+            if vid:
+                return f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
+        if "youtube.com" in host:
+            m_v = re.search(r"[?&]v=([A-Za-z0-9_-]{6,})", parsed.query or "")
+            if not m_v:
+                m_v = re.search(r"/(?:shorts|embed|live)/([A-Za-z0-9_-]{6,})", path)
+            if m_v:
+                return f"https://i.ytimg.com/vi/{m_v.group(1)}/hqdefault.jpg"
+        if host == "github.com" or host == "www.github.com":
+            parts = [p for p in path.split("/") if p]
+            if len(parts) >= 2:
+                return f"https://opengraph.githubassets.com/1/{parts[0]}/{parts[1]}"
+
+        async with httpx.AsyncClient(timeout=4.5, follow_redirects=True) as client:
+            res = await client.get(
+                page_url,
+                headers={"User-Agent": "CampusHive/1.0 (+https://campushivee.vercel.app)"},
+            )
+            if res.status_code == 200 and "text/html" in (res.headers.get("content-type") or "").lower():
+                html = res.text[:250_000]
+                for pat in (
+                    r'<meta[^>]+(?:property|name)=["\'](?:og:image|twitter:image|twitter:image:src)["\'][^>]+content=["\']([^"\']+)["\']',
+                    r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:og:image|twitter:image|twitter:image:src)["\']',
+                ):
+                    m = re.search(pat, html, re.IGNORECASE)
+                    if m:
+                        candidate = urljoin(str(res.url), m.group(1).strip())
+                        if _is_safe_http_url(candidate):
+                            return candidate[:500]
+
+        if host:
+            return f"https://www.google.com/s2/favicons?domain={host}&sz=256"
+    except Exception:
+        pass
+    return None
 
 
 def _row_to_pyq(row) -> dict:
@@ -498,7 +547,7 @@ _submission_timestamps: dict[str, list[float]] = {}
 
 
 @app.post("/api/submissions", status_code=201)
-def create_submission(
+async def create_submission(
     payload: CreateSubmissionRequest,
     current_user: dict = Depends(require_user),
 ):
@@ -528,12 +577,13 @@ def create_submission(
 
     sub_id = f"{int(datetime.now(timezone.utc).timestamp() * 1000)}-{secrets.token_hex(3)}"
     created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    thumbnail_url = await _fetch_page_thumbnail(url)
 
     with get_connection() as conn:
         conn.execute(
             """
-            INSERT INTO submissions (id, title, url, shelf, type, pricing, note, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+            INSERT INTO submissions (id, title, url, shelf, type, pricing, note, thumbnail_url, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
             """,
             (
                 sub_id,
@@ -543,6 +593,7 @@ def create_submission(
                 (payload.type.strip() or "Course")[:40],
                 (payload.pricing.strip() or "Free")[:40],
                 payload.note.strip()[:500],
+                thumbnail_url,
                 created_at,
             ),
         )

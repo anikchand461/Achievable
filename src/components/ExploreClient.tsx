@@ -104,6 +104,7 @@ export function ExploreClient() {
               score: 8,
               tags: ["Community Pick"],
               addedAt: s.createdAt,
+              thumbnailUrl: s.thumbnailUrl ?? undefined,
             };
           });
         setApprovedResources(mapped);

@@ -1,14 +1,15 @@
-import { ANDROID_FALLBACK_APK_URL } from "@/lib/android-release";
+import { getLatestAndroidRelease } from "@/lib/android-release";
 
 /**
- * Always redirects to GitHub's "latest release" APK alias so visiting
- * /download/android downloads the newest build automatically with no cache.
+ * Always redirects to the newest published APK across all release repos
+ * so visiting /download/android downloads the latest build with no cache.
  */
 export async function GET() {
+  const release = await getLatestAndroidRelease();
   return new Response(null, {
     status: 302,
     headers: {
-      Location: ANDROID_FALLBACK_APK_URL,
+      Location: release.apkUrl,
       "Cache-Control": "no-store",
     },
   });

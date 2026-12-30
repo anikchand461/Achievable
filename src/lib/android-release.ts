@@ -61,45 +61,49 @@ export async function getLatestAndroidRelease(): Promise<AndroidReleaseInfo> {
   "use cache";
   cacheLife("minutes");
 
-  let best: AndroidReleaseInfo | null = null;
+  const candidates = await Promise.all(
+    ANDROID_RELEASE_REPOS.map(async (repo): Promise<AndroidReleaseInfo | null> => {
+      try {
+        const response = await fetch(
+          `https://api.github.com/repos/${repo}/releases/latest`,
+          {
+            headers: {
+              Accept: "application/vnd.github+json",
+              "User-Agent": "CampusHive-Web",
+            },
+          }
+        );
+        if (!response.ok) return null;
 
-  for (const repo of ANDROID_RELEASE_REPOS) {
-    try {
-      const response = await fetch(
-        `https://api.github.com/repos/${repo}/releases/latest`,
-        {
-          headers: {
-            Accept: "application/vnd.github+json",
-            "User-Agent": "CampusHive-Web",
-          },
-        }
-      );
-      if (!response.ok) continue;
+        const payload = (await response.json()) as GithubReleasePayload;
+        const apk = payload.assets?.find(
+          (asset) =>
+            asset.name?.toLowerCase().endsWith(".apk") &&
+            Boolean(asset.browser_download_url)
+        );
 
-      const payload = (await response.json()) as GithubReleasePayload;
-      const apk = payload.assets?.find(
-        (asset) =>
-          asset.name?.toLowerCase().endsWith(".apk") &&
-          Boolean(asset.browser_download_url)
-      );
+        if (!apk?.browser_download_url) return null;
 
-      if (!apk?.browser_download_url) continue;
-
-      const candidate: AndroidReleaseInfo = {
-        version: payload.tag_name ?? null,
-        apkUrl: apk.browser_download_url,
-        releaseUrl:
-          payload.html_url ?? `https://github.com/${repo}/releases/latest`,
-        sizeBytes: typeof apk.size === "number" ? apk.size : null,
-        publishedAt: payload.published_at ?? null,
-        sourceRepo: repo,
-      };
-
-      if (!best || isNewerSemver(candidate.version, best.version)) {
-        best = candidate;
+        return {
+          version: payload.tag_name ?? null,
+          apkUrl: apk.browser_download_url,
+          releaseUrl:
+            payload.html_url ?? `https://github.com/${repo}/releases/latest`,
+          sizeBytes: typeof apk.size === "number" ? apk.size : null,
+          publishedAt: payload.published_at ?? null,
+          sourceRepo: repo,
+        };
+      } catch {
+        return null;
       }
-    } catch {
-      // Try the next release repo, then fall back to GitHub's latest alias.
+    })
+  );
+
+  let best: AndroidReleaseInfo | null = null;
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    if (!best || isNewerSemver(candidate.version, best.version)) {
+      best = candidate;
     }
   }
 

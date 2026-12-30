@@ -84,6 +84,7 @@ export function ResourceCard({
               domain={resource.domain}
               title={resource.title}
               url={resource.url}
+              thumbnailUrl={resource.thumbnailUrl}
               className="h-32 w-full"
             />
             <span className="pointer-events-none absolute right-2.5 bottom-2.5 inline-flex items-center gap-1 rounded-full border border-line bg-surface/90 px-2.5 py-1 text-[10.5px] font-medium text-foreground shadow-sm backdrop-blur-md transition-transform group-hover:scale-105">
@@ -320,6 +321,7 @@ export function ResourceCard({
                   domain={resource.domain}
                   title={resource.title}
                   url={resource.url}
+                  thumbnailUrl={resource.thumbnailUrl}
                   className="h-48 w-full"
                 />
 

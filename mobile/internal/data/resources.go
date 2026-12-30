@@ -14,8 +14,9 @@ type Resource struct {
 	Review     string
 	Score      int
 	Tags       []string
-	AddedAt    string
-	IsThisWeek bool
+	AddedAt      string
+	IsThisWeek   bool
+	ThumbnailURL string
 }
 
 var Resources = []Resource{

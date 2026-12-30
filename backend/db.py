@@ -166,6 +166,7 @@ _SCHEMA_STATEMENTS = (
         type TEXT NOT NULL,
         pricing TEXT NOT NULL,
         note TEXT,
+        thumbnail_url TEXT,
         status TEXT NOT NULL DEFAULT 'pending',
         created_at TEXT NOT NULL
     )
@@ -238,6 +239,7 @@ def init_db() -> None:
             )
             conn.execute("ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS submitted_by TEXT")
             conn.execute("ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS college TEXT")
+            conn.execute("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS thumbnail_url TEXT")
         else:
             existing_cols = {
                 row["name"]
@@ -269,6 +271,12 @@ def init_db() -> None:
                 conn.execute("ALTER TABLE pyqs ADD COLUMN submitted_by TEXT")
             if "college" not in pyq_cols:
                 conn.execute("ALTER TABLE pyqs ADD COLUMN college TEXT")
+            sub_cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(submissions)").fetchall()
+            }
+            if "thumbnail_url" not in sub_cols:
+                conn.execute("ALTER TABLE submissions ADD COLUMN thumbnail_url TEXT")
 
         conn.execute("DROP INDEX IF EXISTS idx_users_roll_number_unique")
 

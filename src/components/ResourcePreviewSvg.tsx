@@ -13,6 +13,7 @@ interface PreviewProps {
   domain?: string;
   title?: string;
   url?: string;
+  thumbnailUrl?: string | null;
   className?: string;
 }
 
@@ -67,6 +68,7 @@ export function ResourcePreviewSvg({
   slug,
   domain,
   title,
+  thumbnailUrl,
   className = "h-32 w-full",
 }: PreviewProps) {
   const seedStr = `${slug ?? shelf}-${type}-${domain ?? ""}`;
@@ -76,7 +78,7 @@ export function ResourcePreviewSvg({
   const variant = seed % 2;
   const cleanDomain = (domain ?? "").replace(/^www\./, "");
   const [iconOk, setIconOk] = useState(Boolean(cleanDomain));
-  const realThumb = slug ? THUMBNAIL_MAP[slug] ?? null : null;
+  const realThumb = thumbnailUrl || (slug ? THUMBNAIL_MAP[slug] ?? null : null);
   const [thumbOk, setThumbOk] = useState(Boolean(realThumb));
 
   return (

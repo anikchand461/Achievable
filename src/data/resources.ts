@@ -27,6 +27,7 @@ export interface Resource {
   tags: string[];
   addedAt: string;
   isThisWeek?: boolean;
+  thumbnailUrl?: string;
 }
 
 export const RESOURCES: Resource[] = [

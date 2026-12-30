@@ -124,20 +124,25 @@ func (e *ExploreScreen) combinedResources() []data.Resource {
 		if len(added) >= 10 {
 			added = added[:10]
 		}
+		thumbURL := ""
+		if s.ThumbnailURL != nil {
+			thumbURL = *s.ThumbnailURL
+		}
 		all = append(all, data.Resource{
-			Slug:       "sub-" + s.ID,
-			Title:      s.Title,
-			URL:        s.URL,
-			Domain:     extractDomain(s.URL),
-			Shelf:      s.Shelf,
-			Type:       s.Type,
-			Pricing:    s.Pricing,
-			Summary:    note,
-			Review:     "Community contribution reviewed and published to Explore.",
-			Score:      8,
-			Tags:       []string{"Community", s.Type},
-			AddedAt:    added,
-			IsThisWeek: true,
+			Slug:         "sub-" + s.ID,
+			Title:        s.Title,
+			URL:          s.URL,
+			Domain:       extractDomain(s.URL),
+			Shelf:        s.Shelf,
+			Type:         s.Type,
+			Pricing:      s.Pricing,
+			Summary:      note,
+			Review:       "Community contribution reviewed and published to Explore.",
+			Score:        8,
+			Tags:         []string{"Community", s.Type},
+			AddedAt:      added,
+			IsThisWeek:   true,
+			ThumbnailURL: thumbURL,
 		})
 	}
 	return all
@@ -322,22 +327,20 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 									gtx.Constraints.Min.Y = bentoH
 									gtx.Constraints.Max.Y = bentoH
 									return th.AccentCard(gtx, 12, th.P.Cyan, func(gtx layout.Context) layout.Dimensions {
-										return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
-											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-												return th.RowIcon(gtx, "campus", th.P.Cyan, 28)
-											}),
-											layout.Rigid(layout.Spacer{Height: 10}.Layout),
-											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-												l := material.Label(th.Mat, unit.Sp(13), "PYQ Hub")
-												l.Color = th.P.Text
-												l.Font.Weight = font.SemiBold
-												return l.Layout(gtx)
-											}),
-											layout.Rigid(layout.Spacer{Height: 2}.Layout),
-											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-												return th.Caption(gtx, "HIT & MAKAUT")
-											}),
-										)
+										return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+											return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.RowIcon(gtx, "campus", th.P.Cyan, 38)
+												}),
+												layout.Rigid(layout.Spacer{Height: 8}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													l := material.Label(th.Mat, unit.Sp(14), "PYQ Hub")
+													l.Color = th.P.Text
+													l.Font.Weight = font.SemiBold
+													return l.Layout(gtx)
+												}),
+											)
+										})
 									})
 								})
 							}),
@@ -414,7 +417,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							{"library", "Books & Labs", "AICTE · SQL · Git"},
 							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
 							{"research", "Research & DRDO", "Faculty, labs & roadmap"},
-							{"news", "Send Feedback", "Report bug or idea"},
+							{"feedback", "Send Feedback", "Report bug or idea"},
 						}
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
@@ -574,7 +577,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 				return th.AccentCard(gtx, 14, accent, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Start}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return DrawThumb(gtx, th, r.Slug, "", 92, 68, 10)
+							return DrawThumb(gtx, th, r.Slug, r.ThumbnailURL, 92, 68, 10)
 						}),
 						layout.Rigid(layout.Spacer{Width: 12}.Layout),
 						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -672,7 +675,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							{"library", "Books & Labs", "AICTE · SQL · Git"},
 							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
 							{"research", "Research & DRDO", "Faculty, labs & roadmap"},
-							{"news", "Send Feedback", "Report bug or idea"},
+							{"feedback", "Send Feedback", "Report bug or idea"},
 						}
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
@@ -782,7 +785,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							{"library", "Books & Labs", "AICTE · SQL · Git"},
 							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
 							{"research", "Research & DRDO", "Faculty, labs & roadmap"},
-							{"news", "Send Feedback", "Report bug or idea"},
+							{"feedback", "Send Feedback", "Report bug or idea"},
 						}
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {
@@ -892,7 +895,7 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 							{"library", "Books & Labs", "AICTE · SQL · Git"},
 							{"cheatsheets", "Cheat Sheets", "Inline quick view"},
 							{"research", "Research & DRDO", "Faculty, labs & roadmap"},
-							{"news", "Send Feedback", "Report bug or idea"},
+							{"feedback", "Send Feedback", "Report bug or idea"},
 						}
 						pastelFor := func(idx int) (bg, border, iconBg, iconFg color.NRGBA) {
 							if th.Dark {

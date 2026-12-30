@@ -51,8 +51,9 @@ type Submission struct {
 	Shelf     string  `json:"shelf"`
 	Type      string  `json:"type"`
 	Pricing   string  `json:"pricing"`
-	Note      *string `json:"note,omitempty"`
-	Status    string  `json:"status"`
+	Note         *string `json:"note,omitempty"`
+	ThumbnailURL *string `json:"thumbnailUrl,omitempty"`
+	Status       string  `json:"status"`
 	CreatedAt string  `json:"createdAt"`
 }
 
