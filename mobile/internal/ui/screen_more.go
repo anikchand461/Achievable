@@ -53,10 +53,12 @@ type MoreScreen struct {
 	thisWeekItems []data.Resource
 
 	// Issues (Programs)
-	issues     []api.GitHubIssue
-	issuesLive bool
-	progBtns   []widget.Clickable
-	issueBtns  []widget.Clickable
+	programs     []api.Program
+	programsLive bool
+	issues       []api.GitHubIssue
+	issuesLive   bool
+	progBtns     []widget.Clickable
+	issueBtns    []widget.Clickable
 
 	// Deals
 	dealCat      string
@@ -154,6 +156,20 @@ func (m *MoreScreen) LoadIssues() {
 		m.mu.Lock()
 		m.issues = res.Issues
 		m.issuesLive = res.Live
+		m.mu.Unlock()
+		m.app.Invalidate()
+	}()
+}
+
+func (m *MoreScreen) LoadPrograms() {
+	go func() {
+		res, err := m.app.client.ListPrograms()
+		if err != nil || len(res.Programs) == 0 {
+			return
+		}
+		m.mu.Lock()
+		m.programs = res.Programs
+		m.programsLive = res.Live
 		m.mu.Unlock()
 		m.app.Invalidate()
 	}()
@@ -1178,14 +1194,35 @@ func (m *MoreScreen) LayoutFeedback(gtx layout.Context) layout.Dimensions {
 }
 
 func (m *MoreScreen) LayoutPrograms(gtx layout.Context) layout.Dimensions {
-	for i, p := range data.Programs {
-		if m.progBtns[i].Clicked(gtx) {
-			openExternal(m.app, p.URL)
-		}
-	}
 	m.mu.Lock()
+	progs := append([]api.Program(nil), m.programs...)
 	issues := append([]api.GitHubIssue(nil), m.issues...)
 	m.mu.Unlock()
+
+	if len(progs) == 0 {
+		for _, p := range data.Programs {
+			progs = append(progs, api.Program{
+				ID:          p.ID,
+				Title:       p.Title,
+				Organizer:   p.Organizer,
+				Mode:        p.Mode,
+				Status:      p.Status,
+				Timeline:    p.Timeline,
+				Stipend:     p.Stipend,
+				Description: p.Description,
+				URL:         p.URL,
+			})
+		}
+	}
+
+	if len(m.progBtns) < len(progs) {
+		m.progBtns = make([]widget.Clickable, len(progs))
+	}
+	for i := range progs {
+		if m.progBtns[i].Clicked(gtx) {
+			openExternal(m.app, progs[i].URL)
+		}
+	}
 
 	if len(m.issueBtns) < len(issues) {
 		m.issueBtns = make([]widget.Clickable, len(issues))
@@ -1197,7 +1234,7 @@ func (m *MoreScreen) LayoutPrograms(gtx layout.Context) layout.Dimensions {
 	}
 
 	th := m.app.th
-	total := len(data.Programs) + len(issues) + 1
+	total := len(progs) + len(issues) + 1
 	return th.List(gtx, &m.list, total, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -1208,28 +1245,51 @@ func (m *MoreScreen) LayoutPrograms(gtx layout.Context) layout.Dimensions {
 		if idx == total-1 {
 			bottom = dockClearance
 		}
-		if idx <= len(data.Programs) {
-			p := data.Programs[idx-1]
+		if idx <= len(progs) {
+			p := progs[idx-1]
+			badgeBg, badgeFg := th.P.BrandSoft, th.P.BrandText
+			if p.Status == "Applications open" {
+				badgeBg, badgeFg = th.P.SuccessSoft, th.P.Success
+			}
+			remoteThumb := ""
+			if strings.HasPrefix(p.ThumbnailURL, "http://") || strings.HasPrefix(p.ThumbnailURL, "https://") {
+				remoteThumb = p.ThumbnailURL
+			}
+			thumbKey := "prog-" + p.ID
 			return layout.Inset{Top: 5, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return m.progBtns[idx-1].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.Badge(gtx, fmt.Sprintf("%s · %s", p.Status, p.Stipend), th.P.SuccessSoft, th.P.Success)
+								wDp := unit.Dp(float32(gtx.Constraints.Max.X) / gtx.Metric.PxPerDp)
+								if wDp <= 0 {
+									wDp = 300
+								}
+								hDp := unit.Dp(float32(wDp) * 9.0 / 16.0)
+								if hDp > 190 {
+									hDp = 190
+								}
+								return DrawThumb(gtx, th, thumbKey, remoteThumb, wDp, hDp, 10)
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Badge(gtx, fmt.Sprintf("%s · %s", p.Status, p.Stipend), badgeBg, badgeFg)
 							}),
 							layout.Rigid(layout.Spacer{Height: 6}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, p.Title) }),
 							layout.Rigid(layout.Spacer{Height: 4}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Muted(gtx, p.Description) }),
 							layout.Rigid(layout.Spacer{Height: 4}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, p.Timeline) }),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Caption(gtx, fmt.Sprintf("%s · %s", p.Organizer, p.Timeline))
+							}),
 						)
 					})
 				})
 			})
 		}
 
-		isIdx := idx - 1 - len(data.Programs)
+		isIdx := idx - 1 - len(progs)
 		is := issues[isIdx]
 		return layout.Inset{Top: 5, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return m.issueBtns[isIdx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {

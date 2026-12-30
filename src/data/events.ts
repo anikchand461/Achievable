@@ -44,6 +44,8 @@ export interface Program {
   stipend: string;
   description: string;
   url: string;
+  thumbnailUrl?: string;
+  live?: boolean;
 }
 
 export function getHackathonStatus(
@@ -289,7 +291,7 @@ export const HACKATHONS: Hackathon[] = [
 export const PROGRAMS: Program[] = [
   {
     id: "winter-of-code-6",
-    title: "Winter of Code 6.0",
+    title: "Winter of Code (WoC)",
     organizer: "GDG on Campus & Devfolio",
     mode: "Online · Devfolio",
     status: "Applications open",
@@ -298,6 +300,90 @@ export const PROGRAMS: Program[] = [
     description:
       "Beginner-friendly open-source mentorship program connecting students with curated OSS orgs over winter break.",
     url: "https://devfolio.co",
+  },
+  {
+    id: "nsoc",
+    title: "Nexus Spring of Code (NSoC)",
+    organizer: "Nexus Community",
+    mode: "Online · India",
+    status: "Seasonal",
+    timeline: "Mar – May",
+    stipend: "Swag, Certificates & Prizes",
+    description:
+      "Student-led spring open-source contribution sprint focused on web, AI, and developer tooling repositories.",
+    url: "https://www.nsoc.in",
+  },
+  {
+    id: "resourcio-apertre",
+    title: "Resourcio / Apertre",
+    organizer: "Resourcio Community",
+    mode: "Online · India",
+    status: "Seasonal",
+    timeline: "Jan – Mar",
+    stipend: "Swag, Mentorship & Prizes",
+    description:
+      "Open-source contribution program by Resourcio Community (Apertre) welcoming student contributors and mentors.",
+    url: "https://www.resourcio.in",
+  },
+  {
+    id: "gssoc",
+    title: "GirlScript Summer of Code (GSSoC)",
+    organizer: "GirlScript Foundation",
+    mode: "Online · India",
+    status: "Seasonal",
+    timeline: "May – Aug & Oct",
+    stipend: "Swag, Mentorship & Certificates",
+    description:
+      "India's largest beginner-friendly 3-month open-source program with hundreds of curated student & community repos.",
+    url: "https://gssoc.girlscript.tech",
+  },
+  {
+    id: "swoc",
+    title: "Social Winter of Code (SWoC)",
+    organizer: "Script Foundation",
+    mode: "Online · India",
+    status: "Seasonal",
+    timeline: "Jan – Mar",
+    stipend: "Swag & Mentorship",
+    description:
+      "2-month winter open-source mentorship program pairing students with project maintainers for real-world PRs.",
+    url: "https://www.swoc.in",
+  },
+  {
+    id: "kwoc",
+    title: "Kharagpur Winter of Code (KWoC)",
+    organizer: "KOSS, IIT Kharagpur",
+    mode: "Online · India",
+    status: "Seasonal",
+    timeline: "Nov – Dec",
+    stipend: "Certificates & Mentorship",
+    description:
+      "5-week winter open-source program by IIT Kharagpur's Open Source Society to prepare students for GSoC.",
+    url: "https://kwoc.kossiitkgp.org",
+  },
+  {
+    id: "jwoc",
+    title: "JGEC Winter of Code (JWoC)",
+    organizer: "Developers' JGEC",
+    mode: "Online · West Bengal",
+    status: "Seasonal",
+    timeline: "Jan – Feb",
+    stipend: "Swag & Certificates",
+    description:
+      "West Bengal student-run winter open-source mentorship program ideal for first-time contributors.",
+    url: "https://www.jwoc.in",
+  },
+  {
+    id: "hacktoberfest",
+    title: "Hacktoberfest",
+    organizer: "DigitalOcean & Appwrite",
+    mode: "Online · Global",
+    status: "Seasonal",
+    timeline: "Oct 1 – Oct 31",
+    stipend: "Digital Badges & Swag",
+    description:
+      "Annual October global celebration of open source—merge 4+ quality PRs into participating GitHub/GitLab repos.",
+    url: "https://hacktoberfest.com",
   },
   {
     id: "gsoc-2027",

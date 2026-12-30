@@ -4,6 +4,9 @@ import { ArrowLeft } from "lucide-react";
 import { SHELVES, getShelfBySlug } from "@/data/shelves";
 import { getResourcesByShelf } from "@/data/resources";
 import { ResourceCard } from "@/components/ResourceCard";
+import { ProgramsGrid } from "@/components/ProgramsGrid";
+import { GoodFirstIssues } from "@/components/GoodFirstIssues";
+import { PROGRAMS } from "@/data/events";
 
 export function generateStaticParams() {
   return SHELVES.map((s) => ({ slug: s.slug }));
@@ -71,6 +74,22 @@ export default async function ShelfPage({
           <ResourceCard key={resource.slug} resource={resource} />
         ))}
       </div>
+
+      {slug === "open-source-programs" && (
+        <div className="space-y-8 pt-4">
+          <div className="space-y-1">
+            <h2 className="text-2xl font-semibold tracking-tight">
+              Open-Source Programs &amp; Fellowships
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Community cohorts and global fellowships with live cohort
+              detection.
+            </p>
+          </div>
+          <ProgramsGrid initialPrograms={PROGRAMS} />
+          <GoodFirstIssues />
+        </div>
+      )}
     </div>
   );
 }

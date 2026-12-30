@@ -100,6 +100,11 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 					Title:    shelf.Name,
 					Subtitle: shelf.Description,
 					onTap: func() {
+						if shelf.Slug == "open-source-programs" {
+							s.app.tab = TabMore
+							s.app.OpenSub(SubPrograms)
+							return
+						}
 						s.app.explore.selectedShelf = shelf.Slug
 						s.app.pushHistory()
 						s.app.tab = TabExplore
@@ -202,6 +207,10 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 			{"App Tool", "Engineering Library & Tech Labs", "AICTE e-Kumbh, IIT Virtual Labs, SQLite, Hoppscotch & more", func() { s.app.OpenSub(SubLibrary) }},
 			{"App Tool", "Cheat Sheets", "Quick references with inline snippets", func() { s.app.OpenSub(SubCheatSheets) }},
 			{"App Tool", "Hackathons", "Live Devfolio, Unstop & Devpost events", func() { s.app.OpenSub(SubHackathons) }},
+			{"App Page", "Open Source & Programs", "NSoC, WoC, Resourcio, GSSoC, GSoC, LFX & Good First Issues", func() {
+				s.app.tab = TabMore
+				s.app.OpenSub(SubPrograms)
+			}},
 			{"App Tool", "Break Zone", "Built-in mini-game, Monkeytype, Lichess & Excalidraw", func() { s.app.OpenSub(SubFun) }},
 			{"App Page", "Tech Feed", "Live Hacker News, Dev.to & Lobste.rs articles", func() { s.app.OpenSub(SubNews) }},
 			{"App Page", "Saved Bookmarks", "Your saved resources", func() { s.app.OpenSub(SubSaved) }},

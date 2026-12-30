@@ -131,6 +131,27 @@ type IssuesResponse struct {
 	Issues []GitHubIssue `json:"issues"`
 }
 
+// Program represents an open-source mentorship/contribution program from GET /api/programs.
+type Program struct {
+	ID           string `json:"id"`
+	Title        string `json:"title"`
+	Organizer    string `json:"organizer"`
+	Mode         string `json:"mode"`
+	Status       string `json:"status"`
+	Timeline     string `json:"timeline"`
+	Stipend      string `json:"stipend"`
+	Description  string `json:"description"`
+	URL          string `json:"url"`
+	ThumbnailURL string `json:"thumbnailUrl,omitempty"`
+	Live         bool   `json:"live,omitempty"`
+}
+
+// ProgramsResponse represents GET /api/programs.
+type ProgramsResponse struct {
+	Live     bool      `json:"live"`
+	Programs []Program `json:"programs"`
+}
+
 // Hackathon represents a live or curated hackathon.
 type Hackathon struct {
 	ID            string   `json:"id"`

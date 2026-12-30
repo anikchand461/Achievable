@@ -14,6 +14,7 @@ import {
   FlaskConical,
   Gamepad2,
   GraduationCap,
+  GitBranch,
   Home,
   Info,
   LogIn,
@@ -51,6 +52,7 @@ const PRIMARY_SIDEBAR_LINKS = [
   { href: "/campus", label: "PYQ Hub", icon: GraduationCap, tourId: "nav-campus" },
   { href: "/sgpa", label: "SGPA & Tools", icon: Calculator, tourId: "nav-sgpa" },
   { href: "/hackathons", label: "Hackathons", icon: Trophy, tourId: "nav-hackathons" },
+  { href: "/programs", label: "Open Source", icon: GitBranch },
   { href: "/saved", label: "Saved", icon: Bookmark, tourId: "nav-saved" },
 ];
 
@@ -81,7 +83,7 @@ const PAGE_TITLES: Array<{ match: string; title: string }> = [
   { match: "/about", title: "How CampusHive Works" },
   { match: "/admin", title: "Admin Console" },
   { match: "/student-deals", title: "Student Deals" },
-  { match: "/programs", title: "Program Deadlines" },
+  { match: "/programs", title: "Open Source Programs" },
   { match: "/s/", title: "Topic Shelf" },
   { match: "/r/", title: "Resource Details" },
 ];

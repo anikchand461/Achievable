@@ -572,6 +572,7 @@ func (a *App) OpenSub(sub SubScreen) {
 	case SubNews:
 		a.more.LoadNews()
 	case SubPrograms:
+		a.more.LoadPrograms()
 		a.more.LoadIssues()
 	case SubSubmit:
 		a.explore.LoadSubmissions()

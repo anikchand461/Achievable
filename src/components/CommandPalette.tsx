@@ -17,7 +17,7 @@ import {
 import { RESOURCES } from "@/data/resources";
 import { SHELVES } from "@/data/shelves";
 import { fuzzyScore } from "@/lib/fuzzy";
-import { HACKATHONS } from "@/data/events";
+import { HACKATHONS, PROGRAMS } from "@/data/events";
 import { HIT_PYQS, MAKAUT_PYQS } from "@/data/makaut";
 import type { ExternalSearchResult } from "@/app/search-api/route";
 import { InAppViewerModal } from "./InAppViewerModal";
@@ -30,7 +30,7 @@ const HACK_THUMBS = hackathonThumbnails as Record<string, string | undefined>;
 interface SiteItem {
   id: string;
   section: "site";
-  kind: "Resource" | "Shelf" | "Hackathon" | "HIT PYQ" | "MAKAUT PYQ";
+  kind: "Resource" | "Shelf" | "Open Source" | "Hackathon" | "HIT PYQ" | "MAKAUT PYQ";
   title: string;
   subtitle: string;
   href: string;
@@ -102,6 +102,14 @@ export function CommandPalette({
       subtitle: `${h.location} · ${h.deadlineLabel}`,
       href: "/hackathons",
     }));
+    const programItems: SiteItem[] = PROGRAMS.map((p) => ({
+      id: `prog-${p.id}`,
+      section: "site",
+      kind: "Open Source",
+      title: p.title,
+      subtitle: `${p.organizer} · ${p.timeline} · ${p.stipend}`,
+      href: "/programs",
+    }));
     const hitPyqItems: SiteItem[] = HIT_PYQS.map((p) => ({
       id: `pyq-hit-${p.id}`,
       section: "site",
@@ -122,7 +130,7 @@ export function CommandPalette({
       embedUrl: p.url,
       externalUrl: p.url,
     }));
-    return [...resItems, ...shelfItems, ...hackItems, ...hitPyqItems, ...makautPyqItems];
+    return [...resItems, ...shelfItems, ...programItems, ...hackItems, ...hitPyqItems, ...makautPyqItems];
   }, []);
 
   const siteResults = useMemo(() => {

@@ -1703,6 +1703,212 @@ async def list_hackathons(_: dict = Depends(require_user)):
     return result
 
 
+# ---------- Open Source Programs (Curated + Live Devfolio/Unstop Detection) ----------
+
+_PROGRAMS_CACHE_TTL_SECONDS = 3600  # 1 hour
+_programs_cache: dict[str, object] = {"expires_at": 0.0, "payload": None}
+
+_CURATED_PROGRAMS: list[dict] = [
+    {
+        "id": "winter-of-code-6",
+        "title": "Winter of Code (WoC)",
+        "organizer": "GDG on Campus & Devfolio",
+        "mode": "Online · Devfolio",
+        "status": "Applications open",
+        "timeline": "Dec – Feb",
+        "stipend": "Swag & Mentorship",
+        "description": "Beginner-friendly open-source mentorship program connecting students with curated OSS orgs over winter break.",
+        "url": "https://devfolio.co",
+        "keywords": ["winter of code", "woc 6", "woc 5", "woc 7"],
+    },
+    {
+        "id": "nsoc",
+        "title": "Nexus Spring of Code (NSoC)",
+        "organizer": "Nexus Community",
+        "mode": "Online · India",
+        "status": "Seasonal",
+        "timeline": "Mar – May",
+        "stipend": "Swag, Certificates & Prizes",
+        "description": "Student-led spring open-source contribution sprint focused on web, AI, and developer tooling repositories.",
+        "url": "https://www.nsoc.in",
+        "keywords": ["nexus spring of code", "nsoc"],
+    },
+    {
+        "id": "resourcio-apertre",
+        "title": "Resourcio / Apertre",
+        "organizer": "Resourcio Community",
+        "mode": "Online · India",
+        "status": "Seasonal",
+        "timeline": "Jan – Mar",
+        "stipend": "Swag, Mentorship & Prizes",
+        "description": "Open-source contribution program by Resourcio Community (Apertre) welcoming student contributors and mentors.",
+        "url": "https://www.resourcio.in",
+        "keywords": ["resourcio", "apertre"],
+    },
+    {
+        "id": "gssoc",
+        "title": "GirlScript Summer of Code (GSSoC)",
+        "organizer": "GirlScript Foundation",
+        "mode": "Online · India",
+        "status": "Seasonal",
+        "timeline": "May – Aug & Oct",
+        "stipend": "Swag, Mentorship & Certificates",
+        "description": "India's largest beginner-friendly 3-month open-source program with hundreds of curated student & community repos.",
+        "url": "https://gssoc.girlscript.tech",
+        "keywords": ["girlscript summer of code", "gssoc"],
+    },
+    {
+        "id": "swoc",
+        "title": "Social Winter of Code (SWoC)",
+        "organizer": "Script Foundation",
+        "mode": "Online · India",
+        "status": "Seasonal",
+        "timeline": "Jan – Mar",
+        "stipend": "Swag & Mentorship",
+        "description": "2-month winter open-source mentorship program pairing students with project maintainers for real-world PRs.",
+        "url": "https://www.swoc.in",
+        "keywords": ["social winter of code", "swoc"],
+    },
+    {
+        "id": "kwoc",
+        "title": "Kharagpur Winter of Code (KWoC)",
+        "organizer": "KOSS, IIT Kharagpur",
+        "mode": "Online · India",
+        "status": "Seasonal",
+        "timeline": "Nov – Dec",
+        "stipend": "Certificates & Mentorship",
+        "description": "5-week winter open-source program by IIT Kharagpur's Open Source Society to prepare students for GSoC.",
+        "url": "https://kwoc.kossiitkgp.org",
+        "keywords": ["kharagpur winter of code", "kwoc"],
+    },
+    {
+        "id": "jwoc",
+        "title": "JGEC Winter of Code (JWoC)",
+        "organizer": "Developers' JGEC",
+        "mode": "Online · West Bengal",
+        "status": "Seasonal",
+        "timeline": "Jan – Feb",
+        "stipend": "Swag & Certificates",
+        "description": "West Bengal student-run winter open-source mentorship program ideal for first-time contributors.",
+        "url": "https://www.jwoc.in",
+        "keywords": ["jgec winter of code", "jwoc"],
+    },
+    {
+        "id": "hacktoberfest",
+        "title": "Hacktoberfest",
+        "organizer": "DigitalOcean & Appwrite",
+        "mode": "Online · Global",
+        "status": "Seasonal",
+        "timeline": "Oct 1 – Oct 31",
+        "stipend": "Digital Badges & Swag",
+        "description": "Annual October global celebration of open source—merge 4+ quality PRs into participating GitHub/GitLab repos.",
+        "url": "https://hacktoberfest.com",
+        "keywords": ["hacktoberfest"],
+    },
+    {
+        "id": "gsoc-2027",
+        "title": "Google Summer of Code (GSoC)",
+        "organizer": "Google Open Source",
+        "mode": "Online · Global",
+        "status": "Opens soon",
+        "timeline": "Org list Feb · Student apps Mar–Apr",
+        "stipend": "$1,500 – $6,000",
+        "description": "12+ week paid open-source coding program. Start picking an org and merging PRs in December–January.",
+        "url": "https://summerofcode.withgoogle.com",
+        "keywords": ["google summer of code", "gsoc"],
+    },
+    {
+        "id": "lfx-mentorship",
+        "title": "LFX Mentorship (Spring Term)",
+        "organizer": "Linux Foundation / CNCF",
+        "mode": "Online · Global",
+        "status": "Opens soon",
+        "timeline": "Spring apps open Jan–Feb",
+        "stipend": "$3,000 – $6,600",
+        "description": "Work directly with Kubernetes, Prometheus, Meshery, and CNCF maintainers on production cloud-native codebases.",
+        "url": "https://mentorship.lfx.linuxfoundation.org",
+        "keywords": ["lfx mentorship"],
+    },
+    {
+        "id": "outreachy",
+        "title": "Outreachy Internships",
+        "organizer": "Software Freedom Conservancy",
+        "mode": "Online · Remote",
+        "status": "Seasonal",
+        "timeline": "May & Dec cohorts",
+        "stipend": "$7,000",
+        "description": "Paid remote internships in open source and open science for people subject to systemic bias and underrepresented groups.",
+        "url": "https://www.outreachy.org",
+        "keywords": ["outreachy"],
+    },
+    {
+        "id": "mlh-fellowship",
+        "title": "MLH Fellowship",
+        "organizer": "Major League Hacking",
+        "mode": "Online · Global",
+        "status": "Applications open",
+        "timeline": "Spring, Summer & Fall",
+        "stipend": "Need-based stipend",
+        "description": "12-week remote externship alternative where fellows contribute to major open-source projects in small pods.",
+        "url": "https://fellowship.mlh.io",
+        "keywords": ["mlh fellowship"],
+    },
+]
+
+
+@app.get("/api/programs")
+async def list_programs(_: dict = Depends(require_user)):
+    now_ts = datetime.now(timezone.utc).timestamp()
+    cached_payload = _programs_cache.get("payload")
+    if cached_payload is not None and now_ts < float(_programs_cache.get("expires_at", 0.0)):
+        return cached_payload
+
+    # Reuse warm hackathon cache when available; otherwise probe Devfolio + Unstop
+    live_events: list[dict] = []
+    hack_cache = _hackathons_cache.get("payload")
+    if isinstance(hack_cache, dict) and now_ts < float(_hackathons_cache.get("expires_at", 0.0)):
+        live_events = list(hack_cache.get("hackathons") or [])
+    else:
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                df, us = await asyncio.gather(
+                    _fetch_devfolio_hackathons(client),
+                    _fetch_unstop_hackathons(client),
+                )
+            live_events = [*df, *us]
+        except Exception:
+            live_events = []
+
+    programs_out: list[dict] = []
+    live_matches = 0
+    for base in _CURATED_PROGRAMS:
+        entry = {k: v for k, v in base.items() if k != "keywords"}
+        entry["thumbnailUrl"] = f"/thumbnails/programs/{base['id']}.jpg"
+        entry["live"] = False
+        keywords: list[str] = base.get("keywords", [])
+        for ev in live_events:
+            hay = f"{ev.get('title', '')} {ev.get('organizer', '')}".lower()
+            if any(kw in hay for kw in keywords):
+                entry["status"] = "Applications open"
+                if ev.get("url"):
+                    entry["url"] = ev["url"]
+                if ev.get("deadlineLabel"):
+                    entry["timeline"] = f"Closes {ev['deadlineLabel']}"
+                entry["live"] = True
+                live_matches += 1
+                break
+        programs_out.append(entry)
+
+    result = {
+        "live": live_matches > 0,
+        "programs": programs_out,
+        "syncedAt": datetime.now(timezone.utc).isoformat(),
+    }
+    _programs_cache["payload"] = result
+    _programs_cache["expires_at"] = now_ts + _PROGRAMS_CACHE_TTL_SECONDS
+    return result
+
+
 # ---------- Live Developer Tech News Feed ----------
 
 _NEWS_CACHE_TTL_SECONDS = 10800  # 3 hours

@@ -418,6 +418,12 @@ func (c *Client) ListIssues() (*IssuesResponse, error) {
 	return &res, err
 }
 
+func (c *Client) ListPrograms() (*ProgramsResponse, error) {
+	var res ProgramsResponse
+	err := c.doJSON(http.MethodGet, "/api/programs", nil, &res)
+	return &res, err
+}
+
 func (c *Client) ListHackathons() (*HackathonsResponse, error) {
 	var res HackathonsResponse
 	err := c.doJSON(http.MethodGet, "/api/hackathons", nil, &res)
