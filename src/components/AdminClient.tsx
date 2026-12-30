@@ -222,9 +222,14 @@ export function AdminClient() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, verificationStatus }),
     });
+    const data = await res.json().catch(() => ({}));
     if (res.ok) {
       setUsers((prev) =>
-        prev.map((u) => (u.id === id ? { ...u, verificationStatus } : u))
+        prev.map((u) =>
+          u.id === id
+            ? data.user ?? { ...u, verificationStatus }
+            : u
+        )
       );
     }
   };
@@ -509,58 +514,82 @@ export function AdminClient() {
             })}
           </div>
 
-          {/* Engagement KPIs */}
+          {/* Colorful Visual Engagement Gauges */}
           <div className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-4">
-            <div className="rounded-xl bg-surface-2 p-3">
-              <div className="text-[11px] text-muted-foreground">7d / 30d Users</div>
-              <div className="mt-1 font-mono text-base font-semibold">
-                {dailyStats.wau ?? 0} <span className="text-xs font-normal text-muted-foreground">/ {dailyStats.mau ?? 0}</span>
+            {[
+              {
+                label: "7d / 30d",
+                value: `${dailyStats.wau ?? 0} / ${dailyStats.mau ?? 0}`,
+                pct: Math.max(8, Math.round(((dailyStats.wau ?? 0) / Math.max(1, dailyStats.mau ?? 1)) * 100)),
+                barClass: "bg-indigo-500",
+                ringClass: "border-indigo-500/25 bg-indigo-500/5",
+              },
+              {
+                label: "New (1d / 7d)",
+                value: `+${dailyStats.newToday ?? 0} / +${dailyStats.newWeek ?? 0}`,
+                pct: Math.max(8, Math.round(((dailyStats.newToday ?? 0) / Math.max(1, dailyStats.newWeek ?? 1)) * 100)),
+                barClass: "bg-emerald-500",
+                ringClass: "border-emerald-500/25 bg-emerald-500/5",
+              },
+              {
+                label: "Avg / Total",
+                value: `${formatDuration(dailyStats.avgActiveSeconds)} / ${formatDuration(dailyStats.totalActiveSeconds)}`,
+                pct: Math.max(8, Math.round(((dailyStats.avgActiveSeconds ?? 0) / Math.max(1, dailyStats.totalActiveSeconds ?? 1)) * 100)),
+                barClass: "bg-cyan-500",
+                ringClass: "border-cyan-500/25 bg-cyan-500/5",
+              },
+              {
+                label: "Saved Users",
+                value: `${dailyStats.savedUsersCount ?? 0} / ${dailyStats.totalUsers ?? users.length}`,
+                pct: Math.max(8, Math.round(((dailyStats.savedUsersCount ?? 0) / Math.max(1, dailyStats.totalUsers ?? users.length)) * 100)),
+                barClass: "bg-amber-500",
+                ringClass: "border-amber-500/25 bg-amber-500/5",
+              },
+            ].map((card) => (
+              <div key={card.label} className={`rounded-xl border p-3 space-y-2 ${card.ringClass}`}>
+                <div className="text-[11px] text-muted-foreground">{card.label}</div>
+                <div className="font-mono text-sm font-semibold text-foreground">{card.value}</div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-background/80">
+                  <div style={{ width: `${Math.min(100, card.pct)}%` }} className={`h-full rounded-full ${card.barClass}`} />
+                </div>
               </div>
-            </div>
-            <div className="rounded-xl bg-surface-2 p-3">
-              <div className="text-[11px] text-muted-foreground">New Signups</div>
-              <div className="mt-1 font-mono text-base font-semibold text-emerald-500">
-                +{dailyStats.newToday ?? 0} today
-              </div>
-              <div className="text-[10px] text-muted-foreground">+{dailyStats.newWeek ?? 0} in 7 days</div>
-            </div>
-            <div className="rounded-xl bg-surface-2 p-3">
-              <div className="text-[11px] text-muted-foreground">Avg / Total Usage</div>
-              <div className="mt-1 font-mono text-base font-semibold">
-                {formatDuration(dailyStats.avgActiveSeconds)}
-              </div>
-              <div className="text-[10px] text-muted-foreground">
-                {formatDuration(dailyStats.totalActiveSeconds)} all-time
-              </div>
-            </div>
-            <div className="rounded-xl bg-surface-2 p-3">
-              <div className="text-[11px] text-muted-foreground">Using Bookmarks</div>
-              <div className="mt-1 font-mono text-base font-semibold text-brand-text">
-                {dailyStats.savedUsersCount ?? 0} users
-              </div>
-            </div>
+            ))}
           </div>
 
-          {/* Most Active Students */}
+          {/* Colorful Top Activity Bars */}
           <div className="pt-2">
-            <div className="rounded-xl bg-surface-2 p-4 space-y-2.5">
-              <div className="text-xs font-semibold text-foreground">Most Active Students</div>
+            <div className="rounded-xl bg-surface-2 p-4 space-y-3">
+              <div className="text-xs font-semibold text-foreground">Top Activity</div>
               {(dailyStats.topUsers ?? []).length === 0 ? (
-                <p className="text-xs text-muted-foreground">No activity yet.</p>
+                <div className="h-2 w-full rounded-full bg-background" />
               ) : (
-                (dailyStats.topUsers ?? []).map((tu) => (
-                  <div key={tu.email} className="flex items-center justify-between gap-2 text-[11px]">
-                    <div className="min-w-0">
-                      <div className="truncate font-medium text-foreground">{tu.name}</div>
-                      <div className="truncate text-[10px] text-muted-foreground">
-                        {tu.branch} · {tu.loginCount} logins
+                (dailyStats.topUsers ?? []).map((tu, idx) => {
+                  const maxSec = Math.max(1, dailyStats.topUsers?.[0]?.activeSeconds ?? 1);
+                  const pct = Math.max(8, Math.round((tu.activeSeconds / maxSec) * 100));
+                  const barColors = [
+                    "bg-indigo-500",
+                    "bg-emerald-500",
+                    "bg-cyan-500",
+                    "bg-amber-500",
+                    "bg-rose-500",
+                  ];
+                  return (
+                    <div key={tu.email} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="truncate font-medium text-foreground">{tu.name}</span>
+                        <span className="shrink-0 font-mono font-semibold text-foreground">
+                          {formatDuration(tu.activeSeconds)}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-background">
+                        <div
+                          style={{ width: `${pct}%` }}
+                          className={`h-full rounded-full transition-all duration-300 ${barColors[idx % barColors.length]}`}
+                        />
                       </div>
                     </div>
-                    <span className="shrink-0 font-mono font-semibold text-brand-text">
-                      {formatDuration(tu.activeSeconds)}
-                    </span>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

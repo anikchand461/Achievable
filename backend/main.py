@@ -368,6 +368,7 @@ def update_user_status(payload: UpdateUserStatusRequest, _: dict = Depends(requi
             (payload.verificationStatus, payload.id.strip()),
         )
         updated = conn.execute("SELECT * FROM users WHERE id = ?", (payload.id.strip(),)).fetchone()
+    invalidate_user_cache(existing["email"])
 
     return {"user": _row_to_user(updated)}
 

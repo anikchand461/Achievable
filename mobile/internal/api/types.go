@@ -32,6 +32,7 @@ type UserRecord struct {
 	LastLoginAt        string  `json:"lastLoginAt"`
 	LastActiveAt       *string `json:"lastActiveAt,omitempty"`
 	ActiveSeconds      int     `json:"activeSeconds"`
+	IsProtected        bool    `json:"isProtected"`
 }
 
 // VerifyRequest is sent to POST /api/users for student roll-number check-in.

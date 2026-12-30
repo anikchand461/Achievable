@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"strings"
 	"sync"
 	"time"
@@ -222,22 +223,50 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 		u := u
 		if ad.usrVerBtns[i].Clicked(gtx) {
 			go func() {
-				if _, err := ad.app.client.UpdateUserStatus(u.ID, "verified"); err != nil {
+				updated, err := ad.app.client.UpdateUserStatus(u.ID, "verified")
+				if err != nil {
 					ad.app.Toast(err.Error())
-				} else {
-					ad.app.Toast("Verified " + u.Email)
-					ad.LoadAll()
+					return
 				}
+				ad.mu.Lock()
+				for j := range ad.users {
+					if ad.users[j].ID == u.ID {
+						if updated != nil {
+							ad.users[j] = *updated
+						} else {
+							ad.users[j].VerificationStatus = "verified"
+						}
+						break
+					}
+				}
+				ad.mu.Unlock()
+				ad.app.Toast("Verified " + u.Email)
+				ad.app.Invalidate()
+				ad.LoadAll()
 			}()
 		}
 		if ad.usrBlkBtns[i].Clicked(gtx) {
 			go func() {
-				if _, err := ad.app.client.UpdateUserStatus(u.ID, "blocked"); err != nil {
+				updated, err := ad.app.client.UpdateUserStatus(u.ID, "blocked")
+				if err != nil {
 					ad.app.Toast(err.Error())
-				} else {
-					ad.app.Toast("Blocked " + u.Email)
-					ad.LoadAll()
+					return
 				}
+				ad.mu.Lock()
+				for j := range ad.users {
+					if ad.users[j].ID == u.ID {
+						if updated != nil {
+							ad.users[j] = *updated
+						} else {
+							ad.users[j].VerificationStatus = "blocked"
+						}
+						break
+					}
+				}
+				ad.mu.Unlock()
+				ad.app.Toast("Blocked " + u.Email)
+				ad.app.Invalidate()
+				ad.LoadAll()
 			}()
 		}
 		if ad.usrDelBtns[i].Clicked(gtx) {
@@ -459,12 +488,26 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 8}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, bi int) layout.Dimensions {
-							switch bi {
-							case 0:
+						var actions []string
+						if u.VerificationStatus != "verified" {
+							actions = append(actions, "verify")
+						}
+						if !u.IsProtected && u.VerificationStatus != "blocked" {
+							actions = append(actions, "block")
+						}
+						if u.IsProtected {
+							actions = append(actions, "protected")
+						} else {
+							actions = append(actions, "delete")
+						}
+						return th.FlowWrap(gtx, 6, 6, len(actions), func(gtx layout.Context, bi int) layout.Dimensions {
+							switch actions[bi] {
+							case "verify":
 								return th.PrimaryBtn(gtx, &ad.usrVerBtns[ui], "Verify")
-							case 1:
+							case "block":
 								return th.SecondaryBtn(gtx, &ad.usrBlkBtns[ui], "Block")
+							case "protected":
+								return th.Badge(gtx, "Protected", th.P.Surface2, th.P.Muted)
 							default:
 								return th.DangerBtn(gtx, &ad.usrDelBtns[ui], "Delete")
 							}
@@ -586,82 +629,132 @@ func (ad *AdminScreen) layoutExtraAnalytics(gtx layout.Context, stats *api.Daily
 		return fmt.Sprintf("%dh %dm", m/60, m%60)
 	}
 
+	renderGaugeCard := func(gtx layout.Context, title, val string, frac float32, accent color.NRGBA) layout.Dimensions {
+		if frac < 0.06 {
+			frac = 0.06
+		}
+		if frac > 1 {
+			frac = 1
+		}
+		return th.AccentCard(gtx, 14, accent, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, title) }),
+				layout.Rigid(layout.Spacer{Height: 4}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					l := material.Label(th.Mat, unit.Sp(15), val)
+					l.Color = th.P.Text
+					l.Font.Weight = font.Bold
+					l.MaxLines = 1
+					return l.Layout(gtx)
+				}),
+				layout.Rigid(layout.Spacer{Height: 8}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					w := gtx.Constraints.Max.X
+					h := gtx.Dp(6)
+					fillBox(gtx, image.Pt(w, h), 3, th.P.Surface2)
+					fillW := int(float32(w) * frac)
+					if fillW < h {
+						fillW = h
+					}
+					fillBox(gtx, image.Pt(fillW, h), 3, accent)
+					return layout.Dimensions{Size: image.Pt(w, h)}
+				}),
+			)
+		})
+	}
+
+	totalU := stats.TotalUsers
+	if totalU < 1 {
+		totalU = 1
+	}
+	mau := stats.MAU
+	if mau < 1 {
+		mau = 1
+	}
+	newW := stats.NewWeek
+	if newW < 1 {
+		newW = 1
+	}
+	totSec := stats.TotalActiveSeconds
+	if totSec < 1 {
+		totSec = 1
+	}
+
 	children := []layout.FlexChild{
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "User Engagement") }),
-					layout.Rigid(layout.Spacer{Height: 8}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "7d / 30d Users") }),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return th.H2(gtx, fmt.Sprintf("%d / %d", stats.WAU, stats.MAU))
-									}),
-								)
-							}),
-							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "New Signups") }),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return th.H2(gtx, fmt.Sprintf("+%d today (+%d 7d)", stats.NewToday, stats.NewWeek))
-									}),
-								)
-							}),
-						)
-					}),
-					layout.Rigid(layout.Spacer{Height: 8}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Avg / Total Usage") }),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return th.H2(gtx, fmt.Sprintf("%s / %s", fmtMins(stats.AvgActiveSeconds), fmtMins(stats.TotalActiveSeconds)))
-									}),
-								)
-							}),
-							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, "Bookmarks Active") }),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return th.H2(gtx, fmt.Sprintf("%d users", stats.SavedUsersCount))
-									}),
-								)
-							}),
-						)
-					}),
-				)
-			})
+			return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					return renderGaugeCard(gtx, "7d / 30d", fmt.Sprintf("%d / %d", stats.WAU, stats.MAU), float32(stats.WAU)/float32(mau), th.P.Brand)
+				}),
+				layout.Rigid(layout.Spacer{Width: 8}.Layout),
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					return renderGaugeCard(gtx, "New (1d/7d)", fmt.Sprintf("+%d / +%d", stats.NewToday, stats.NewWeek), float32(stats.NewToday)/float32(newW), th.P.Success)
+				}),
+			)
+		}),
+		layout.Rigid(layout.Spacer{Height: 8}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					return renderGaugeCard(gtx, "Avg / Total", fmt.Sprintf("%s / %s", fmtMins(stats.AvgActiveSeconds), fmtMins(stats.TotalActiveSeconds)), float32(stats.AvgActiveSeconds)/float32(totSec), th.P.Cyan)
+				}),
+				layout.Rigid(layout.Spacer{Width: 8}.Layout),
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					return renderGaugeCard(gtx, "Saved Users", fmt.Sprintf("%d / %d", stats.SavedUsersCount, stats.TotalUsers), float32(stats.SavedUsersCount)/float32(totalU), th.P.Warn)
+				}),
+			)
 		}),
 	}
 
 	if len(stats.TopUsers) > 0 {
+		maxSec := stats.TopUsers[0].ActiveSeconds
+		if maxSec < 1 {
+			maxSec = 1
+		}
+		barPalette := [5]color.NRGBA{th.P.Brand, th.P.Success, th.P.Cyan, th.P.Warn, th.P.Danger}
 		children = append(children,
 			layout.Rigid(layout.Spacer{Height: 10}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
 					rows := []layout.FlexChild{
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Most Active Students") }),
-						layout.Rigid(layout.Spacer{Height: 6}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, "Top Activity") }),
+						layout.Rigid(layout.Spacer{Height: 8}.Layout),
 					}
-					for _, tu := range stats.TopUsers {
+					for i, tu := range stats.TopUsers {
 						tu := tu
+						col := barPalette[i%len(barPalette)]
+						frac := float32(tu.ActiveSeconds) / float32(maxSec)
+						if frac < 0.08 {
+							frac = 0.08
+						}
 						rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return layout.Inset{Top: 3, Bottom: 3}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-										return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-											layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Body(gtx, tu.Name) }),
+							return layout.Inset{Top: 4, Bottom: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+											layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+												l := material.Label(th.Mat, unit.Sp(12.5), tu.Name)
+												l.Color = th.P.Text
+												l.Font.Weight = font.SemiBold
+												l.MaxLines = 1
+												return l.Layout(gtx)
+											}),
 											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-												return th.Caption(gtx, fmt.Sprintf("%s · %d logins", tu.Branch, tu.LoginCount))
+												return th.Badge(gtx, fmtMins(tu.ActiveSeconds), th.P.Surface2, col)
 											}),
 										)
 									}),
+									layout.Rigid(layout.Spacer{Height: 4}.Layout),
 									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return th.Badge(gtx, fmtMins(tu.ActiveSeconds), th.P.Surface2, th.P.BrandText)
+										w := gtx.Constraints.Max.X
+										h := gtx.Dp(7)
+										fillBox(gtx, image.Pt(w, h), 4, th.P.Surface2)
+										fillW := int(float32(w) * frac)
+										if fillW < h {
+											fillW = h
+										}
+										fillBox(gtx, image.Pt(fillW, h), 4, col)
+										return layout.Dimensions{Size: image.Pt(w, h)}
 									}),
 								)
 							})
