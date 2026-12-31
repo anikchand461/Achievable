@@ -35,7 +35,7 @@ async function resolveResource(
   try {
     const res = await fetch(
       `${getBackendUrl()}/api/submissions/public/${encodeURIComponent(targetId)}`,
-      { cache: "no-store" }
+      { cache: "no-store", signal: AbortSignal.timeout(6000) }
     );
     if (res.ok) {
       const data = (await res.json()) as { submission?: StoredSubmission };
