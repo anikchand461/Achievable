@@ -44,6 +44,7 @@ import { useSaved } from "./SavedProvider";
 import { CommandPalette } from "./CommandPalette";
 import { OnboardingTour } from "./OnboardingTour";
 import { VerifiedBadge } from "./VerifiedBadge";
+import { OpenInAppBanner } from "./OpenInAppLink";
 
 const PRIMARY_SIDEBAR_LINKS = [
   { href: "/", label: "Dashboard", icon: Home },
@@ -800,6 +801,9 @@ export function AppShell({
               )}
             </div>
           </header>
+
+          {/* Android Open-in-App Bar on Mobile Browsers */}
+          <OpenInAppBanner pathname={pathname} />
 
           {/* Main Route Content */}
           <main id="main" className="flex-1">
