@@ -9,7 +9,10 @@ import (
 	"image/color"
 	_ "image/jpeg"
 	_ "image/png"
+	"io"
 	"net/http"
+	"net/url"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -21,6 +24,7 @@ import (
 	"campushive/mobile/internal/updater"
 	"gioui.org/app"
 	"gioui.org/font"
+	"gioui.org/io/clipboard"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
@@ -132,6 +136,7 @@ type App struct {
 
 	detailOpenBtn         widget.Clickable
 	detailSaveBtn         widget.Clickable
+	detailShareBtn        widget.Clickable
 	detailList            widget.List
 	detailRevMu           sync.Mutex
 	detailReviews         []api.ResourceReview
@@ -621,6 +626,9 @@ func (a *App) OpenSub(sub SubScreen) {
 }
 
 func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
+	if pending := platform.ConsumePendingDeepLink(); pending != "" {
+		a.handleDeepLink(pending)
+	}
 	statusCol := a.th.P.Bg
 	navCol := a.th.P.Bg
 	if !a.barsSynced || a.lastStatusColor != statusCol || a.lastNavColor != navCol {
@@ -647,6 +655,76 @@ func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
 		}
 	}
 	return a.layoutRoot(gtx, keyboardOpen)
+}
+
+func (a *App) handleDeepLink(rawURI string) {
+	u, err := url.Parse(strings.TrimSpace(rawURI))
+	if err != nil {
+		return
+	}
+	var slug string
+	if u.Scheme == "campushive" && u.Host == "r" {
+		slug = strings.Trim(u.Path, "/")
+	} else if strings.HasPrefix(u.Path, "/r/") {
+		slug = strings.Trim(strings.TrimPrefix(u.Path, "/r/"), "/")
+	}
+	if slug == "" {
+		return
+	}
+	if idx := strings.IndexByte(slug, '/'); idx != -1 {
+		slug = slug[:idx]
+	}
+	for _, res := range a.explore.combinedResources() {
+		if res.Slug == slug {
+			a.OpenResource(res)
+			return
+		}
+	}
+	if strings.HasPrefix(slug, "sub-") {
+		a.explore.LoadSubmissions()
+		go func() {
+			subs, err := a.client.ListSubmissions()
+			if err != nil {
+				return
+			}
+			for _, s := range subs {
+				if "sub-"+s.ID == slug {
+					domain := s.URL
+					if parsed, perr := url.Parse(s.URL); perr == nil && parsed.Host != "" {
+						domain = strings.TrimPrefix(parsed.Host, "www.")
+					}
+					noteStr := ""
+					if s.Note != nil {
+						noteStr = *s.Note
+					}
+					addedBy := ""
+					if s.SubmittedBy != nil {
+						addedBy = *s.SubmittedBy
+					}
+					thumbStr := ""
+					if s.ThumbnailURL != nil {
+						thumbStr = *s.ThumbnailURL
+					}
+					a.OpenResource(data.Resource{
+						Slug:         slug,
+						Title:        s.Title,
+						URL:          s.URL,
+						Domain:       domain,
+						Shelf:        s.Shelf,
+						Type:         s.Type,
+						Pricing:      s.Pricing,
+						Summary:      noteStr,
+						Review:       noteStr,
+						Score:        8,
+						AddedAt:      s.CreatedAt,
+						AddedBy:      addedBy,
+						ThumbnailURL: thumbStr,
+					})
+					return
+				}
+			}
+		}()
+	}
 }
 
 func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimensions {
@@ -1396,6 +1474,17 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 			a.Toast("Removed from bookmarks")
 		}
 	}
+	if a.detailShareBtn.Clicked(gtx) {
+		shareURL := fmt.Sprintf("%s/r/%s", platform.DefaultFrontendURL(), url.PathEscape(r.Slug))
+		sharePayload := fmt.Sprintf("Check out %q on CampusHive:\n%s", r.Title, shareURL)
+		if err := platform.ShareText(sharePayload); err != nil || runtime.GOOS != "android" {
+			gtx.Execute(clipboard.WriteCmd{
+				Type: "text",
+				Data: io.NopCloser(strings.NewReader(shareURL)),
+			})
+			a.Toast("Share link copied")
+		}
+	}
 
 	for i := range a.detailStarBtns {
 		if a.detailStarBtns[i].Clicked(gtx) {
@@ -1512,6 +1601,10 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 											lbl = "Saved"
 										}
 										return a.th.SecondaryBtn(gtx, &a.detailSaveBtn, lbl)
+									}),
+									layout.Rigid(layout.Spacer{Width: 8}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return a.th.SecondaryBtn(gtx, &a.detailShareBtn, "Share")
 									}),
 								)
 							}),

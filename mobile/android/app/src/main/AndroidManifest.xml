@@ -28,6 +28,30 @@
         </activity>
 
         <activity
+            android:name="com.campushive.app.DeepLinkActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="campushivee.vercel.app"
+                    android:pathPrefix="/r/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="campushive"
+                    android:host="r" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name="com.campushive.app.InAppBrowserActivity"
             android:exported="false"
             android:theme="@style/CampusHiveBrowserOverlayTheme"

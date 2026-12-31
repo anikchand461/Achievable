@@ -2,11 +2,12 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+import html as html_lib
 import json
 import re
 import secrets
 import smtplib
-from urllib.parse import unquote, urljoin, urlparse
+from urllib.parse import quote, unquote, urljoin, urlparse
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -147,6 +148,115 @@ def _row_to_submission(row) -> dict:
     }
 
 
+_THUMB_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+
+_DEVTO_RESERVED_SEGMENTS = {
+    "t",
+    "tag",
+    "tags",
+    "top",
+    "latest",
+    "videos",
+    "podcasts",
+    "listings",
+    "connect",
+    "api",
+    "search",
+    "about",
+    "contact",
+    "privacy",
+    "terms",
+    "code-of-conduct",
+    "enter",
+    "new",
+}
+
+
+def _extract_tag_attr(tag: str, attr: str) -> str | None:
+    m = re.search(
+        rf'\b{attr}\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))',
+        tag,
+        re.IGNORECASE,
+    )
+    if not m:
+        return None
+    val = next((g for g in m.groups() if g is not None), "").strip()
+    return html_lib.unescape(val) if val else None
+
+
+def _extract_html_thumbnail(html_text: str, base_url: str) -> str | None:
+    """Extract the best OpenGraph/Twitter image or site icon from HTML."""
+    meta_priority = {
+        "og:image": 0,
+        "og:image:secure_url": 1,
+        "og:image:url": 2,
+        "twitter:image": 3,
+        "twitter:image:src": 4,
+        "image": 5,
+    }
+    best_meta: tuple[int, str] | None = None
+    for tag in re.findall(r"<meta\b[^>]*>", html_text, re.IGNORECASE):
+        key = (
+            _extract_tag_attr(tag, "property")
+            or _extract_tag_attr(tag, "name")
+            or _extract_tag_attr(tag, "itemprop")
+            or ""
+        ).lower()
+        if key not in meta_priority:
+            continue
+        content = _extract_tag_attr(tag, "content")
+        if not content:
+            continue
+        candidate = urljoin(base_url, content)
+        if not _is_safe_http_url(candidate):
+            continue
+        rank = meta_priority[key]
+        if best_meta is None or rank < best_meta[0]:
+            best_meta = (rank, candidate[:500])
+            if rank == 0:
+                return best_meta[1]
+
+    if best_meta is not None:
+        return best_meta[1]
+
+    link_priority = {
+        "image_src": 0,
+        "apple-touch-icon": 1,
+        "apple-touch-icon-precomposed": 2,
+        "icon": 3,
+        "shortcut icon": 4,
+    }
+    best_link: tuple[int, str] | None = None
+    for tag in re.findall(r"<link\b[^>]*>", html_text, re.IGNORECASE):
+        rel = (_extract_tag_attr(tag, "rel") or "").lower()
+        href = _extract_tag_attr(tag, "href")
+        if not rel or not href:
+            continue
+        rank = link_priority.get(rel)
+        if rank is None:
+            tokens = rel.split()
+            for token in tokens:
+                if token in link_priority:
+                    rank = link_priority[token]
+                    break
+        if rank is None:
+            continue
+        candidate = urljoin(base_url, href)
+        if not _is_safe_http_url(candidate):
+            continue
+        if best_link is None or rank < best_link[0]:
+            best_link = (rank, candidate[:500])
+
+    return best_link[1] if best_link is not None else None
+
+
 async def _fetch_page_thumbnail(page_url: str) -> str | None:
     """Resolve an OpenGraph/Twitter preview image or platform thumbnail for a submitted URL."""
     try:
@@ -167,7 +277,7 @@ async def _fetch_page_thumbnail(page_url: str) -> str | None:
                 return f"https://i.ytimg.com/vi/{m_v.group(1)}/hqdefault.jpg"
             # Handle YouTube playlists / channels / handles via official oEmbed API
             try:
-                async with httpx.AsyncClient(timeout=4.5, follow_redirects=True) as yt_client:
+                async with httpx.AsyncClient(timeout=5.0, follow_redirects=True) as yt_client:
                     oe = await yt_client.get(
                         "https://www.youtube.com/oembed",
                         params={"url": page_url, "format": "json"},
@@ -182,23 +292,56 @@ async def _fetch_page_thumbnail(page_url: str) -> str | None:
             parts = [p for p in path.split("/") if p]
             if len(parts) >= 2:
                 return f"https://opengraph.githubassets.com/1/{parts[0]}/{parts[1]}"
+            if len(parts) == 1:
+                return f"https://github.com/{parts[0]}.png?size=400"
 
-        async with httpx.AsyncClient(timeout=4.5, follow_redirects=True) as client:
-            res = await client.get(
-                page_url,
-                headers={"User-Agent": "CampusHive/1.0 (+https://campushivee.vercel.app)"},
-            )
-            if res.status_code == 200 and "text/html" in (res.headers.get("content-type") or "").lower():
-                html = res.text[:250_000]
-                for pat in (
-                    r'<meta[^>]+(?:property|name)=["\'](?:og:image|twitter:image|twitter:image:src)["\'][^>]+content=["\']([^"\']+)["\']',
-                    r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+(?:property|name)=["\'](?:og:image|twitter:image|twitter:image:src)["\']',
+        if host in ("dev.to", "www.dev.to"):
+            parts = [p for p in path.split("/") if p]
+            if len(parts) >= 2 and parts[0].lower() not in _DEVTO_RESERVED_SEGMENTS:
+                try:
+                    async with httpx.AsyncClient(timeout=5.0, follow_redirects=True) as dev_client:
+                        api_res = await dev_client.get(
+                            f"https://dev.to/api/articles/{quote(parts[0], safe='')}/{quote(parts[1], safe='')}",
+                            headers={"Accept": "application/json", "User-Agent": _THUMB_HEADERS["User-Agent"]},
+                        )
+                        if api_res.status_code == 200:
+                            article = api_res.json()
+                            thumb = article.get("social_image") or article.get("cover_image")
+                            if thumb and _is_safe_http_url(str(thumb)):
+                                return str(thumb)[:500]
+                except Exception:
+                    pass
+
+        async with httpx.AsyncClient(timeout=7.0, follow_redirects=True) as client:
+            try:
+                res = await client.get(page_url, headers=_THUMB_HEADERS)
+                if (
+                    res.status_code == 200
+                    and "text/html" in (res.headers.get("content-type") or "").lower()
                 ):
-                    m = re.search(pat, html, re.IGNORECASE)
-                    if m:
-                        candidate = urljoin(str(res.url), m.group(1).strip())
-                        if _is_safe_http_url(candidate):
-                            return candidate[:500]
+                    extracted = _extract_html_thumbnail(res.text[:500_000], str(res.url))
+                    if extracted:
+                        return extracted
+            except Exception:
+                pass
+
+            # Fallback to Microlink metadata API for JS-rendered or bot-protected sites
+            try:
+                ml = await client.get(
+                    f"https://api.microlink.io/?url={quote(page_url, safe='')}",
+                    headers={"Accept": "application/json"},
+                )
+                if ml.status_code == 200:
+                    payload = ml.json()
+                    if payload.get("status") == "success":
+                        data = payload.get("data") or {}
+                        for field in ("image", "logo"):
+                            obj = data.get(field)
+                            candidate = obj.get("url") if isinstance(obj, dict) else None
+                            if candidate and _is_safe_http_url(candidate):
+                                return str(candidate)[:500]
+            except Exception:
+                pass
 
         if host:
             return f"https://www.google.com/s2/favicons?domain={host}&sz=256"

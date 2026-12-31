@@ -12,6 +12,8 @@ import {
 import { getShelfBySlug } from "@/data/shelves";
 import { readSubmissions } from "@/lib/submissions-store";
 import { SaveButton } from "@/components/SaveButton";
+import { ShareButton } from "@/components/ShareButton";
+import { OpenInAppLink } from "@/components/OpenInAppLink";
 import { ResourceCard } from "@/components/ResourceCard";
 import { ResourcePreviewSvg } from "@/components/ResourcePreviewSvg";
 import { CourseStudyTracker } from "@/components/CourseStudyTracker";
@@ -170,6 +172,7 @@ export default async function ResourceDetailPage({
               domain={resource.domain}
               title={resource.title}
               url={resource.url}
+              thumbnailUrl={resource.thumbnailUrl}
               className="h-56 w-full sm:h-64"
             />
           )}
@@ -185,6 +188,8 @@ export default async function ResourceDetailPage({
               <ArrowUpRight className="h-4 w-4" />
             </a>
             <SaveButton slug={resource.slug} title={resource.title} />
+            <ShareButton slug={resource.slug} title={resource.title} />
+            <OpenInAppLink slug={resource.slug} />
           </div>
 
           <CourseStudyTracker

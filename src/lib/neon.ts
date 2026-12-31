@@ -52,6 +52,9 @@ export async function ensureNeonSchema(): Promise<void> {
         alter table achievable_submissions add column if not exists submitted_by text
       `;
       await sql`
+        alter table achievable_submissions add column if not exists thumbnail_url text
+      `;
+      await sql`
         create table if not exists achievable_pyqs (
           id text primary key,
           code text not null,
