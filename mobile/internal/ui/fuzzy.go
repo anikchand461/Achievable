@@ -85,6 +85,28 @@ func fuzzyScore(query string, fields ...string) int {
 						}
 					}
 				}
+				// Prefix-typo match: e.g. "cheet" -> "cheatsheet", "githb" -> "github"
+				if len(tok) >= 3 && len(w) >= len(tok) {
+					pref1 := w[:len(tok)]
+					if boundedLevenshtein(tok, pref1, 1) <= 1 {
+						if s := 38 * weight; s > bestTok {
+							bestTok = s
+						}
+					} else if len(w) > len(tok) {
+						pref2 := w[:len(tok)+1]
+						if boundedLevenshtein(tok, pref2, 1) <= 1 {
+							if s := 34 * weight; s > bestTok {
+								bestTok = s
+							}
+						}
+					}
+				}
+			}
+			// Subsequence match for short abbreviations/partial typing
+			if bestTok == 0 && len(tok) >= 2 && len(tok) <= 8 && isSubsequence(tok, lf) {
+				if s := 18 * weight; s > bestTok {
+					bestTok = s
+				}
 			}
 		}
 		if bestTok == 0 {
@@ -93,6 +115,16 @@ func fuzzyScore(query string, fields ...string) int {
 		total += bestTok
 	}
 	return total
+}
+
+func isSubsequence(needle, haystack string) bool {
+	ni := 0
+	for hi := 0; hi < len(haystack) && ni < len(needle); hi++ {
+		if haystack[hi] == needle[ni] {
+			ni++
+		}
+	}
+	return ni == len(needle)
 }
 
 func splitSearchWords(s string) []string {
