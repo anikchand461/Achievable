@@ -38,6 +38,7 @@ type SearchScreen struct {
 
 	cacheKey      string
 	cachedResults []searchResult
+	loadedSubs    bool
 }
 
 var searchCats = [6]string{"All", "Resources", "Library", "Cheat Sheets", "Research", "Tools & Perks"}
@@ -385,7 +386,15 @@ func (s *SearchScreen) Layout(gtx layout.Context) layout.Dimensions {
 	extVer := s.extVer
 	s.extMu.Unlock()
 
-	cacheKey := fmt.Sprintf("%d|%s|%d", s.catIdx, q, extVer)
+	s.app.explore.mu.Lock()
+	subsVer := s.app.explore.subsVer
+	s.app.explore.mu.Unlock()
+	if !s.loadedSubs && subsVer == 0 {
+		s.loadedSubs = true
+		s.app.explore.LoadSubmissions()
+	}
+
+	cacheKey := fmt.Sprintf("%d|%s|%d|%d", s.catIdx, q, extVer, subsVer)
 	if cacheKey != s.cacheKey {
 		results := s.collectResults(q)
 
