@@ -251,6 +251,7 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 		h.app.Toast("Refreshing hackathons...")
 	}
 	if h.clearFiltersBtn.Clicked(gtx) {
+		h.focusID = ""
 		h.modeFilter = "All"
 		h.region = "All"
 		h.showEnded = false
@@ -295,13 +296,18 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 
 		var filtered []api.Hackathon
 		var statuses []hackStatusCache
-		for _, item := range all {
-			if h.focusID != "" && item.ID == h.focusID {
-				lbl, urgent, expired, _ := data.HackathonStatus(item.DeadlineISO)
-				filtered = append([]api.Hackathon{item}, filtered...)
-				statuses = append([]hackStatusCache{{lbl: lbl, urgent: urgent, expired: expired}}, statuses...)
-				continue
+		if h.focusID != "" {
+			for _, item := range all {
+				if item.ID == h.focusID {
+					lbl, urgent, expired, _ := data.HackathonStatus(item.DeadlineISO)
+					filtered = []api.Hackathon{item}
+					statuses = []hackStatusCache{{lbl: lbl, urgent: urgent, expired: expired}}
+					break
+				}
 			}
+		}
+		if len(filtered) == 0 {
+			for _, item := range all {
 			if h.modeFilter != "All" && data.HackathonMode(item) != h.modeFilter {
 				continue
 			}
@@ -330,6 +336,7 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 			}
 			filtered = append(filtered, item)
 			statuses = append(statuses, hackStatusCache{lbl: lbl, urgent: urgent, expired: expired})
+			}
 		}
 		h.filterCacheKey = cacheKey
 		h.cachedFiltered = filtered
