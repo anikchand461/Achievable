@@ -13,6 +13,8 @@ export interface AuthUser {
   name?: string | null;
   image?: string | null;
   isOwner?: boolean;
+  rollNumber?: string | null;
+  verificationStatus?: string;
 }
 
 interface AuthContextValue {

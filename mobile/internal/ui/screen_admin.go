@@ -580,9 +580,10 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 
 		ui := idx - 2
 		u := fUsers[ui]
-		roll := "No roll"
-		if u.RollNumber != nil && *u.RollNumber != "" {
-			roll = *u.RollNumber
+		hasRoll := u.RollNumber != nil && strings.TrimSpace(*u.RollNumber) != ""
+		roll := ""
+		if hasRoll {
+			roll = strings.TrimSpace(*u.RollNumber)
 		}
 		bottom := unit.Dp(5)
 		if isLast {
@@ -592,10 +593,39 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 			return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.Badge(gtx, fmt.Sprintf("%s · %s", strings.ToUpper(u.VerificationStatus), roll), th.P.Surface2, th.P.BrandText)
+						badgeLabel := "MEMBER"
+						badgeBg := th.P.Surface2
+						badgeFg := th.P.Muted
+						if u.VerificationStatus == "verified" {
+							badgeLabel = "VERIFIED"
+							badgeBg = th.P.BrandSoft
+							badgeFg = th.P.BrandText
+						} else if u.VerificationStatus == "blocked" {
+							badgeLabel = "BLOCKED"
+							badgeBg = th.P.DangerSoft
+							badgeFg = th.P.Danger
+						}
+						if hasRoll {
+							badgeLabel = fmt.Sprintf("%s · %s", badgeLabel, roll)
+						}
+						return th.Badge(gtx, badgeLabel, badgeBg, badgeFg)
 					}),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, u.Name) }),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.H2(gtx, u.Name)
+							}),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								if !hasRoll {
+									return layout.Dimensions{}
+								}
+								return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									return th.VerifiedBadge(gtx, 16)
+								})
+							}),
+						)
+					}),
 					layout.Rigid(layout.Spacer{Height: 2}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return th.Caption(gtx, fmt.Sprintf("%s · %d logins · %dm active", u.Email, u.LoginCount, u.ActiveSeconds/60))

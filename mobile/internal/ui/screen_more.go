@@ -33,6 +33,13 @@ type MoreScreen struct {
 	themeSheet bool
 	themeClose widget.Clickable
 	themeOpts  []widget.Clickable
+	rollRow    widget.Clickable
+	rollSheet  bool
+	rollClose  widget.Clickable
+	rollEd     widget.Editor
+	rollSave   widget.Clickable
+	rollSaving bool
+	rollErr    string
 	logoutRow  widget.Clickable
 
 	// News
@@ -115,6 +122,7 @@ func NewMoreScreen(a *App) *MoreScreen {
 		dealCatBtns: make([]widget.Clickable, len(data.DealCategories)),
 		progBtns:    make([]widget.Clickable, len(data.Programs)),
 		themeOpts:   make([]widget.Clickable, len(ThemeModes)),
+		rollEd:      widget.Editor{SingleLine: true},
 		subTitleEd:  widget.Editor{SingleLine: true},
 		subURLEd:    widget.Editor{SingleLine: true},
 		subNoteEd:   widget.Editor{SingleLine: false},
@@ -237,6 +245,54 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 	if m.themeClose.Clicked(gtx) {
 		m.themeSheet = false
 	}
+	if m.rollRow.Clicked(gtx) {
+		if u != nil && u.RollNumber != nil {
+			m.rollEd.SetText(strings.TrimSpace(*u.RollNumber))
+		} else {
+			m.rollEd.SetText("")
+		}
+		m.rollErr = ""
+		m.rollSheet = true
+	}
+	if m.rollClose.Clicked(gtx) {
+		m.rollSheet = false
+	}
+	if m.rollSave.Clicked(gtx) && !m.rollSaving {
+		rollVal := strings.TrimSpace(m.rollEd.Text())
+		if rollVal == "" {
+			m.rollErr = "Please enter your university roll number."
+		} else {
+			m.rollErr = ""
+			m.rollSaving = true
+			go func(roll string) {
+				updated, err := m.app.client.UpdateRollNumber(roll)
+				m.mu.Lock()
+				m.rollSaving = false
+				if err != nil {
+					m.rollErr = err.Error()
+					m.mu.Unlock()
+					m.app.Invalidate()
+					return
+				}
+				m.rollSheet = false
+				m.mu.Unlock()
+				if cur := m.app.User(); cur != nil {
+					next := *cur
+					if updated != nil && updated.RollNumber != nil {
+						r := *updated.RollNumber
+						next.RollNumber = &r
+						next.VerificationStatus = updated.VerificationStatus
+					} else {
+						r := strings.ToUpper(roll)
+						next.RollNumber = &r
+						next.VerificationStatus = "verified"
+					}
+					m.app.SetUser(&next)
+				}
+				m.app.Toast("Roll number saved · Verified tick added!")
+			}(rollVal)
+		}
+	}
 	if m.logoutRow.Clicked(gtx) {
 		m.app.Confirm("Sign out?", "You will need to sign in with Google again.", "Sign out", func() {
 			m.app.SignOut()
@@ -357,8 +413,84 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		}
 
 		email := ""
+		hasRoll := false
+		rollText := ""
 		if u != nil {
 			email = u.Email
+			if u.RollNumber != nil && strings.TrimSpace(*u.RollNumber) != "" {
+				hasRoll = true
+				rollText = strings.TrimSpace(*u.RollNumber)
+			}
+		}
+
+		rollRowWidget := func(gtx layout.Context) layout.Dimensions {
+			return m.rollRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				bg := color.NRGBA{}
+				if m.rollRow.Pressed() {
+					bg = th.P.Surface2
+				}
+				return layout.Background{}.Layout(gtx,
+					func(gtx layout.Context) layout.Dimensions {
+						if bg.A > 0 {
+							fillBox(gtx, gtx.Constraints.Min, 0, bg)
+						}
+						return layout.Dimensions{Size: gtx.Constraints.Min}
+					},
+					func(gtx layout.Context) layout.Dimensions {
+						return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							title := "Add roll number"
+							sub := "Add your university roll number for a verified tick"
+							if hasRoll {
+								if u != nil && strings.TrimSpace(u.Name) != "" {
+									title = u.Name
+								} else {
+									title = "Verified student"
+								}
+								sub = fmt.Sprintf("Roll: %s · Tap to edit", rollText)
+							}
+							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										if hasRoll {
+											return th.VerifiedBadge(gtx, 20)
+										}
+										return th.RowIcon(gtx, "about", th.P.BrandText, 20)
+									})
+								}),
+								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													l := material.Label(th.Mat, unit.Sp(14.5), title)
+													l.Color = th.P.Text
+													l.Font.Weight = font.Medium
+													return l.Layout(gtx)
+												}),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													if !hasRoll {
+														return layout.Dimensions{}
+													}
+													return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+														return th.VerifiedBadge(gtx, 15)
+													})
+												}),
+											)
+										}),
+										layout.Rigid(layout.Spacer{Height: 1}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return th.Caption(gtx, sub)
+										}),
+									)
+								}),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return th.ChevronRight(gtx, th.P.Faint, 17)
+								}),
+							)
+						})
+					},
+				)
+			})
 		}
 
 		return layout.Inset{Top: 14, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -386,12 +518,54 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(layout.Spacer{Height: 18}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.GroupedSection(gtx, "ACCOUNT", []layout.Widget{
+						rollRowWidget,
 						renderGroupedRow(&m.logoutRow, "logout", "Sign out", email, th.P.Danger, th.P.Danger),
 					})
 				}),
 			)
 		})
 	})
+
+	if m.rollSheet {
+		return layout.Stack{}.Layout(gtx,
+			layout.Expanded(func(gtx layout.Context) layout.Dimensions { return base }),
+			layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+				return th.BottomSheet(gtx, "University Roll Number", &m.rollClose, func(gtx layout.Context) layout.Dimensions {
+					m.mu.Lock()
+					saving := m.rollSaving
+					errText := m.rollErr
+					m.mu.Unlock()
+					btnLabel := "Save & Get Verified Tick"
+					if saving {
+						btnLabel = "Saving..."
+					}
+					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.Muted(gtx, "Optional: add your university roll number anytime to display a verified tick matching your theme.")
+						}),
+						layout.Rigid(layout.Spacer{Height: 12}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.InputBox(gtx, &m.rollEd, "e.g. 10300123045")
+						}),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							if errText == "" {
+								return layout.Dimensions{}
+							}
+							return layout.Inset{Top: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								l := material.Caption(th.Mat, errText)
+								l.Color = th.P.Danger
+								return l.Layout(gtx)
+							})
+						}),
+						layout.Rigid(layout.Spacer{Height: 14}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.PrimaryBtn(gtx, &m.rollSave, btnLabel)
+						}),
+					)
+				})
+			}),
+		)
+	}
 
 	if !m.themeSheet {
 		return base

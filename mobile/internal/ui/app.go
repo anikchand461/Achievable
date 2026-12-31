@@ -279,6 +279,19 @@ func (a *App) User() *api.AuthUser {
 	return a.user
 }
 
+func (a *App) SetUser(u *api.AuthUser) {
+	a.mu.Lock()
+	if u == nil {
+		a.user = nil
+	} else {
+		cp := *u
+		a.user = &cp
+	}
+	a.mu.Unlock()
+	a.store.SetCachedUser(u)
+	a.Invalidate()
+}
+
 const sessionInactivityTTL = 5 * 24 * time.Hour
 
 func (a *App) checkSession() {
@@ -1244,6 +1257,20 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 												return l.Layout(gtx)
 											}),
 										)
+									}),
+									layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+										if u.RollNumber == nil || strings.TrimSpace(*u.RollNumber) == "" {
+											return layout.Dimensions{}
+										}
+										// Small verified tick badge anchored at the bottom-right corner of the avatar.
+										badgeWrap := gtx.Dp(16)
+										off := op.Offset(image.Pt(gtx.Dp(11), gtx.Dp(11))).Push(gtx.Ops)
+										paint.FillShape(gtx.Ops, a.th.P.Surface, clip.Ellipse{Max: image.Pt(badgeWrap, badgeWrap)}.Op(gtx.Ops))
+										bOff := op.Offset(image.Pt(gtx.Dp(1), gtx.Dp(1))).Push(gtx.Ops)
+										a.th.VerifiedBadge(gtx, 14)
+										bOff.Pop()
+										off.Pop()
+										return layout.Dimensions{}
 									}),
 								)
 							})

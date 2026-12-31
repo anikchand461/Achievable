@@ -6,6 +6,7 @@ type AuthUser struct {
 	Name               string  `json:"name"`
 	Image              *string `json:"image,omitempty"`
 	IsOwner            bool    `json:"isOwner"`
+	RollNumber         *string `json:"rollNumber,omitempty"`
 	VerificationStatus string  `json:"verificationStatus"`
 }
 
