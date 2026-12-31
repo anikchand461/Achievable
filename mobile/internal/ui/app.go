@@ -853,6 +853,10 @@ func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimension
 				}
 				a.tab = newTab
 				a.sub = a.tabSub[newTab]
+				if a.sub == SubAccount {
+					a.sub = SubNone
+					a.tabSub[newTab] = SubNone
+				}
 				a.triggerAnim(dir)
 			} else if a.sub != SubNone {
 				a.pushHistory()
