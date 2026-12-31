@@ -12,6 +12,7 @@ import (
 
 	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
+	"campushive/mobile/internal/platform"
 	"campushive/mobile/internal/store"
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -91,9 +92,10 @@ type CampusScreen struct {
 	addErr           string
 	addSubmit        widget.Clickable
 
-	paperBtns   []widget.Clickable
-	pyqSaveBtns []widget.Clickable
-	linkBtns    []widget.Clickable
+	paperBtns    []widget.Clickable
+	pyqSaveBtns  []widget.Clickable
+	pyqShareBtns []widget.Clickable
+	linkBtns     []widget.Clickable
 
 	// Cached filtered PYQs to avoid scanning 3,985 papers every frame
 	pyqCacheKey      string
@@ -695,6 +697,17 @@ func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
 	})
 }
 
+func (c *CampusScreen) OpenDeepLinkPyq(id string) {
+	c.sub = CampusPyqs
+	c.pyqScope = "all"
+	c.pyqBranch = "All"
+	c.pyqSem = 0
+	if id != "" {
+		c.pyqSearch.SetText(id)
+	}
+	c.pyqCacheKey = ""
+}
+
 func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 	if c.scopeToggle.Clicked(gtx) {
 		c.showScopeMenu = !c.showScopeMenu
@@ -837,7 +850,11 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 			}
 			sc := 1
 			if q != "" {
-				sc = fuzzyScore(q, p.Code, p.Subject, p.College, p.Branch, p.Years)
+				if p.ID == q {
+					sc = 1000
+				} else {
+					sc = fuzzyScore(q, p.ID, p.Code, p.Subject, p.College, p.Branch, p.Years)
+				}
 				if sc == 0 {
 					continue
 				}
@@ -869,7 +886,16 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 	if len(c.pyqSaveBtns) < len(filtered) {
 		c.pyqSaveBtns = make([]widget.Clickable, len(filtered))
 	}
+	if len(c.pyqShareBtns) < len(filtered) {
+		c.pyqShareBtns = make([]widget.Clickable, len(filtered))
+	}
 	for i := range filtered {
+		if c.pyqShareBtns[i].Clicked(gtx) {
+			p := filtered[i]
+			shareURL := fmt.Sprintf("%s/campus?pyq=%s", platform.DefaultFrontendURL(), url.QueryEscape(p.ID))
+			c.app.ShareLink(gtx, fmt.Sprintf("%s (%s)", p.Subject, p.Code), shareURL)
+			continue
+		}
 		if c.pyqSaveBtns[i].Clicked(gtx) {
 			p := filtered[i]
 			saved := c.app.store.ToggleBookmark(store.SavedBookmark{
@@ -1254,6 +1280,10 @@ func (c *CampusScreen) layoutPyqCard(gtx layout.Context, idx int, p api.PyqPaper
 							}),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 								return th.SaveIconBtn(gtx, &c.pyqSaveBtns[idx], isSaved)
+							}),
+							layout.Rigid(layout.Spacer{Width: 6}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.ShareIconBtn(gtx, &c.pyqShareBtns[idx])
 							}),
 						)
 					}),
