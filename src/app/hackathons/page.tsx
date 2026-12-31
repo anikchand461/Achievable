@@ -117,7 +117,9 @@ export default function HackathonsPage() {
   const [platformDropdownOpen, setPlatformDropdownOpen] = useState(false);
   const platformDropdownRef = useRef<HTMLDivElement>(null);
   const [showEnded, setShowEnded] = useState(false);
-  const focusId = useSyncExternalStore(emptySubscribe, getUrlHackathonId, () => null);
+  const urlFocusId = useSyncExternalStore(emptySubscribe, getUrlHackathonId, () => null);
+  const [dismissedFocus, setDismissedFocus] = useState(false);
+  const focusId = dismissedFocus ? null : urlFocusId;
   const [now, setNow] = useState<Date | null>(null);
   const [liveHackathons, setLiveHackathons] = useState<Hackathon[]>([]);
   const [isLive, setIsLive] = useState(false);
@@ -210,11 +212,14 @@ export default function HackathonsPage() {
   const activeList = enriched.filter((h) => !h.status.isExpired);
 
   const filtered = useMemo(() => {
+    if (focusId) {
+      const exact = enriched.find((h) => h.id === focusId);
+      if (exact) return [exact];
+    }
     const activeLocKeywords = selectedLocations.flatMap(
       (id) => LOCATION_OPTIONS.find((opt) => opt.id === id)?.keywords ?? []
     );
-    const list = enriched.filter((h) => {
-      if (focusId && h.id === focusId) return true;
+    return enriched.filter((h) => {
       if (!showEnded && h.status.isExpired) return false;
       if (modeFilter !== "All" && getHackathonMode(h) !== modeFilter) return false;
       if (region !== "Everywhere" && h.region !== region) return false;
@@ -227,10 +232,6 @@ export default function HackathonsPage() {
       }
       return true;
     });
-    if (focusId) {
-      list.sort((a, b) => (a.id === focusId ? -1 : b.id === focusId ? 1 : 0));
-    }
-    return list;
   }, [enriched, modeFilter, region, selectedLocations, selectedPlatforms, showEnded, focusId]);
 
   const closesSoonCount = activeList.filter((h) => h.status.daysLeft <= 7).length;
@@ -505,6 +506,22 @@ export default function HackathonsPage() {
           >
             {showEnded ? "Showing ended" : "Show ended"}
           </button>
+          {focusId && (
+            <button
+              type="button"
+              onClick={() => {
+                setDismissedFocus(true);
+                if (typeof window !== "undefined") {
+                  window.history.replaceState(null, "", "/hackathons");
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-brand-soft px-3.5 py-1.5 text-xs font-medium text-brand-text hover:opacity-90 cursor-pointer"
+            >
+              <span>Showing shared hackathon</span>
+              <X className="h-3.5 w-3.5" />
+              <span>Show all</span>
+            </button>
+          )}
         </div>
       </div>
 
