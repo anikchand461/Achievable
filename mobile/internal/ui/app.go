@@ -676,10 +676,14 @@ func (a *App) OpenSub(sub SubScreen) {
 	a.Invalidate()
 }
 
-func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
+func (a *App) CheckPendingDeepLink() {
 	if pending := platform.ConsumePendingDeepLink(); pending != "" {
 		a.handleDeepLink(pending)
 	}
+}
+
+func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
+	a.CheckPendingDeepLink()
 	if picked := platform.ConsumePickedAvatar(); picked != "" {
 		a.UpdateAvatarDataURL(picked)
 	}
@@ -726,6 +730,10 @@ func (a *App) handleDeepLink(rawURI string) {
 	u, err := url.Parse(strings.TrimSpace(rawURI))
 	if err != nil {
 		return
+	}
+	if a.webShowing {
+		platform.HideEmbeddedWebView()
+		a.webShowing = false
 	}
 	if (u.Scheme == "campushive" && u.Host == "campus") || u.Path == "/campus" || strings.HasPrefix(u.Path, "/campus/") {
 		pyqID := strings.TrimSpace(u.Query().Get("pyq"))

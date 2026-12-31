@@ -39,6 +39,14 @@ func run(w *app.Window) error {
 		switch e := ev.(type) {
 		case app.DestroyEvent:
 			return e.Err
+		case app.ConfigEvent:
+			if e.Config.Focused {
+				application.CheckPendingDeepLink()
+				w.Invalidate()
+			}
+		case app.ViewEvent:
+			application.CheckPendingDeepLink()
+			w.Invalidate()
 		case app.FrameEvent:
 			gtx := app.NewContext(&ops, e)
 			application.Layout(gtx, e.Insets)
