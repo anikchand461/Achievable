@@ -35,7 +35,7 @@ async function resolveResource(
   try {
     const res = await fetch(
       `${getBackendUrl()}/api/submissions/public/${encodeURIComponent(targetId)}`,
-      { cache: "no-store", signal: AbortSignal.timeout(6000) }
+      { cache: "no-store", signal: AbortSignal.timeout(12000) }
     );
     if (res.ok) {
       const data = (await res.json()) as { submission?: StoredSubmission };
@@ -47,8 +47,12 @@ async function resolveResource(
     // Fallback to local store if backend is unreachable during build/offline
   }
   if (!sub) {
-    const subs = await readSubmissions();
-    sub = subs.find((s) => s.id === targetId && s.status === "approved");
+    try {
+      const subs = await readSubmissions();
+      sub = subs.find((s) => s.id === targetId && s.status === "approved");
+    } catch {
+      // Ignore fallback store errors
+    }
   }
   if (!sub) return undefined;
 

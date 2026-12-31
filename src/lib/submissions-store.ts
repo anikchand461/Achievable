@@ -62,7 +62,9 @@ function ensureDb(): void {
 
 function readLocalSubmissions(): StoredSubmission[] {
   try {
-    ensureDb();
+    if (!fs.existsSync(DB_PATH)) {
+      return [];
+    }
     const raw = fs.readFileSync(DB_PATH, "utf-8");
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
