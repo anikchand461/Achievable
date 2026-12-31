@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"image"
+	_ "image/gif"
 	"image/jpeg"
 	_ "image/png"
+	_ "golang.org/x/image/webp"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -198,7 +200,8 @@ func (tc *ThumbCache) fetchRemote(cacheKey, remoteURL string) {
 	if err != nil {
 		return
 	}
-	req.Header.Set("User-Agent", "CampusHive-Android/1.0")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
+	req.Header.Set("Accept", "image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8")
 	resp, err := tc.client.Do(req)
 	if err != nil {
 		return

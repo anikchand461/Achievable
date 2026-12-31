@@ -964,6 +964,19 @@ def delete_user(id: str = Query(..., min_length=1), _: dict = Depends(require_ow
 
 # ---------- Submissions ----------
 
+@app.get("/api/submissions/public/{sub_id}")
+def get_public_submission(sub_id: str):
+    """Return a single approved community submission for public /r/<slug> pages."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM submissions WHERE id = ? AND status = 'approved'",
+            (sub_id.strip(),),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Submission not found.")
+    return {"submission": _row_to_submission(row)}
+
+
 @app.get("/api/submissions")
 async def list_submissions(current_user: dict = Depends(require_user)):
     with get_connection() as conn:

@@ -1590,21 +1590,17 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 							}),
 							layout.Rigid(layout.Spacer{Height: 14}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 										return a.th.PrimaryBtn(gtx, &a.detailOpenBtn, "Open Resource")
 									}),
 									layout.Rigid(layout.Spacer{Width: 10}.Layout),
 									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										lbl := "Save"
-										if saved {
-											lbl = "Saved"
-										}
-										return a.th.SecondaryBtn(gtx, &a.detailSaveBtn, lbl)
+										return a.th.SaveIconBtn(gtx, &a.detailSaveBtn, saved)
 									}),
 									layout.Rigid(layout.Spacer{Width: 8}.Layout),
 									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return a.th.SecondaryBtn(gtx, &a.detailShareBtn, "Share")
+										return a.th.ShareIconBtn(gtx, &a.detailShareBtn)
 									}),
 								)
 							}),

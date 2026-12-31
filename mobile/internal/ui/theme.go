@@ -827,6 +827,47 @@ func (t *Theme) SaveIconBtn(gtx layout.Context, clk *widget.Clickable, saved boo
 	})
 }
 
+// ShareIconBtn renders a compact icon-only curved-arrow share pill button.
+func (t *Theme) ShareIconBtn(gtx layout.Context, clk *widget.Clickable) layout.Dimensions {
+	bg := t.P.Surface2
+	fg := t.P.Muted
+	border := t.P.Line
+	pressed := clk.Pressed()
+	bg = blendPress(bg, pressed)
+	return clk.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		defer pressShift(gtx, pressed).Pop()
+		gtx.Constraints.Min = image.Point{}
+		return layout.Background{}.Layout(gtx,
+			func(gtx layout.Context) layout.Dimensions {
+				t.neuInset3D(gtx, gtx.Constraints.Min, 16, bg, hairlineBorder(border), 1)
+				return layout.Dimensions{Size: gtx.Constraints.Min}
+			},
+			func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: 6, Bottom: 6, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					sz := gtx.Dp(16)
+					s := float32(sz) / 24.0
+					sw := float32(gtx.Dp(2))
+
+					var curve clip.Path
+					curve.Begin(gtx.Ops)
+					curve.MoveTo(f32.Pt(4*s, 18.5*s))
+					curve.QuadTo(f32.Pt(6.5*s, 9.5*s), f32.Pt(19*s, 9.5*s))
+					paint.FillShape(gtx.Ops, fg, clip.Stroke{Path: curve.End(), Width: sw}.Op())
+
+					var head clip.Path
+					head.Begin(gtx.Ops)
+					head.MoveTo(f32.Pt(14*s, 5*s))
+					head.LineTo(f32.Pt(19.5*s, 9.5*s))
+					head.LineTo(f32.Pt(14*s, 14*s))
+					paint.FillShape(gtx.Ops, fg, clip.Stroke{Path: head.End(), Width: sw}.Op())
+
+					return layout.Dimensions{Size: image.Pt(sz, sz)}
+				})
+			},
+		)
+	})
+}
+
 // Chip renders a selectable filter pill with safe clamped corners.
 func (t *Theme) Chip(gtx layout.Context, clk *widget.Clickable, label string, active bool) layout.Dimensions {
 	bg := t.P.Surface2
