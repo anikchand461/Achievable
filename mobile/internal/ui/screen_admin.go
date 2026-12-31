@@ -580,7 +580,9 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 
 		ui := idx - 2
 		u := fUsers[ui]
+		hasCollege := u.College != nil && strings.TrimSpace(*u.College) != ""
 		hasRoll := u.RollNumber != nil && strings.TrimSpace(*u.RollNumber) != ""
+		isVerifiedBadge := hasCollege && hasRoll
 		roll := ""
 		if hasRoll {
 			roll = strings.TrimSpace(*u.RollNumber)
@@ -617,7 +619,7 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 								return th.H2(gtx, u.Name)
 							}),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								if !hasRoll {
+								if !isVerifiedBadge {
 									return layout.Dimensions{}
 								}
 								return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {

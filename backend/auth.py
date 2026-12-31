@@ -77,7 +77,7 @@ def _extract_token(request: Request) -> str | None:
 
 
 _VERIFICATION_CACHE_TTL_S = 60.0
-_verification_cache: dict[str, tuple[str, str | None, str | None, float]] = {}
+_verification_cache: dict[str, tuple[str, str | None, str | None, str | None, float]] = {}
 
 
 def invalidate_user_cache(email: str) -> None:
@@ -95,12 +95,12 @@ def get_current_user(request: Request) -> dict | None:
     email_key = user["email"].strip().lower()
     now_ts = datetime.now(timezone.utc).timestamp()
     cached = _verification_cache.get(email_key)
-    if cached and now_ts < cached[3]:
-        verification_status, db_image, roll_number = cached[0], cached[1], cached[2]
+    if cached and now_ts < cached[4]:
+        verification_status, db_image, roll_number, college = cached[0], cached[1], cached[2], cached[3]
     else:
         with get_connection() as conn:
             row = conn.execute(
-                "SELECT verification_status, image, roll_number FROM users WHERE LOWER(email) = LOWER(?)",
+                "SELECT verification_status, image, roll_number, college FROM users WHERE LOWER(email) = LOWER(?)",
                 (user["email"],),
             ).fetchone()
         if not row:
@@ -110,16 +110,19 @@ def get_current_user(request: Request) -> dict | None:
             verification_status = "verified"
             db_image = user.get("image")
             roll_number = None
+            college = None
         else:
             verification_status = row["verification_status"]
             db_image = row["image"] or user.get("image")
             roll_number = row["roll_number"]
+            college = row["college"]
             if len(_verification_cache) > 500:
                 _verification_cache.clear()
             _verification_cache[email_key] = (
                 verification_status,
                 db_image,
                 roll_number,
+                college,
                 now_ts + _VERIFICATION_CACHE_TTL_S,
             )
 
@@ -129,6 +132,7 @@ def get_current_user(request: Request) -> dict | None:
     user["isOwner"] = is_owner
     user["verificationStatus"] = verification_status
     user["rollNumber"] = roll_number or None
+    user["college"] = college or None
     if db_image:
         user["image"] = db_image
     return user

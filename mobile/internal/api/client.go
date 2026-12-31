@@ -330,12 +330,12 @@ func (c *Client) VerifyStudent(req VerifyRequest) (*UserRecord, error) {
 	return res.User, nil
 }
 
-// UpdateRollNumber saves the user's optional university roll number and returns the updated user record.
-func (c *Client) UpdateRollNumber(rollNumber string) (*UserRecord, error) {
+// UpdateRollNumber saves the user's college name and university roll number and returns the updated user record.
+func (c *Client) UpdateRollNumber(college, rollNumber string) (*UserRecord, error) {
 	var res struct {
 		User *UserRecord `json:"user"`
 	}
-	payload := map[string]string{"rollNumber": rollNumber}
+	payload := map[string]string{"college": college, "rollNumber": rollNumber}
 	if err := c.doJSON(http.MethodPost, "/api/users/roll-number", payload, &res); err != nil {
 		return nil, err
 	}

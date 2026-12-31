@@ -36,6 +36,7 @@ type MoreScreen struct {
 	rollRow    widget.Clickable
 	rollSheet  bool
 	rollClose  widget.Clickable
+	collegeEd  widget.Editor
 	rollEd     widget.Editor
 	rollSave   widget.Clickable
 	rollSaving bool
@@ -122,6 +123,7 @@ func NewMoreScreen(a *App) *MoreScreen {
 		dealCatBtns: make([]widget.Clickable, len(data.DealCategories)),
 		progBtns:    make([]widget.Clickable, len(data.Programs)),
 		themeOpts:   make([]widget.Clickable, len(ThemeModes)),
+		collegeEd:   widget.Editor{SingleLine: true},
 		rollEd:      widget.Editor{SingleLine: true},
 		subTitleEd:  widget.Editor{SingleLine: true},
 		subURLEd:    widget.Editor{SingleLine: true},
@@ -246,6 +248,11 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		m.themeSheet = false
 	}
 	if m.rollRow.Clicked(gtx) {
+		if u != nil && u.College != nil {
+			m.collegeEd.SetText(strings.TrimSpace(*u.College))
+		} else {
+			m.collegeEd.SetText("")
+		}
 		if u != nil && u.RollNumber != nil {
 			m.rollEd.SetText(strings.TrimSpace(*u.RollNumber))
 		} else {
@@ -258,14 +265,17 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		m.rollSheet = false
 	}
 	if m.rollSave.Clicked(gtx) && !m.rollSaving {
+		collegeVal := strings.TrimSpace(m.collegeEd.Text())
 		rollVal := strings.TrimSpace(m.rollEd.Text())
-		if rollVal == "" {
+		if collegeVal == "" {
+			m.rollErr = "Please enter your college name."
+		} else if rollVal == "" {
 			m.rollErr = "Please enter your university roll number."
 		} else {
 			m.rollErr = ""
 			m.rollSaving = true
-			go func(roll string) {
-				updated, err := m.app.client.UpdateRollNumber(roll)
+			go func(college, roll string) {
+				updated, err := m.app.client.UpdateRollNumber(college, roll)
 				m.mu.Lock()
 				m.rollSaving = false
 				if err != nil {
@@ -278,19 +288,33 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 				m.mu.Unlock()
 				if cur := m.app.User(); cur != nil {
 					next := *cur
-					if updated != nil && updated.RollNumber != nil {
-						r := *updated.RollNumber
-						next.RollNumber = &r
+					if updated != nil {
+						if updated.College != nil {
+							c := *updated.College
+							next.College = &c
+						} else {
+							c := college
+							next.College = &c
+						}
+						if updated.RollNumber != nil {
+							r := *updated.RollNumber
+							next.RollNumber = &r
+						} else {
+							r := strings.ToUpper(roll)
+							next.RollNumber = &r
+						}
 						next.VerificationStatus = updated.VerificationStatus
 					} else {
+						c := college
 						r := strings.ToUpper(roll)
+						next.College = &c
 						next.RollNumber = &r
 						next.VerificationStatus = "verified"
 					}
 					m.app.SetUser(&next)
 				}
-				m.app.Toast("Roll number saved · Verified tick added!")
-			}(rollVal)
+				m.app.Toast("Verified tick added!")
+			}(collegeVal, rollVal)
 		}
 	}
 	if m.logoutRow.Clicked(gtx) {
@@ -414,14 +438,21 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 
 		email := ""
 		hasRoll := false
+		hasCollege := false
 		rollText := ""
+		collegeText := ""
 		if u != nil {
 			email = u.Email
+			if u.College != nil && strings.TrimSpace(*u.College) != "" {
+				hasCollege = true
+				collegeText = strings.TrimSpace(*u.College)
+			}
 			if u.RollNumber != nil && strings.TrimSpace(*u.RollNumber) != "" {
 				hasRoll = true
 				rollText = strings.TrimSpace(*u.RollNumber)
 			}
 		}
+		isVerified := hasCollege && hasRoll
 
 		rollRowWidget := func(gtx layout.Context) layout.Dimensions {
 			return m.rollRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -438,20 +469,20 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 					},
 					func(gtx layout.Context) layout.Dimensions {
 						return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							title := "Add roll number"
-							sub := "Add your university roll number for a verified tick"
-							if hasRoll {
+							title := "Verify student profile"
+							sub := "Add college name & roll number for a verified tick"
+							if isVerified {
 								if u != nil && strings.TrimSpace(u.Name) != "" {
 									title = u.Name
 								} else {
 									title = "Verified student"
 								}
-								sub = fmt.Sprintf("Roll: %s · Tap to edit", rollText)
+								sub = fmt.Sprintf("%s · %s · Tap to edit", collegeText, rollText)
 							}
 							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 									return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-										if hasRoll {
+										if isVerified {
 											return th.VerifiedBadge(gtx, 20)
 										}
 										return th.RowIcon(gtx, "about", th.P.BrandText, 20)
@@ -468,7 +499,7 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 													return l.Layout(gtx)
 												}),
 												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-													if !hasRoll {
+													if !isVerified {
 														return layout.Dimensions{}
 													}
 													return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -530,7 +561,7 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		return layout.Stack{}.Layout(gtx,
 			layout.Expanded(func(gtx layout.Context) layout.Dimensions { return base }),
 			layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-				return th.BottomSheet(gtx, "University Roll Number", &m.rollClose, func(gtx layout.Context) layout.Dimensions {
+				return th.BottomSheet(gtx, "Student Verification", &m.rollClose, func(gtx layout.Context) layout.Dimensions {
 					m.mu.Lock()
 					saving := m.rollSaving
 					errText := m.rollErr
@@ -541,11 +572,15 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 					}
 					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Muted(gtx, "Optional: add your university roll number anytime to display a verified tick matching your theme.")
+							return th.Muted(gtx, "Enter both your college name and university roll number to display a verified tick matching your theme.")
 						}),
 						layout.Rigid(layout.Spacer{Height: 12}.Layout),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.InputBox(gtx, &m.rollEd, "e.g. 10300123045")
+							return th.InputBox(gtx, &m.collegeEd, "College name (required)")
+						}),
+						layout.Rigid(layout.Spacer{Height: 10}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.InputBox(gtx, &m.rollEd, "University roll number (required)")
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							if errText == "" {
