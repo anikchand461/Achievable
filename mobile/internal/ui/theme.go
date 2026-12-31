@@ -502,27 +502,6 @@ func (t *Theme) neuRaised3D(gtx layout.Context, size image.Point, radius unit.Dp
 	}
 	_ = border
 	strokeBox(gtx, size, radius, darkRim, 1)
-
-	// 4. Crisp 1dp inner specular highlight along the top edge
-	topSpec := color.NRGBA{R: 255, G: 255, B: 255, A: 195}
-	if t.Dark {
-		topSpec = color.NRGBA{R: 255, G: 255, B: 255, A: 30} // ~12% opacity top-edge specular
-	}
-	topClipH := gtx.Dp(3)
-	if topClipH < 2 {
-		topClipH = 2
-	}
-	r := clampRadius(gtx, size, radius)
-	inSz := image.Pt(size.X-2, size.Y-2)
-	if inSz.X > 4 && inSz.Y > 4 {
-		// Clip to top strip so only the top edge gets the bright overhead light rim
-		topBand := clip.Rect{Max: image.Pt(size.X, topClipH+r/2)}.Push(gtx.Ops)
-		tr := op.Offset(image.Pt(1, 1)).Push(gtx.Ops)
-		rr := clip.UniformRRect(image.Rectangle{Max: inSz}, r)
-		paint.FillShape(gtx.Ops, topSpec, clip.Stroke{Path: rr.Path(gtx.Ops), Width: 1}.Op())
-		tr.Pop()
-		topBand.Pop()
-	}
 }
 
 // neuInset3D draws an inverted-depth recessed input/pill surface with inner top shadow and bottom rim light.
@@ -795,11 +774,8 @@ func (t *Theme) SaveIconBtn(gtx layout.Context, clk *widget.Clickable, saved boo
 		gtx.Constraints.Min = image.Point{}
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
-				if saved {
-					t.neuRaised3D(gtx, gtx.Constraints.Min, 16, bg, border)
-				} else {
-					t.neuInset3D(gtx, gtx.Constraints.Min, 16, bg, hairlineBorder(border), 1)
-				}
+				fillBox(gtx, gtx.Constraints.Min, 16, bg)
+				strokeBox(gtx, gtx.Constraints.Min, 16, hairlineBorder(border), 1)
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			},
 			func(gtx layout.Context) layout.Dimensions {
@@ -839,7 +815,8 @@ func (t *Theme) ShareIconBtn(gtx layout.Context, clk *widget.Clickable) layout.D
 		gtx.Constraints.Min = image.Point{}
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
-				t.neuInset3D(gtx, gtx.Constraints.Min, 16, bg, hairlineBorder(border), 1)
+				fillBox(gtx, gtx.Constraints.Min, 16, bg)
+				strokeBox(gtx, gtx.Constraints.Min, 16, hairlineBorder(border), 1)
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			},
 			func(gtx layout.Context) layout.Dimensions {
@@ -885,11 +862,8 @@ func (t *Theme) Chip(gtx layout.Context, clk *widget.Clickable, label string, ac
 		gtx.Constraints.Min = image.Point{}
 		return layout.Background{}.Layout(gtx,
 			func(gtx layout.Context) layout.Dimensions {
-				if active {
-					t.neuRaised3D(gtx, gtx.Constraints.Min, 20, bg, border)
-				} else {
-					t.neuInset3D(gtx, gtx.Constraints.Min, 20, bg, hairlineBorder(border), 1)
-				}
+				fillBox(gtx, gtx.Constraints.Min, 20, bg)
+				strokeBox(gtx, gtx.Constraints.Min, 20, hairlineBorder(border), 1)
 				return layout.Dimensions{Size: gtx.Constraints.Min}
 			},
 			func(gtx layout.Context) layout.Dimensions {
