@@ -101,6 +101,7 @@ export function AdminClient() {
   const [pyqs, setPyqs] = useState<AdminPyqPaper[]>([]);
   const [pyqFilter, setPyqFilter] = useState<"pending" | "all">("pending");
   const [adminTab, setAdminTab] = useState<"analytics" | "users" | "reviews">("analytics");
+  const [catchupFilter, setCatchupFilter] = useState<"not_approved" | "approved">("not_approved");
   const [users, setUsers] = useState<TrackedUser[]>([]);
   const [dailyStats, setDailyStats] = useState<DailyActiveStats | null>(null);
   const [refreshingDaily, setRefreshingDaily] = useState(false);
@@ -292,8 +293,13 @@ export function AdminClient() {
 
   const verifiedCount = users.filter((u) => u.verificationStatus === "verified").length;
   const blockedCount = users.filter((u) => u.verificationStatus === "blocked").length;
+  const activeSubmissions = submissions.filter((s) => s.status !== "approved");
+  const approvedSubmissions = submissions.filter((s) => s.status === "approved");
   const pendingSubmissions = submissions.filter((s) => s.status === "pending").length;
   const pendingPyqs = pyqs.filter((p) => p.status === "pending").length;
+  const approvedPyqs = pyqs.filter((p) => p.status === "approved");
+  const visibleSubmissions =
+    catchupFilter === "approved" ? approvedSubmissions : activeSubmissions;
   const visiblePyqs =
     pyqFilter === "pending"
       ? pyqs.filter((p) => p.status === "pending" || p.status === "rejected")
@@ -598,27 +604,65 @@ export function AdminClient() {
 
       {adminTab === "reviews" && (
         <>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Clock className="h-5 w-5 text-brand-text" />
+              <h2 className="text-xl font-semibold">
+                {catchupFilter === "approved"
+                  ? `Approved Catchups (${approvedSubmissions.length})`
+                  : `Catchups (${activeSubmissions.length})`}
+              </h2>
+            </div>
+
+            <select
+              aria-label="Filter catchups by approval status"
+              value={catchupFilter}
+              onChange={(e) =>
+                setCatchupFilter(e.target.value as "not_approved" | "approved")
+              }
+              className="h-9 rounded-full bg-surface px-4 text-xs font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] focus:outline-none focus:ring-2 focus:ring-brand/40 cursor-pointer"
+            >
+              <option value="not_approved">
+                Not approved ({activeSubmissions.length})
+              </option>
+              <option value="approved">
+                Approved ({approvedSubmissions.length})
+              </option>
+            </select>
+          </div>
+
           {loading ? (
             <div className="space-y-3">
               <div className="h-24 animate-pulse rounded-2xl bg-surface" />
               <div className="h-24 animate-pulse rounded-2xl bg-surface" />
             </div>
-          ) : submissions.length === 0 ? (
+          ) : visibleSubmissions.length === 0 ? (
         <div className="rounded-2xl bg-surface p-10 text-center shadow-[var(--shadow-card)] space-y-2">
           <Clock className="mx-auto h-6 w-6 text-faint" />
-          <p className="font-medium">No submissions in the queue yet</p>
+          <p className="font-medium">
+            {catchupFilter === "approved"
+              ? "No approved catchups yet"
+              : "No active catchups in the queue right now"}
+          </p>
           <p className="text-sm text-muted-foreground">
-            Submit a resource on{" "}
-            <Link href="/submit" className="text-brand-text hover:underline">
-              /submit
-            </Link>{" "}
-            and it will appear here for review.
+            {catchupFilter === "approved" ? (
+              "Switch the dropdown to Not approved to review pending submissions."
+            ) : (
+              <>
+                Submit a resource on{" "}
+                <Link href="/submit" className="text-brand-text hover:underline">
+                  /submit
+                </Link>{" "}
+                and it will appear here for review.
+              </>
+            )}
           </p>
         </div>
       ) : (
         <div className="space-y-3">
-          {submissions.map((sub) => {
+          {visibleSubmissions.map((sub) => {
             const shelf = getShelfBySlug(sub.shelf);
+            const isApproved = sub.status === "approved";
             return (
               <div
                 key={sub.id}
@@ -628,7 +672,7 @@ export function AdminClient() {
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span
                       className={`rounded-full px-2.5 py-0.5 font-medium capitalize ${
-                        sub.status === "approved"
+                        isApproved
                           ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                           : sub.status === "rejected"
                           ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
@@ -659,22 +703,26 @@ export function AdminClient() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setStatus(sub.id, "approved")}
-                    className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 cursor-pointer"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    Approve
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStatus(sub.id, "rejected")}
-                    className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    Reject
-                  </button>
+                  {!isApproved && (
+                    <button
+                      type="button"
+                      onClick={() => setStatus(sub.id, "approved")}
+                      className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90 cursor-pointer"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      Approve
+                    </button>
+                  )}
+                  {!isApproved && sub.status !== "rejected" && (
+                    <button
+                      type="button"
+                      onClick={() => setStatus(sub.id, "rejected")}
+                      className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Reject
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => deleteSubmission(sub.id, sub.title)}
@@ -784,7 +832,7 @@ export function AdminClient() {
                       Approve
                     </button>
                   )}
-                  {paper.status !== "rejected" && (
+                  {paper.status !== "approved" && paper.status !== "rejected" && (
                     <button
                       type="button"
                       onClick={() => setPyqStatus(paper.id, "rejected")}

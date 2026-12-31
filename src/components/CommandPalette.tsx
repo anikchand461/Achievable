@@ -18,7 +18,11 @@ import { RESOURCES } from "@/data/resources";
 import { SHELVES } from "@/data/shelves";
 import { fuzzyScore } from "@/lib/fuzzy";
 import { HACKATHONS, PROGRAMS } from "@/data/events";
-import { HIT_PYQS, MAKAUT_PYQS } from "@/data/makaut";
+import { HIT_PYQS, MAKAUT_PYQS, type PyqPaper } from "@/data/makaut";
+import { LEARNING_PATHS } from "@/data/paths";
+import { STUDENT_DEALS } from "@/data/deals";
+import { CONTRIBUTOR_BOOKS } from "@/data/contributor-resources";
+import type { StoredSubmission } from "@/lib/submissions-store";
 import type { ExternalSearchResult } from "@/app/search-api/route";
 import { InAppViewerModal } from "./InAppViewerModal";
 import resourceThumbnails from "@/data/resource-thumbnails.json";
@@ -30,12 +34,22 @@ const HACK_THUMBS = hackathonThumbnails as Record<string, string | undefined>;
 interface SiteItem {
   id: string;
   section: "site";
-  kind: "Resource" | "Shelf" | "Open Source" | "Hackathon" | "HIT PYQ" | "MAKAUT PYQ";
+  kind:
+    | "Resource"
+    | "Shelf"
+    | "Roadmap"
+    | "Deal"
+    | "Book"
+    | "Open Source"
+    | "Hackathon"
+    | "HIT PYQ"
+    | "MAKAUT PYQ";
   title: string;
   subtitle: string;
   href: string;
   embedUrl?: string;
   externalUrl?: string;
+  searchText?: string;
 }
 
 interface InternetItem {
@@ -76,6 +90,35 @@ export function CommandPalette({
     officialUrl: string;
     isVideo?: boolean;
   } | null>(null);
+  const [approvedSubmissions, setApprovedSubmissions] = useState<StoredSubmission[]>([]);
+  const [dynamicPyqs, setDynamicPyqs] = useState<PyqPaper[]>([]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+
+    fetch("/api/submissions")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        const subs: StoredSubmission[] = Array.isArray(d.submissions) ? d.submissions : [];
+        setApprovedSubmissions(subs.filter((s) => s.status === "approved"));
+      })
+      .catch(() => {});
+
+    fetch("/api/pyqs")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d) return;
+        const papers: PyqPaper[] = Array.isArray(d.papers) ? d.papers : [];
+        setDynamicPyqs(papers);
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
 
   const allSiteItems = useMemo<SiteItem[]>(() => {
     const resItems: SiteItem[] = RESOURCES.map((r) => ({
@@ -85,7 +128,27 @@ export function CommandPalette({
       title: r.title,
       subtitle: `${r.type} · ${r.pricing} · ${r.domain}`,
       href: `/r/${r.slug}`,
+      searchText: `${r.summary} ${r.tags.join(" ")} ${r.shelf}`,
     }));
+    const communityItems: SiteItem[] = approvedSubmissions.map((s) => {
+      let domain = s.url;
+      try {
+        domain = new URL(s.url).hostname.replace(/^www\./, "");
+      } catch {
+        // keep raw
+      }
+      return {
+        id: `sub-${s.id}`,
+        section: "site",
+        kind: "Resource",
+        title: s.title,
+        subtitle: `${s.type} · ${s.pricing} · ${domain}`,
+        href: "/explore",
+        embedUrl: s.url,
+        externalUrl: s.url,
+        searchText: `${s.note ?? ""} ${s.shelf} Community Pick`,
+      };
+    });
     const shelfItems: SiteItem[] = SHELVES.map((s) => ({
       id: `s-${s.slug}`,
       section: "site",
@@ -93,6 +156,35 @@ export function CommandPalette({
       title: s.name,
       subtitle: s.description,
       href: `/s/${s.slug}`,
+    }));
+    const pathItems: SiteItem[] = LEARNING_PATHS.map((p) => ({
+      id: `path-${p.slug}`,
+      section: "site",
+      kind: "Roadmap",
+      title: p.title,
+      subtitle: `${p.audience} · ${p.duration}`,
+      href: `/paths#${p.slug}`,
+      searchText: p.subtitle,
+    }));
+    const dealItems: SiteItem[] = STUDENT_DEALS.map((d) => ({
+      id: `deal-${d.id}`,
+      section: "site",
+      kind: "Deal",
+      title: d.title,
+      subtitle: `${d.provider} · ${d.badge} · ${d.category}`,
+      href: "/deals",
+      searchText: d.summary,
+    }));
+    const bookItems: SiteItem[] = CONTRIBUTOR_BOOKS.map((b) => ({
+      id: b.id,
+      section: "site",
+      kind: "Book",
+      title: b.title,
+      subtitle: `${b.category.replace(/_/g, " ")} · by ${b.contributor}`,
+      href: "/books",
+      embedUrl: b.embedUrl,
+      externalUrl: b.readUrl,
+      searchText: b.filename,
     }));
     const hackItems: SiteItem[] = HACKATHONS.map((h) => ({
       id: `h-${h.id}`,
@@ -110,6 +202,9 @@ export function CommandPalette({
       subtitle: `${p.organizer} · ${p.timeline} · ${p.stipend}`,
       href: "/programs",
     }));
+    const staticPyqKeys = new Set(
+      [...HIT_PYQS, ...MAKAUT_PYQS].map((p) => `${p.id}|${p.url}`)
+    );
     const hitPyqItems: SiteItem[] = HIT_PYQS.map((p) => ({
       id: `pyq-hit-${p.id}`,
       section: "site",
@@ -130,8 +225,32 @@ export function CommandPalette({
       embedUrl: p.url,
       externalUrl: p.url,
     }));
-    return [...resItems, ...shelfItems, ...programItems, ...hackItems, ...hitPyqItems, ...makautPyqItems];
-  }, []);
+    const extraPyqItems: SiteItem[] = dynamicPyqs
+      .filter((p) => !staticPyqKeys.has(`${p.id}|${p.url}`))
+      .map((p) => ({
+        id: `pyq-dyn-${p.id}`,
+        section: "site",
+        kind: p.code.startsWith("HIT") ? "HIT PYQ" : "MAKAUT PYQ",
+        title: p.subject,
+        subtitle: `${p.code} · ${p.branch} · Sem ${p.semester} · ${p.years}`,
+        href: "/campus#pyqs",
+        embedUrl: p.url,
+        externalUrl: p.url,
+      }));
+    return [
+      ...communityItems,
+      ...resItems,
+      ...shelfItems,
+      ...pathItems,
+      ...dealItems,
+      ...bookItems,
+      ...programItems,
+      ...hackItems,
+      ...hitPyqItems,
+      ...makautPyqItems,
+      ...extraPyqItems,
+    ];
+  }, [approvedSubmissions, dynamicPyqs]);
 
   const siteResults = useMemo(() => {
     const q = query.trim();
@@ -139,7 +258,7 @@ export function CommandPalette({
     return allSiteItems
       .map((item) => ({
         item,
-        score: fuzzyScore(q, [item.title, item.subtitle, item.kind]),
+        score: fuzzyScore(q, [item.title, item.subtitle, item.kind, item.searchText ?? ""]),
       }))
       .filter((entry) => entry.score > 0)
       .sort((a, b) => b.score - a.score)

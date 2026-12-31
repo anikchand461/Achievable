@@ -26,6 +26,10 @@ type AdminScreen struct {
 	dailyStats  *api.DailyActiveResponse
 	subTab        int // 0=Analytics, 1=Users, 2=Catchups
 	subTabBtns    [3]widget.Clickable
+	catchupApproved bool
+	showCatchupMenu bool
+	catchupToggle   widget.Clickable
+	catchupOptBtns  [2]widget.Clickable
 	rangeDays     int // 7, 14, 30, or 0 for Custom
 	showRangeMenu bool
 	rangeToggle   widget.Clickable
@@ -39,6 +43,7 @@ type AdminScreen struct {
 	subAppBtns []widget.Clickable
 	subRejBtns []widget.Clickable
 	subDelBtns []widget.Clickable
+	appDelBtns []widget.Clickable
 
 	usrVerBtns []widget.Clickable
 	usrBlkBtns []widget.Clickable
@@ -94,6 +99,17 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 		if ad.subTabBtns[i].Clicked(gtx) {
 			ad.subTab = i
 		}
+	}
+	if ad.catchupToggle.Clicked(gtx) {
+		ad.showCatchupMenu = !ad.showCatchupMenu
+	}
+	if ad.catchupOptBtns[0].Clicked(gtx) {
+		ad.catchupApproved = false
+		ad.showCatchupMenu = false
+	}
+	if ad.catchupOptBtns[1].Clicked(gtx) {
+		ad.catchupApproved = true
+		ad.showCatchupMenu = false
 	}
 	if ad.rangeToggle.Clicked(gtx) {
 		ad.showRangeMenu = !ad.showRangeMenu
@@ -160,12 +176,22 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 	dailyStats := ad.dailyStats
 	ad.mu.Unlock()
 
-	if len(ad.subAppBtns) < len(subs) {
-		ad.subAppBtns = make([]widget.Clickable, len(subs))
-		ad.subRejBtns = make([]widget.Clickable, len(subs))
-		ad.subDelBtns = make([]widget.Clickable, len(subs))
+	var activeSubs []api.Submission
+	var approvedSubs []api.Submission
+	for _, s := range subs {
+		if s.Status == "approved" {
+			approvedSubs = append(approvedSubs, s)
+		} else {
+			activeSubs = append(activeSubs, s)
+		}
 	}
-	for i, s := range subs {
+
+	if len(ad.subAppBtns) < len(activeSubs) {
+		ad.subAppBtns = make([]widget.Clickable, len(activeSubs))
+		ad.subRejBtns = make([]widget.Clickable, len(activeSubs))
+		ad.subDelBtns = make([]widget.Clickable, len(activeSubs))
+	}
+	for i, s := range activeSubs {
 		s := s
 		if ad.subAppBtns[i].Clicked(gtx) {
 			go func() {
@@ -195,6 +221,25 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 						ad.app.Toast(err.Error())
 					} else {
 						ad.app.Toast("Deleted submission")
+						ad.LoadAll()
+					}
+				}()
+			})
+		}
+	}
+
+	if len(ad.appDelBtns) < len(approvedSubs) {
+		ad.appDelBtns = make([]widget.Clickable, len(approvedSubs))
+	}
+	for i, s := range approvedSubs {
+		sub := s
+		if ad.appDelBtns[i].Clicked(gtx) {
+			ad.app.Confirm("Delete catchup?", "Remove \""+sub.Title+"\" permanently?", "Delete", func() {
+				go func() {
+					if err := ad.app.client.DeleteSubmission(sub.ID); err != nil {
+						ad.app.Toast(err.Error())
+					} else {
+						ad.app.Toast("Deleted catchup")
 						ad.LoadAll()
 					}
 				}()
@@ -305,9 +350,16 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 	case 1: // Users
 		total = 2 + len(fUsers)
 	default: // Catchups / Reviews
-		total = 1 + len(subs)
-		if len(subs) == 0 {
-			total = 2
+		if ad.catchupApproved {
+			total = 1 + len(approvedSubs)
+			if len(approvedSubs) == 0 {
+				total = 2
+			}
+		} else {
+			total = 1 + len(activeSubs)
+			if len(activeSubs) == 0 {
+				total = 2
+			}
 		}
 	}
 
@@ -328,7 +380,7 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(layout.Spacer{Height: 6}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return th.Muted(gtx, fmt.Sprintf("%d users (%d verified) · %d submissions", len(users), verifiedCount, len(subs)))
+						return th.Muted(gtx, fmt.Sprintf("%d users (%d verified) · %d active · %d approved", len(users), verifiedCount, len(activeSubs), len(approvedSubs)))
 					}),
 					layout.Rigid(layout.Spacer{Height: 10}.Layout),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -336,6 +388,35 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 							return th.Chip(gtx, &ad.subTabBtns[ti], tabLabels[ti], ad.subTab == ti)
 						})
 					}),
+				}
+				if ad.subTab == 2 {
+					filterLbl := fmt.Sprintf("Not approved (%d)", len(activeSubs))
+					if ad.catchupApproved {
+						filterLbl = fmt.Sprintf("Approved (%d)", len(approvedSubs))
+					}
+					catchupOpts := [2]string{
+						fmt.Sprintf("Not approved (%d)", len(activeSubs)),
+						fmt.Sprintf("Approved (%d)", len(approvedSubs)),
+					}
+					headerChildren = append(headerChildren,
+						layout.Rigid(layout.Spacer{Height: 12}.Layout),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return th.Chip(gtx, &ad.catchupToggle, "Status: "+filterLbl+" v", ad.showCatchupMenu)
+						}),
+					)
+					if ad.showCatchupMenu {
+						headerChildren = append(headerChildren,
+							layout.Rigid(layout.Spacer{Height: 6}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+									return th.FlowWrap(gtx, 6, 6, 2, func(gtx layout.Context, ci int) layout.Dimensions {
+										active := (ci == 0 && !ad.catchupApproved) || (ci == 1 && ad.catchupApproved)
+										return th.Chip(gtx, &ad.catchupOptBtns[ci], catchupOpts[ci], active)
+									})
+								})
+							}),
+						)
+					}
 				}
 				if ad.subTab == 0 {
 					rangeLbl := "Custom range"
@@ -412,15 +493,48 @@ func (ad *AdminScreen) Layout(gtx layout.Context) layout.Dimensions {
 
 		isLast := idx == total-1
 		if ad.subTab == 2 {
-			if len(subs) == 0 {
+			if ad.catchupApproved {
+				if len(approvedSubs) == 0 {
+					return layout.Inset{Top: 8, Bottom: dockClearance, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+							return th.Muted(gtx, "No approved catchups yet.")
+						})
+					})
+				}
+				si := idx - 1
+				s := approvedSubs[si]
+				bottom := unit.Dp(5)
+				if isLast {
+					bottom = dockClearance
+				}
+				return layout.Inset{Top: 5, Bottom: bottom, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.Badge(gtx, fmt.Sprintf("APPROVED · %s", s.Shelf), th.P.SuccessSoft, th.P.Success)
+							}),
+							layout.Rigid(layout.Spacer{Height: 6}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, s.Title) }),
+							layout.Rigid(layout.Spacer{Height: 2}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, s.URL) }),
+							layout.Rigid(layout.Spacer{Height: 8}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.DangerBtn(gtx, &ad.appDelBtns[si], "Delete")
+							}),
+						)
+					})
+				})
+			}
+
+			if len(activeSubs) == 0 {
 				return layout.Inset{Top: 8, Bottom: dockClearance, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-						return th.Muted(gtx, "No resource submissions or catchups in queue.")
+						return th.Muted(gtx, "No active catchups in queue. Use the Status dropdown to view Approved catchups.")
 					})
 				})
 			}
 			si := idx - 1
-			s := subs[si]
+			s := activeSubs[si]
 			bottom := unit.Dp(5)
 			if isLast {
 				bottom = dockClearance
