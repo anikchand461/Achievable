@@ -802,7 +802,6 @@ func (m *MoreScreen) layoutThemeSheet(gtx layout.Context, th *Theme) layout.Dime
 
 func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 	u := m.app.User()
-	isOwner := u != nil && u.IsOwner
 
 	type hubItem struct {
 		icon  string
@@ -833,9 +832,6 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		{"oss", "Open Source & Issues", "GSoC, LFX, Outreachy + Good First Issues", SubPrograms, th.P.Success},
 		{"deals", "Student Deals", "Free & discounted tools for students", SubDeals, th.P.Warn},
 		{"about", "About CampusHive", "Curation standards & 9-point rubric", SubAbout, th.P.Muted},
-	}
-	if isOwner {
-		perks = append(perks, hubItem{"admin", "Admin Console", "Moderate submissions & manage users", SubAdmin, th.P.Danger})
 	}
 
 	allItems := make([]hubItem, 0, len(community)+len(tools)+len(perks))
