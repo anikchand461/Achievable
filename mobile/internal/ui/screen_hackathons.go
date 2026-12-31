@@ -2,12 +2,14 @@ package ui
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
 
 	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
+	"campushive/mobile/internal/platform"
 	"campushive/mobile/internal/store"
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -34,6 +36,7 @@ type HackathonsScreen struct {
 	region            string
 	modeFilter        string
 	showEnded         bool
+	focusID           string
 	showRegions       bool
 	showLocations     bool
 	selectedLocs      map[string]bool
@@ -53,6 +56,17 @@ type HackathonsScreen struct {
 	clearFiltersBtn   widget.Clickable
 	itemBtns          []widget.Clickable
 	saveBtns          []widget.Clickable
+	shareBtns         []widget.Clickable
+}
+
+func (h *HackathonsScreen) OpenDeepLinkHackathon(id string) {
+	h.focusID = id
+	if id != "" {
+		h.region = "All"
+		h.modeFilter = "All"
+		h.showEnded = true
+	}
+	h.filterCacheKey = ""
 }
 
 type hackStatusCache struct {
@@ -273,7 +287,7 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	platCount := len(platKeys)
 
 	minuteBucket := time.Now().Unix() / 60
-	cacheKey := fmt.Sprintf("%s|%s|%t|%s|%s|%d|%d", h.modeFilter, h.region, h.showEnded, strings.Join(locKeys, ","), strings.Join(platKeys, ","), hacksVer, minuteBucket)
+	cacheKey := fmt.Sprintf("%s|%s|%t|%s|%s|%s|%d|%d", h.modeFilter, h.region, h.showEnded, h.focusID, strings.Join(locKeys, ","), strings.Join(platKeys, ","), hacksVer, minuteBucket)
 	if cacheKey != h.filterCacheKey {
 		h.mu.Lock()
 		all := append([]api.Hackathon(nil), h.hacks...)
@@ -282,6 +296,12 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 		var filtered []api.Hackathon
 		var statuses []hackStatusCache
 		for _, item := range all {
+			if h.focusID != "" && item.ID == h.focusID {
+				lbl, urgent, expired, _ := data.HackathonStatus(item.DeadlineISO)
+				filtered = append([]api.Hackathon{item}, filtered...)
+				statuses = append([]hackStatusCache{{lbl: lbl, urgent: urgent, expired: expired}}, statuses...)
+				continue
+			}
 			if h.modeFilter != "All" && data.HackathonMode(item) != h.modeFilter {
 				continue
 			}
@@ -324,7 +344,16 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 	if len(h.saveBtns) < len(filtered) {
 		h.saveBtns = make([]widget.Clickable, len(filtered))
 	}
+	if len(h.shareBtns) < len(filtered) {
+		h.shareBtns = make([]widget.Clickable, len(filtered))
+	}
 	for i := range filtered {
+		if h.shareBtns[i].Clicked(gtx) {
+			item := filtered[i]
+			shareURL := fmt.Sprintf("%s/hackathons?id=%s", platform.DefaultFrontendURL(), url.QueryEscape(item.ID))
+			h.app.ShareLink(gtx, item.Title, shareURL)
+			continue
+		}
 		if h.saveBtns[i].Clicked(gtx) {
 			item := filtered[i]
 			saved := h.app.store.ToggleBookmark(store.SavedBookmark{
@@ -602,6 +631,10 @@ func (h *HackathonsScreen) Layout(gtx layout.Context) layout.Dimensions {
 										layout.Rigid(layout.Spacer{Width: 8}.Layout),
 										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 											return th.SaveIconBtn(gtx, &h.saveBtns[idx-1], isSaved)
+										}),
+										layout.Rigid(layout.Spacer{Width: 6}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											return th.ShareIconBtn(gtx, &h.shareBtns[idx-1])
 										}),
 									)
 								}),

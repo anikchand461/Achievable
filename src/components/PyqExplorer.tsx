@@ -1,6 +1,13 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+
+const emptySubscribe = () => () => {};
+
+function getUrlPyqId(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("pyq")?.trim() || null;
+}
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -33,6 +40,7 @@ import {
 } from "@/data/makaut";
 import { getResourceBySlug } from "@/data/resources";
 import { fuzzyScore } from "@/lib/fuzzy";
+import { ShareIconButton } from "./ShareButton";
 
 type GroupByMode = "subject" | "semester" | "year" | "flat";
 type ScopeMode = "hit" | "snu" | "makaut";
@@ -146,6 +154,7 @@ export function PyqExplorer({
   const [yearFilter, setYearFilter] = useState<string>("All");
   const [subjectFilter, setSubjectFilter] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
+  const deepLinkPyqId = useSyncExternalStore(emptySubscribe, getUrlPyqId, () => null);
   const [groupBy, setGroupBy] = useState<GroupByMode>(
     effectiveDefaultScope === "makaut" ? "semester" : "subject"
   );
@@ -287,6 +296,10 @@ export function PyqExplorer({
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim();
+    if (!q && deepLinkPyqId) {
+      const exact = papers.find((p) => p.id === deepLinkPyqId && !hiddenPyqIds.has(p.id));
+      if (exact) return [exact];
+    }
     const matches = papers.filter((p) => {
       if (hiddenPyqIds.has(p.id)) return false;
       if (inferScope(p) !== scope) return false;
@@ -302,19 +315,23 @@ export function PyqExplorer({
     return matches
       .map((p) => ({
         paper: p,
-        score: fuzzyScore(q, [
-          p.code,
-          p.subject,
-          p.college ?? "",
-          p.branch,
-          p.years,
-          `sem ${p.semester} semester ${p.semester} s${p.semester}`,
-        ]),
+        score:
+          p.id === q
+            ? 1000
+            : fuzzyScore(q, [
+                p.id,
+                p.code,
+                p.subject,
+                p.college ?? "",
+                p.branch,
+                p.years,
+                `sem ${p.semester} semester ${p.semester} s${p.semester}`,
+              ]),
       }))
       .filter((entry) => entry.score > 0)
       .sort((a, b) => b.score - a.score)
       .map((entry) => entry.paper);
-  }, [papers, scope, branch, semester, yearFilter, subjectFilter, searchQuery, hiddenPyqIds]);
+  }, [papers, scope, branch, semester, yearFilter, subjectFilter, searchQuery, hiddenPyqIds, deepLinkPyqId]);
 
   const grouped = useMemo(() => {
     if (groupBy === "flat") {
@@ -1549,6 +1566,10 @@ export function PyqExplorer({
                             }`}
                           />
                         </button>
+                        <ShareIconButton
+                          title={`${paper.subject} (${paper.code})`}
+                          path={`/campus?pyq=${encodeURIComponent(paper.id)}`}
+                        />
                         <button
                           type="button"
                           onClick={() => openRemotePaper(paper, false)}

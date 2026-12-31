@@ -40,6 +40,14 @@
                     android:scheme="https"
                     android:host="campushivee.vercel.app"
                     android:pathPrefix="/r/" />
+                <data
+                    android:scheme="https"
+                    android:host="campushivee.vercel.app"
+                    android:pathPrefix="/campus" />
+                <data
+                    android:scheme="https"
+                    android:host="campushivee.vercel.app"
+                    android:pathPrefix="/hackathons" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -48,6 +56,12 @@
                 <data
                     android:scheme="campushive"
                     android:host="r" />
+                <data
+                    android:scheme="campushive"
+                    android:host="campus" />
+                <data
+                    android:scheme="campushive"
+                    android:host="hackathons" />
             </intent-filter>
         </activity>
 

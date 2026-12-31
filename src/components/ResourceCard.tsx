@@ -13,6 +13,7 @@ import { ResourcePreviewSvg } from "./ResourcePreviewSvg";
 import { InAppViewerModal } from "./InAppViewerModal";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { ResourceReviews } from "./ResourceReviews";
+import { ShareIconButton } from "./ShareButton";
 
 const PRICING_STYLES: Record<Resource["pricing"], string> = {
   Free: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/20",
@@ -168,6 +169,10 @@ export function ResourceCard({
               >
                 <Bookmark className={`h-3.5 w-3.5 ${saved ? "fill-current" : ""}`} />
               </button>
+              <ShareIconButton
+                title={resource.title}
+                path={`/r/${encodeURIComponent(resource.slug)}`}
+              />
             </div>
           </div>
 
@@ -418,6 +423,11 @@ export function ResourceCard({
                     {isAuthenticated ? "Open full page →" : "Sign in to open →"}
                   </Link>
                   <div className="flex items-center gap-2">
+                    <ShareIconButton
+                      title={resource.title}
+                      path={`/r/${encodeURIComponent(resource.slug)}`}
+                      size="md"
+                    />
                     <button
                       type="button"
                       onClick={() => toggleSave(resource.slug)}

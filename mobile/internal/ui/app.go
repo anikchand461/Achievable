@@ -657,9 +657,42 @@ func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
 	return a.layoutRoot(gtx, keyboardOpen)
 }
 
+func (a *App) ShareLink(gtx layout.Context, title, shareURL string) {
+	sharePayload := fmt.Sprintf("Check out %q on CampusHive:\n%s", title, shareURL)
+	if err := platform.ShareText(sharePayload); err != nil || runtime.GOOS != "android" {
+		gtx.Execute(clipboard.WriteCmd{
+			Type: "text",
+			Data: io.NopCloser(strings.NewReader(shareURL)),
+		})
+		a.Toast("Share link copied")
+	}
+}
+
 func (a *App) handleDeepLink(rawURI string) {
 	u, err := url.Parse(strings.TrimSpace(rawURI))
 	if err != nil {
+		return
+	}
+	if (u.Scheme == "campushive" && u.Host == "campus") || u.Path == "/campus" || strings.HasPrefix(u.Path, "/campus/") {
+		pyqID := strings.TrimSpace(u.Query().Get("pyq"))
+		a.pushHistory()
+		a.tab = TabCampus
+		a.sub = SubNone
+		a.tabSub[TabCampus] = SubNone
+		a.campus.OpenDeepLinkPyq(pyqID)
+		a.triggerAnim(1)
+		a.Invalidate()
+		return
+	}
+	if (u.Scheme == "campushive" && u.Host == "hackathons") || u.Path == "/hackathons" || strings.HasPrefix(u.Path, "/hackathons/") {
+		hackID := strings.TrimSpace(u.Query().Get("id"))
+		a.pushHistory()
+		a.tab = TabMore
+		a.sub = SubHackathons
+		a.tabSub[TabMore] = SubHackathons
+		a.hackathons.OpenDeepLinkHackathon(hackID)
+		a.triggerAnim(1)
+		a.Invalidate()
 		return
 	}
 	var slug string
@@ -1476,14 +1509,7 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 	}
 	if a.detailShareBtn.Clicked(gtx) {
 		shareURL := fmt.Sprintf("%s/r/%s", platform.DefaultFrontendURL(), url.PathEscape(r.Slug))
-		sharePayload := fmt.Sprintf("Check out %q on CampusHive:\n%s", r.Title, shareURL)
-		if err := platform.ShareText(sharePayload); err != nil || runtime.GOOS != "android" {
-			gtx.Execute(clipboard.WriteCmd{
-				Type: "text",
-				Data: io.NopCloser(strings.NewReader(shareURL)),
-			})
-			a.Toast("Share link copied")
-		}
+		a.ShareLink(gtx, r.Title, shareURL)
 	}
 
 	for i := range a.detailStarBtns {

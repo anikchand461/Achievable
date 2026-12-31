@@ -7,6 +7,7 @@ import { PricingTier, Resource, ResourceType, RESOURCES } from "@/data/resources
 import { useSaved } from "@/components/SavedProvider";
 import { useSession } from "@/components/AuthProvider";
 import { ResourceCard } from "@/components/ResourceCard";
+import { ShareIconButton } from "@/components/ShareButton";
 import type { StoredSubmission } from "@/lib/submissions-store";
 
 export default function SavedPage() {
@@ -162,14 +163,20 @@ export default function SavedPage() {
                         <span>Open PDF</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </a>
-                      <button
-                        type="button"
-                        onClick={() => toggleBookmark(item)}
-                        className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
-                      >
-                        <Bookmark className="h-3.5 w-3.5 fill-current text-brand-text" />
-                        <span>Remove</span>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <ShareIconButton
+                          title={item.title}
+                          path={`/campus?pyq=${encodeURIComponent(item.key.replace(/^pyq:/, ""))}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => toggleBookmark(item)}
+                          className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <Bookmark className="h-3.5 w-3.5 fill-current text-brand-text" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -212,14 +219,20 @@ export default function SavedPage() {
                         <span>Open Hackathon</span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </a>
-                      <button
-                        type="button"
-                        onClick={() => toggleBookmark(item)}
-                        className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
-                      >
-                        <Bookmark className="h-3.5 w-3.5 fill-current text-brand-text" />
-                        <span>Remove</span>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <ShareIconButton
+                          title={item.title}
+                          path={`/hackathons?id=${encodeURIComponent(item.key.replace(/^hack:/, ""))}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => toggleBookmark(item)}
+                          className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                        >
+                          <Bookmark className="h-3.5 w-3.5 fill-current text-brand-text" />
+                          <span>Remove</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}

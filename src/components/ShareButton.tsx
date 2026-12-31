@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Share2 } from "lucide-react";
+import { Check, Forward, Share2 } from "lucide-react";
+import { shareCampusHiveLink } from "@/lib/share";
 
 interface ShareButtonProps {
   slug: string;
@@ -12,29 +13,13 @@ export function ShareButton({ slug, title }: ShareButtonProps) {
   const [copied, setCopied] = useState(false);
 
   const handleShare = async () => {
-    const shareUrl = `${window.location.origin}/r/${encodeURIComponent(slug)}`;
-
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      try {
-        await navigator.share({
-          title,
-          text: `Check out "${title}" on CampusHive`,
-          url: shareUrl,
-        });
-        return;
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-      }
-    }
-
-    try {
-      await navigator.clipboard.writeText(shareUrl);
+    const result = await shareCampusHiveLink({
+      title,
+      path: `/r/${encodeURIComponent(slug)}`,
+    });
+    if (result === "copied") {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Fallback: ignore if clipboard is unavailable
     }
   };
 
@@ -55,6 +40,51 @@ export function ShareButton({ slug, title }: ShareButtonProps) {
           <Share2 className="h-4 w-4" />
           <span>Share</span>
         </>
+      )}
+    </button>
+  );
+}
+
+interface ShareIconButtonProps {
+  title: string;
+  path: string;
+  size?: "sm" | "md";
+  className?: string;
+}
+
+export function ShareIconButton({
+  title,
+  path,
+  size = "sm",
+  className = "",
+}: ShareIconButtonProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const result = await shareCampusHiveLink({ title, path });
+    if (result === "copied") {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    }
+  };
+
+  const dims = size === "md" ? "h-8 w-8" : "h-7 w-7";
+  const iconDims = size === "md" ? "h-4 w-4" : "h-3.5 w-3.5";
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      title={copied ? "Link copied!" : `Share ${title}`}
+      aria-label={`Share ${title}`}
+      className={`inline-flex ${dims} items-center justify-center rounded-full bg-surface-2 text-muted-foreground transition-colors hover:text-foreground hover:bg-background cursor-pointer ${className}`}
+    >
+      {copied ? (
+        <Check className={`${iconDims} text-emerald-500`} />
+      ) : (
+        <Forward className={iconDims} />
       )}
     </button>
   );

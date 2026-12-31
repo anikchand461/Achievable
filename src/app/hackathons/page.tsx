@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+
+const emptySubscribe = () => () => {};
+
+function getUrlHackathonId(): string | null {
+  if (typeof window === "undefined") return null;
+  return new URLSearchParams(window.location.search).get("id")?.trim() || null;
+}
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -14,6 +21,7 @@ import {
   X,
 } from "lucide-react";
 import { useSaved } from "@/components/SavedProvider";
+import { ShareIconButton } from "@/components/ShareButton";
 import {
   HACKATHONS,
   Hackathon,
@@ -109,6 +117,7 @@ export default function HackathonsPage() {
   const [platformDropdownOpen, setPlatformDropdownOpen] = useState(false);
   const platformDropdownRef = useRef<HTMLDivElement>(null);
   const [showEnded, setShowEnded] = useState(false);
+  const focusId = useSyncExternalStore(emptySubscribe, getUrlHackathonId, () => null);
   const [now, setNow] = useState<Date | null>(null);
   const [liveHackathons, setLiveHackathons] = useState<Hackathon[]>([]);
   const [isLive, setIsLive] = useState(false);
@@ -204,7 +213,8 @@ export default function HackathonsPage() {
     const activeLocKeywords = selectedLocations.flatMap(
       (id) => LOCATION_OPTIONS.find((opt) => opt.id === id)?.keywords ?? []
     );
-    return enriched.filter((h) => {
+    const list = enriched.filter((h) => {
+      if (focusId && h.id === focusId) return true;
       if (!showEnded && h.status.isExpired) return false;
       if (modeFilter !== "All" && getHackathonMode(h) !== modeFilter) return false;
       if (region !== "Everywhere" && h.region !== region) return false;
@@ -217,7 +227,11 @@ export default function HackathonsPage() {
       }
       return true;
     });
-  }, [enriched, modeFilter, region, selectedLocations, selectedPlatforms, showEnded]);
+    if (focusId) {
+      list.sort((a, b) => (a.id === focusId ? -1 : b.id === focusId ? 1 : 0));
+    }
+    return list;
+  }, [enriched, modeFilter, region, selectedLocations, selectedPlatforms, showEnded, focusId]);
 
   const closesSoonCount = activeList.filter((h) => h.status.daysLeft <= 7).length;
   const onlineCount = activeList.filter((h) => getHackathonMode(h) === "Online").length;
@@ -576,34 +590,41 @@ export default function HackathonsPage() {
                 <CalendarClock className="h-3.5 w-3.5 shrink-0" />
                 <span>Last date to apply: {hack.deadlineLabel}</span>
               </span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  toggleBookmark({
-                    key: `hack:${hack.id}`,
-                    kind: "hackathon",
-                    title: hack.title,
-                    subtitle: `${hack.location} · ${hack.organizer}`,
-                    url: hack.url,
-                    meta: `Last date to apply: ${hack.deadlineLabel}`,
-                  });
-                }}
-                title={isBookmarked(`hack:${hack.id}`) ? "Remove from saved" : "Save hackathon"}
-                aria-label={isBookmarked(`hack:${hack.id}`) ? "Unsave hackathon" : "Save hackathon"}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
-                  isBookmarked(`hack:${hack.id}`)
-                    ? "bg-brand-soft text-brand-text"
-                    : "bg-surface-2 text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Bookmark
-                  className={`h-4 w-4 ${
-                    isBookmarked(`hack:${hack.id}`) ? "fill-current" : ""
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleBookmark({
+                      key: `hack:${hack.id}`,
+                      kind: "hackathon",
+                      title: hack.title,
+                      subtitle: `${hack.location} · ${hack.organizer}`,
+                      url: hack.url,
+                      meta: `Last date to apply: ${hack.deadlineLabel}`,
+                    });
+                  }}
+                  title={isBookmarked(`hack:${hack.id}`) ? "Remove from saved" : "Save hackathon"}
+                  aria-label={isBookmarked(`hack:${hack.id}`) ? "Unsave hackathon" : "Save hackathon"}
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                    isBookmarked(`hack:${hack.id}`)
+                      ? "bg-brand-soft text-brand-text"
+                      : "bg-surface-2 text-muted-foreground hover:text-foreground"
                   }`}
+                >
+                  <Bookmark
+                    className={`h-4 w-4 ${
+                      isBookmarked(`hack:${hack.id}`) ? "fill-current" : ""
+                    }`}
+                  />
+                </button>
+                <ShareIconButton
+                  title={hack.title}
+                  path={`/hackathons?id=${encodeURIComponent(hack.id)}`}
+                  size="md"
                 />
-              </button>
+              </div>
             </div>
           </a>
           );
