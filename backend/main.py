@@ -949,6 +949,37 @@ def delete_submission(id: str = Query(..., min_length=1), _: dict = Depends(requ
     return {"ok": True, "deletedId": sub_id}
 
 
+@app.get("/api/pdf")
+async def proxy_pdf(url: str = Query(..., min_length=1)):
+    raw_url = url.strip()
+    if not _is_safe_http_url(raw_url):
+        raise HTTPException(status_code=400, detail="Invalid or unsafe URL.")
+    parsed = urlparse(raw_url)
+    host = (parsed.hostname or "").lower()
+    if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith((".local", ".internal")):
+        raise HTTPException(status_code=403, detail="Blocked host.")
+    if re.match(r"^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)", host):
+        raise HTTPException(status_code=403, detail="Blocked host.")
+
+    async def stream():
+        async with httpx.AsyncClient(follow_redirects=True, timeout=25.0) as client:
+            async with client.stream("GET", raw_url, headers={"User-Agent": "CampusHive-PDF-Proxy/1.0"}) as resp:
+                if resp.status_code >= 400:
+                    raise HTTPException(status_code=502, detail=f"Upstream returned {resp.status_code}")
+                async for chunk in resp.aiter_bytes(chunk_size=65536):
+                    yield chunk
+
+    return StreamingResponse(
+        stream(),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": "inline",
+            "Cache-Control": "public, max-age=3600",
+            "Access-Control-Allow-Origin": "*",
+        },
+    )
+
+
 # ---------- Resource Reviews ----------
 
 
