@@ -10,8 +10,10 @@ import {
   getResourcesByShelf,
 } from "@/data/resources";
 import { getShelfBySlug } from "@/data/shelves";
-import { readSubmissions, type StoredSubmission } from "@/lib/submissions-store";
+import { type StoredSubmission } from "@/lib/submissions-store";
 import { getBackendUrl } from "@/lib/backend";
+
+export const instant = false;
 import { SaveButton } from "@/components/SaveButton";
 import { ShareButton } from "@/components/ShareButton";
 import { OpenInAppLink } from "@/components/OpenInAppLink";
@@ -44,15 +46,7 @@ async function resolveResource(
       }
     }
   } catch {
-    // Fallback to local store if backend is unreachable during build/offline
-  }
-  if (!sub) {
-    try {
-      const subs = await readSubmissions();
-      sub = subs.find((s) => s.id === targetId && s.status === "approved");
-    } catch {
-      // Ignore fallback store errors
-    }
+    // Backend unreachable or timed out
   }
   if (!sub) return undefined;
 
