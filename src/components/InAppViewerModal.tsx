@@ -99,12 +99,12 @@ export function InAppViewerModal({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-pop-in flex h-[90dvh] sm:h-[86vh] w-full max-w-5xl flex-col rounded-2xl sm:rounded-3xl border border-line bg-surface p-3.5 sm:p-5 shadow-[var(--shadow-lift)] space-y-3"
+        className="flex h-[90dvh] sm:h-[86vh] w-full max-w-5xl flex-col rounded-2xl sm:rounded-3xl border border-line bg-surface p-3.5 sm:p-5 shadow-[var(--shadow-lift)] space-y-3"
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-0.5">

@@ -74,10 +74,14 @@ export async function GET(request: Request) {
       "Content-Type": "application/pdf",
       "Content-Disposition": "inline",
       "Accept-Ranges": "bytes",
-      "Cache-Control": "public, max-age=3600",
+      "Cache-Control": "public, max-age=86400, s-maxage=86400",
       "Access-Control-Allow-Origin": "*",
-      "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range",
+      "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range, ETag",
     });
+    const etag = upstream.headers.get("etag");
+    if (etag) resHeaders.set("ETag", etag);
+    const lastModified = upstream.headers.get("last-modified");
+    if (lastModified) resHeaders.set("Last-Modified", lastModified);
     const contentLength = upstream.headers.get("content-length");
     if (contentLength) resHeaders.set("Content-Length", contentLength);
     const contentRange = upstream.headers.get("content-range");
