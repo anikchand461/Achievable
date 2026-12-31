@@ -26,7 +26,7 @@ type MoreScreen struct {
 	app  *App
 	list widget.List
 
-	hubBtns    [16]widget.Clickable
+	hubBtns    [17]widget.Clickable
 	updChkBtn  widget.Clickable
 	updInstBtn widget.Clickable
 	themeRow   widget.Clickable
@@ -196,6 +196,7 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		{"feedback", "Send Feedback", "Report a bug or suggest a feature", SubFeedback, th.P.Success},
 	}
 	tools := []hubItem{
+		{"semester", "Semester Materials", "NPTEL MOOCs, semester notes & community picks", SubSemesterMaterials, th.P.BrandText},
 		{"research", "Research Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap", SubResearch, th.P.BrandText},
 		{"sgpa", "SGPA & Attendance", "Universal SGPA, 75% tracker & target CGPA", SubSGPA, th.P.Success},
 		{"library", "Engineering Library", "Open-access books & interactive tech labs", SubLibrary, th.P.Warn},
@@ -693,6 +694,22 @@ func (m *MoreScreen) LayoutThisWeek(gtx layout.Context) layout.Dimensions {
 		m.thisWeekItems = items
 	}
 	return m.layoutResourceList(gtx, "This Week", "Recently added curated resources.", m.thisWeekItems, false)
+}
+
+func (m *MoreScreen) LayoutSemesterMaterials(gtx layout.Context) layout.Dimensions {
+	var items []data.Resource
+	for _, r := range m.app.explore.combinedResources() {
+		if r.Shelf == "hit-makaut" {
+			items = append(items, r)
+		}
+	}
+	return m.layoutResourceList(
+		gtx,
+		"Semester Materials",
+		"NPTEL MOOCs, semester notes, and community-submitted materials.",
+		items,
+		false,
+	)
 }
 
 func (m *MoreScreen) LayoutSaved(gtx layout.Context) layout.Dimensions {

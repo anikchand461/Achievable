@@ -29,12 +29,13 @@ import {
   HitBranch,
   MAKAUT_PYQS,
   PyqPaper,
+  SNU_BRANCHES,
 } from "@/data/makaut";
 import { getResourceBySlug } from "@/data/resources";
 import { fuzzyScore } from "@/lib/fuzzy";
 
 type GroupByMode = "subject" | "semester" | "year" | "flat";
-type ScopeMode = "hit" | "makaut";
+type ScopeMode = "hit" | "snu" | "makaut";
 type SplitRatio = "65-35" | "75-25" | "50-50";
 
 interface ActiveDocument {
@@ -69,12 +70,24 @@ function matchesYearFilter(yearsText: string, targetYear: string): boolean {
   return false;
 }
 
-const DEFAULT_PYQ_COLLEGES = ["HIT Haldia", "MAKAUT"] as const;
+const DEFAULT_PYQ_COLLEGES = [
+  "HIT Haldia",
+  "Sister Nivedita University (SNU)",
+  "MAKAUT",
+] as const;
 const CUSTOM_COLLEGES_STORAGE_KEY = "achievable.customPyqColleges";
 
-function inferScope(paper: PyqPaper): "hit" | "makaut" {
+function inferScope(paper: PyqPaper): "hit" | "snu" | "makaut" {
   if (paper.scope) return paper.scope;
-  if (paper.college && paper.college.toLowerCase().includes("makaut")) {
+  const college = (paper.college ?? "").toLowerCase();
+  if (
+    paper.id.startsWith("snu-") ||
+    college.includes("sister nivedita") ||
+    /\bsnu\b/.test(college)
+  ) {
+    return "snu";
+  }
+  if (college.includes("makaut")) {
     return "makaut";
   }
   if (
@@ -87,8 +100,16 @@ function inferScope(paper: PyqPaper): "hit" | "makaut" {
   return "hit";
 }
 
+function matchesBranchFilter(paperBranch: string, selectedBranch: string): boolean {
+  if (selectedBranch === "All") return true;
+  return paperBranch
+    .split(",")
+    .map((b) => b.trim())
+    .some((b) => b === "Common" || b === selectedBranch);
+}
+
 function mergePapers(base: PyqPaper[], remote: PyqPaper[]): PyqPaper[] {
-  const scopeByUrl = new Map<string, "hit" | "makaut">();
+  const scopeByUrl = new Map<string, "hit" | "snu" | "makaut">();
   for (const p of base) {
     if (p.scope) scopeByUrl.set(p.url, p.scope);
   }
@@ -148,7 +169,9 @@ export function PyqExplorer({
   const [code, setCode] = useState("");
   const [subject, setSubject] = useState("");
   const [url, setUrl] = useState("");
-  const [newBranch, setNewBranch] = useState<HitBranch | "Common">("CSE");
+  const [newBranches, setNewBranches] = useState<string[]>(["CSE"]);
+  const [customBranches, setCustomBranches] = useState<string[]>([]);
+  const [newBranchInput, setNewBranchInput] = useState("");
   const [newSem, setNewSem] = useState<number | "">("");
   const [years, setYears] = useState("");
   const [addError, setAddError] = useState("");
@@ -218,14 +241,18 @@ export function PyqExplorer({
 
   const availableBranches = useMemo(() => {
     if (scope === "makaut") return ["All", ...HIT_BRANCHES];
+    const baseBranches: readonly string[] =
+      scope === "snu" ? SNU_BRANCHES : HIT_BRANCHES;
     const extras = new Set<string>();
     for (const p of papers) {
       if (inferScope(p) !== scope) continue;
-      if (p.branch && p.branch !== "Common" && !HIT_BRANCHES.includes(p.branch as HitBranch)) {
-        extras.add(p.branch);
+      for (const token of (p.branch ?? "").split(",").map((b) => b.trim())) {
+        if (token && token !== "Common" && !baseBranches.includes(token)) {
+          extras.add(token);
+        }
       }
     }
-    return ["All", ...HIT_BRANCHES, ...Array.from(extras).sort()];
+    return ["All", ...baseBranches, ...Array.from(extras).sort()];
   }, [papers, scope]);
 
   const activeHub = branch !== "All" ? DEPARTMENT_HUBS[branch as HitBranch] : undefined;
@@ -235,7 +262,7 @@ export function PyqExplorer({
     for (const p of papers) {
       if (hiddenPyqIds.has(p.id)) continue;
       if (inferScope(p) !== scope) continue;
-      if (branch !== "All" && p.branch !== branch && p.branch !== "Common") continue;
+      if (!matchesBranchFilter(p.branch, branch)) continue;
       if (semester !== "All" && p.semester !== semester) continue;
       if (subjectFilter !== "All" && p.subject !== subjectFilter) continue;
       for (const y of extractYearTokens(p.years)) {
@@ -250,7 +277,7 @@ export function PyqExplorer({
     for (const p of papers) {
       if (hiddenPyqIds.has(p.id)) continue;
       if (inferScope(p) !== scope) continue;
-      if (branch !== "All" && p.branch !== branch && p.branch !== "Common") continue;
+      if (!matchesBranchFilter(p.branch, branch)) continue;
       if (semester !== "All" && p.semester !== semester) continue;
       if (!matchesYearFilter(p.years, yearFilter)) continue;
       set.add(p.subject);
@@ -263,7 +290,7 @@ export function PyqExplorer({
     const matches = papers.filter((p) => {
       if (hiddenPyqIds.has(p.id)) return false;
       if (inferScope(p) !== scope) return false;
-      if (branch !== "All" && p.branch !== branch && p.branch !== "Common") {
+      if (!matchesBranchFilter(p.branch, branch)) {
         return false;
       }
       if (semester !== "All" && p.semester !== semester) return false;
@@ -505,7 +532,7 @@ export function PyqExplorer({
         code: trimmedCode,
         subject: trimmedSubject,
         url: trimmedUrl,
-        branch: newBranch,
+        branch: (newBranches.length > 0 ? newBranches : ["CSE"]).join(", "),
         semester: newSem,
         years: trimmedYears,
         college: resolvedCollege,
@@ -523,7 +550,7 @@ export function PyqExplorer({
           college: data.paper.college ?? resolvedCollege,
           scope:
             data.paper.scope ??
-            (resolvedCollege.toLowerCase().includes("makaut") ? "makaut" : "hit"),
+            inferScope({ ...data.paper, college: data.paper.college ?? resolvedCollege }),
         };
         setPapers((prev) => [addedPaper, ...prev]);
         setSyncMessage("PYQ paper added to the archive.");
@@ -641,7 +668,20 @@ export function PyqExplorer({
           </button>
           <button
             type="button"
-            onClick={() => setShowAdd((v) => !v)}
+            onClick={() => {
+              setShowAdd((prev) => {
+                const next = !prev;
+                if (next) {
+                  if (scope === "snu") setCollegeOption("Sister Nivedita University (SNU)");
+                  else if (scope === "makaut") setCollegeOption("MAKAUT");
+                  else setCollegeOption("HIT Haldia");
+                  if (branch !== "All") setNewBranches([branch]);
+                  if (semester !== "All") setNewSem(semester);
+                  if (!years.trim()) setYears("2025-26");
+                }
+                return next;
+              });
+            }}
             className="inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-3 py-2 text-xs font-medium text-primary-foreground cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5 shrink-0" />
@@ -809,7 +849,14 @@ export function PyqExplorer({
         >
           <input
             value={code}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setCode(val);
+              if (newSem === "") {
+                const m = val.match(/(?:^|[-_\s])(?:[A-Z]{2,4}[-_]?)?([1-8])0\d/i);
+                if (m) setNewSem(Number(m[1]));
+              }
+            }}
             placeholder="Code (e.g. PCC-CS502)"
             className="h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
           />
@@ -826,18 +873,100 @@ export function PyqExplorer({
             placeholder="PDF / Drive / GitHub URL"
             className="h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
           />
-          <select
-            value={newBranch}
-            onChange={(e) => setNewBranch(e.target.value as HitBranch | "Common")}
-            className="h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
-          >
-            {HIT_BRANCHES.map((b) => (
-              <option key={b} value={b}>
-                {b}
-              </option>
-            ))}
-            <option value="Common">Common</option>
-          </select>
+          <div className="sm:col-span-2 lg:col-span-3 flex flex-col gap-2 rounded-lg bg-background px-3 py-2 shadow-[inset_0_0_0_1px_var(--line)]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-medium text-muted-foreground mr-1">
+                Branches:
+              </span>
+              {(() => {
+                const activeCollege =
+                  collegeOption === "__other__" ? customCollege : collegeOption;
+                const isSnu =
+                  activeCollege.toLowerCase().includes("sister nivedita") ||
+                  /\bsnu\b/i.test(activeCollege);
+                const baseList: readonly string[] = isSnu
+                  ? SNU_BRANCHES
+                  : HIT_BRANCHES;
+                const combined = Array.from(
+                  new Set([...baseList, ...customBranches, "Common"])
+                );
+                return combined.map((b) => {
+                  const selected = newBranches.includes(b);
+                  return (
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => {
+                        setNewBranches((prev) => {
+                          if (b === "Common") return ["Common"];
+                          const withoutCommon = prev.filter((x) => x !== "Common");
+                          if (withoutCommon.includes(b)) {
+                            return withoutCommon.length > 1
+                              ? withoutCommon.filter((x) => x !== b)
+                              : withoutCommon;
+                          }
+                          return [...withoutCommon, b];
+                        });
+                      }}
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                        selected
+                          ? "bg-indigo-500/20 text-brand-text ring-1 ring-indigo-500/40"
+                          : "bg-surface-2 text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {b}
+                    </button>
+                  );
+                });
+              })()}
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={newBranchInput}
+                onChange={(e) => setNewBranchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    const trimmed = newBranchInput.trim();
+                    if (!trimmed) return;
+                    setCustomBranches((prev) =>
+                      prev.includes(trimmed) ? prev : [...prev, trimmed]
+                    );
+                    setNewBranches((prev) => {
+                      const withoutCommon = prev.filter((x) => x !== "Common");
+                      return withoutCommon.includes(trimmed)
+                        ? withoutCommon
+                        : [...withoutCommon, trimmed];
+                    });
+                    setNewBranchInput("");
+                  }
+                }}
+                placeholder="Add new branch (e.g. Robotics)"
+                className="h-7 flex-1 rounded-md bg-surface-2 px-2.5 text-[11px] shadow-[inset_0_0_0_1px_var(--line)]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const trimmed = newBranchInput.trim();
+                  if (!trimmed) return;
+                  setCustomBranches((prev) =>
+                    prev.includes(trimmed) ? prev : [...prev, trimmed]
+                  );
+                  setNewBranches((prev) => {
+                    const withoutCommon = prev.filter((x) => x !== "Common");
+                    return withoutCommon.includes(trimmed)
+                      ? withoutCommon
+                      : [...withoutCommon, trimmed];
+                  });
+                  setNewBranchInput("");
+                }}
+                className="h-7 rounded-md bg-surface-2 px-2.5 text-[11px] font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line)] hover:bg-surface-3 cursor-pointer"
+              >
+                + Add Branch
+              </button>
+            </div>
+          </div>
           <select
             required
             value={newSem}
@@ -877,12 +1006,28 @@ export function PyqExplorer({
               className="h-9 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
             />
           )}
-          <div className="flex gap-2">
+          <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["2025-26", "2024-25", "2023-24"] as const).map((yp) => (
+                <button
+                  key={yp}
+                  type="button"
+                  onClick={() => setYears(yp)}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                    years === yp
+                      ? "bg-indigo-500/20 text-brand-text ring-1 ring-indigo-500/40"
+                      : "bg-background text-muted-foreground hover:text-foreground shadow-[inset_0_0_0_1px_var(--line)]"
+                  }`}
+                >
+                  {yp}
+                </button>
+              ))}
+            </div>
             <input
               value={years}
               onChange={(e) => setYears(e.target.value)}
-              placeholder="Year (e.g. 2021-2022)"
-              className="h-9 flex-1 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
+              placeholder="Year (e.g. 2025-26)"
+              className="h-9 min-w-[140px] flex-1 rounded-lg bg-background px-3 text-xs shadow-[inset_0_0_0_1px_var(--line)]"
             />
             <button
               type="submit"
@@ -906,6 +1051,7 @@ export function PyqExplorer({
             {(
               [
                 { id: "hit", label: "HIT Haldia PYQs" },
+                { id: "snu", label: "SNU (Sister Nivedita)" },
                 { id: "makaut", label: "MAKAUT University PYQs" },
               ] as const
             ).map((item) => (

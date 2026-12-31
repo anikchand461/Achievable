@@ -48,8 +48,8 @@ type CampusScreen struct {
 	// Sub-tabs
 	sub          CampusSub
 	subBtns      [3]widget.Clickable
-	pyqScope      string // "all", "hit", "makaut"
-	pyqScopeBtns  [3]widget.Clickable
+	pyqScope      string // "all", "hit", "snu", "makaut"
+	pyqScopeBtns  [4]widget.Clickable
 	pyqBranch     string
 	pyqSem        int
 	pyqSearch     widget.Editor
@@ -69,21 +69,28 @@ type CampusScreen struct {
 	addCodeEd        widget.Editor
 	addSubjEd        widget.Editor
 	addURLEd         widget.Editor
-	addSemEd         widget.Editor
+	addSem           int
+	addSemManual     bool
+	addSemBtns       [8]widget.Clickable
 	addYearEd        widget.Editor
+	addYearBtns      [4]widget.Clickable
+	addYearCustom    bool
 	addCollege       string
 	showAddCollege   bool
 	addCollegeToggle widget.Clickable
 	addCollegeBtns   []widget.Clickable
 	addCollegeEd     widget.Editor
-	addBranch        string
+	addBranches      map[string]bool
+	customBranches   []string
+	addBranchEd      widget.Editor
+	addNewBranchBtn  widget.Clickable
 	showAddBranch    bool
 	addBranchToggle  widget.Clickable
 	addBranchBtns    []widget.Clickable
+	addCloseBtn      widget.Clickable
 	addErr           string
 	addSubmit        widget.Clickable
 
-	portalBtn   widget.Clickable
 	paperBtns   []widget.Clickable
 	pyqSaveBtns []widget.Clickable
 	linkBtns    []widget.Clickable
@@ -118,17 +125,19 @@ func NewCampusScreen(a *App) *CampusScreen {
 		pyqBranch:    "All",
 		pyqSearch:    widget.Editor{SingleLine: true},
 		pyqBrBtns:    make([]widget.Clickable, len(data.HitBranches)+1),
-		addCodeEd:    widget.Editor{SingleLine: true},
-		addSubjEd:    widget.Editor{SingleLine: true},
-		addURLEd:     widget.Editor{SingleLine: true},
-		addSemEd:     widget.Editor{SingleLine: true},
-		addYearEd:    widget.Editor{SingleLine: true},
-		addCollege:   "HIT Haldia",
-		addCollegeEd: widget.Editor{SingleLine: true},
-		addBranch:    "CSE",
+		addCodeEd:     widget.Editor{SingleLine: true},
+		addSubjEd:     widget.Editor{SingleLine: true},
+		addURLEd:      widget.Editor{SingleLine: true},
+		addSem:        5,
+		addYearEd:     widget.Editor{SingleLine: true},
+		addCollege:    "HIT Haldia",
+		addCollegeEd:  widget.Editor{SingleLine: true},
+		addBranches:   map[string]bool{"CSE": true},
+		addBranchEd:   widget.Editor{SingleLine: true},
 		addBranchBtns: make([]widget.Clickable, len(data.HitBranches)+1),
-		linkBtns:     make([]widget.Clickable, len(data.HitPortals)),
+		linkBtns:      make([]widget.Clickable, len(data.HitPortals)),
 	}
+	c.addYearEd.SetText("2025-26")
 	c.initCgpa(a.store.Get().CgpaRows)
 	return c
 }
@@ -245,6 +254,7 @@ func (c *CampusScreen) collegeOptions() []string {
 		opts = append(opts, trimmed)
 	}
 	push("HIT Haldia")
+	push("Sister Nivedita University (SNU)")
 	push("MAKAUT")
 	for _, s := range c.app.store.Get().CustomPyqColleges {
 		push(s)
@@ -258,6 +268,148 @@ func (c *CampusScreen) collegeOptions() []string {
 }
 
 var pyqYearPattern = regexp.MustCompile(`^(?:19\d{2}|20\d{2})(?:\s*[-–]\s*(?:19\d{2}|20\d{2}))?$`)
+
+func (c *CampusScreen) toggleAddBranch(br string) {
+	if c.addBranches == nil {
+		c.addBranches = map[string]bool{"CSE": true}
+	}
+	if br == "Common" {
+		c.addBranches = map[string]bool{"Common": true}
+		return
+	}
+	delete(c.addBranches, "Common")
+	if c.addBranches[br] {
+		if len(c.addBranches) > 1 {
+			delete(c.addBranches, br)
+		}
+		return
+	}
+	c.addBranches[br] = true
+}
+
+func isSnuCollegeName(name string) bool {
+	lower := strings.ToLower(name)
+	return strings.Contains(lower, "sister nivedita") || strings.Contains(lower, "snu")
+}
+
+func (c *CampusScreen) activeFilterBranches() []string {
+	if c.pyqScope == "snu" {
+		return data.SnuBranches
+	}
+	return data.HitBranches
+}
+
+func (c *CampusScreen) addFormBranches() []string {
+	col := strings.TrimSpace(c.addCollege)
+	if col == "Other" {
+		col = strings.TrimSpace(c.addCollegeEd.Text())
+	}
+	base := data.HitBranches
+	if isSnuCollegeName(col) {
+		base = data.SnuBranches
+	}
+	seen := make(map[string]bool, len(base)+len(c.customBranches)+1)
+	out := make([]string, 0, len(base)+len(c.customBranches)+1)
+	for _, b := range base {
+		if !seen[b] {
+			seen[b] = true
+			out = append(out, b)
+		}
+	}
+	for _, b := range c.customBranches {
+		if b != "" && b != "Common" && !seen[b] {
+			seen[b] = true
+			out = append(out, b)
+		}
+	}
+	out = append(out, "Common")
+	return out
+}
+
+func (c *CampusScreen) selectedAddBranchString() string {
+	if c.addBranches["Common"] {
+		return "Common"
+	}
+	opts := c.addFormBranches()
+	selected := make([]string, 0, len(c.addBranches))
+	for _, br := range opts {
+		if br == "Common" {
+			continue
+		}
+		if c.addBranches[br] {
+			selected = append(selected, br)
+		}
+	}
+	if len(selected) == 0 {
+		return "CSE"
+	}
+	return strings.Join(selected, ", ")
+}
+
+func branchMatchesFilter(paperBranch, selected string) bool {
+	if selected == "All" {
+		return true
+	}
+	for _, part := range strings.Split(paperBranch, ",") {
+		tok := strings.TrimSpace(part)
+		if tok == "Common" || tok == selected {
+			return true
+		}
+	}
+	return false
+}
+
+var addYearPresets = [4]string{"2025-26", "2024-25", "2023-24", "Other"}
+var codeSemRegex = regexp.MustCompile(`(?i)(?:^|[-_\s])(?:[A-Z]{2,4}[-_]?)?([1-8])0\d`)
+
+func (c *CampusScreen) openAddSheet() {
+	c.showAdd = true
+	c.showAddCollege = false
+	c.showAddBranch = false
+	c.addErr = ""
+	c.addSemManual = false
+
+	switch c.pyqScope {
+	case "snu":
+		c.addCollege = "Sister Nivedita University (SNU)"
+	case "makaut":
+		c.addCollege = "MAKAUT"
+	case "hit":
+		c.addCollege = "HIT Haldia"
+	default:
+		c.mu.Lock()
+		rec := c.userRecord
+		c.mu.Unlock()
+		if rec != nil && rec.College != nil && strings.TrimSpace(*rec.College) != "" {
+			c.addCollege = strings.TrimSpace(*rec.College)
+		} else {
+			c.addCollege = "HIT Haldia"
+		}
+	}
+
+	if c.pyqBranch != "" && c.pyqBranch != "All" {
+		c.addBranches = map[string]bool{c.pyqBranch: true}
+	} else {
+		c.mu.Lock()
+		rec := c.userRecord
+		c.mu.Unlock()
+		if rec != nil && rec.Branch != nil && strings.TrimSpace(*rec.Branch) != "" {
+			c.addBranches = map[string]bool{strings.TrimSpace(*rec.Branch): true}
+		}
+	}
+
+	if c.pyqSem >= 1 && c.pyqSem <= 8 {
+		c.addSem = c.pyqSem
+		c.addSemManual = true
+	} else if c.addSem < 1 || c.addSem > 8 {
+		c.addSem = 5
+	}
+
+	if strings.TrimSpace(c.addYearEd.Text()) == "" {
+		c.addYearEd.SetText("2025-26")
+		c.addYearCustom = false
+	}
+}
 
 func (c *CampusScreen) addPyq() {
 	c.mu.Lock()
@@ -280,9 +432,9 @@ func (c *CampusScreen) addPyq() {
 		return
 	}
 
-	br := strings.TrimSpace(c.addBranch)
+	br := c.selectedAddBranchString()
 	if br == "" {
-		setErr("Please select a branch.")
+		setErr("Please select at least one branch.")
 		return
 	}
 
@@ -305,16 +457,15 @@ func (c *CampusScreen) addPyq() {
 		return
 	}
 
-	semText := strings.TrimSpace(c.addSemEd.Text())
-	sem, err := strconv.Atoi(semText)
-	if err != nil || sem < 1 || sem > 8 {
-		setErr("Invalid semester: enter a number from 1 to 8.")
+	sem := c.addSem
+	if sem < 1 || sem > 8 {
+		setErr("Please select a semester (1–8).")
 		return
 	}
 
 	yearsText := strings.TrimSpace(c.addYearEd.Text())
 	if !pyqYearPattern.MatchString(yearsText) {
-		setErr("Invalid year: use YYYY or YYYY-YYYY (e.g. 2021-2022).")
+		setErr("Invalid year: use YYYY or YYYY-YYYY (e.g. 2025-26).")
 		return
 	}
 
@@ -354,8 +505,8 @@ func (c *CampusScreen) addPyq() {
 		c.addCodeEd.SetText("")
 		c.addSubjEd.SetText("")
 		c.addURLEd.SetText("")
-		c.addSemEd.SetText("")
-		c.addYearEd.SetText("")
+		c.addYearEd.SetText("2025-26")
+		c.addYearCustom = false
 		c.addCollegeEd.SetText("")
 		if isPending {
 			c.app.Toast("Submitted for admin review! It will appear once approved.")
@@ -398,7 +549,7 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
-	return th.List(gtx, &c.list, totalRows, func(gtx layout.Context, idx int) layout.Dimensions {
+	listWidget := th.List(gtx, &c.list, totalRows, func(gtx layout.Context, idx int) layout.Dimensions {
 		if idx == 0 {
 			return layout.Inset{Top: 14, Bottom: 8, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				subNames := [3]string{"PYQs", "SGPA Calc", "Portals"}
@@ -413,10 +564,6 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 										return th.H1(gtx, "PYQ Hub")
-									}),
-									layout.Rigid(layout.Spacer{Height: 2}.Layout),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return th.Muted(gtx, "Haldia Institute of Technology · MAKAUT")
 									}),
 								)
 							}),
@@ -466,6 +613,18 @@ func (c *CampusScreen) Layout(gtx layout.Context) layout.Dimensions {
 			}
 		})
 	})
+
+	if !c.showAdd {
+		return listWidget
+	}
+	return layout.Stack{}.Layout(gtx,
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions { return listWidget }),
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			return th.BottomSheet(gtx, "Add PYQ Paper", &c.addCloseBtn, func(gtx layout.Context) layout.Dimensions {
+				return c.layoutAddPyqSheet(gtx)
+			})
+		}),
+	)
 }
 
 func (c *CampusScreen) layoutGate(gtx layout.Context) layout.Dimensions {
@@ -558,11 +717,15 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 			c.showBrMenu = false
 		}
 	}
+	filterBranches := c.activeFilterBranches()
+	if len(c.pyqBrBtns) < len(filterBranches)+1 {
+		c.pyqBrBtns = make([]widget.Clickable, len(filterBranches)+1)
+	}
 	if c.pyqBrBtns[0].Clicked(gtx) {
 		c.pyqBranch = "All"
 		c.showBrMenu = false
 	}
-	for i, br := range data.HitBranches {
+	for i, br := range filterBranches {
 		if c.pyqBrBtns[i+1].Clicked(gtx) {
 			c.pyqBranch = br
 			c.showBrMenu = false
@@ -578,7 +741,14 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 		c.syncPyqs()
 	}
 	if c.addToggle.Clicked(gtx) {
-		c.showAdd = !c.showAdd
+		if c.showAdd {
+			c.showAdd = false
+		} else {
+			c.openAddSheet()
+		}
+	}
+	if c.addCloseBtn.Clicked(gtx) {
+		c.showAdd = false
 	}
 	if c.addSubmit.Clicked(gtx) {
 		c.addPyq()
@@ -593,10 +763,11 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 		c.showSemMenu = false
 	}
 
-	scopes := [3]string{"all", "hit", "makaut"}
+	scopes := [4]string{"all", "hit", "snu", "makaut"}
 	for i := range c.pyqScopeBtns {
 		if c.pyqScopeBtns[i].Clicked(gtx) {
 			c.pyqScope = scopes[i]
+			c.pyqBranch = "All"
 			c.showScopeMenu = false
 		}
 	}
@@ -613,6 +784,7 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 		c.mu.Unlock()
 
 		hitPapers := make([]api.PyqPaper, 0, len(data.HitDrivePyqs)+len(customPapers))
+		snuPapers := make([]api.PyqPaper, 0, 32)
 		makautPapers := make([]api.PyqPaper, 0, len(data.MakautPyqs)+4)
 		makautPapers = append(makautPapers, data.MakautPyqs...)
 		seenIDs := make(map[string]bool, len(data.HitDrivePyqs))
@@ -625,7 +797,10 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 				continue
 			}
 			if !seenIDs[p.ID] && !strings.HasPrefix(p.ID, "hit-2526") && !strings.HasPrefix(p.ID, "hit-it-") && !strings.HasPrefix(p.ID, "hit-cse-") {
-				if strings.Contains(strings.ToLower(p.College), "makaut") {
+				lowerCollege := strings.ToLower(p.College)
+				if strings.HasPrefix(p.ID, "snu-") || strings.Contains(lowerCollege, "sister nivedita") || strings.Contains(lowerCollege, "snu") {
+					snuPapers = append(snuPapers, p)
+				} else if strings.Contains(lowerCollege, "makaut") {
 					makautPapers = append(makautPapers, p)
 				} else {
 					hitPapers = append(hitPapers, p)
@@ -637,11 +812,14 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 		switch c.pyqScope {
 		case "hit":
 			papers = hitPapers
+		case "snu":
+			papers = snuPapers
 		case "makaut":
 			papers = makautPapers
 		default:
-			papers = make([]api.PyqPaper, 0, len(hitPapers)+len(makautPapers))
+			papers = make([]api.PyqPaper, 0, len(hitPapers)+len(snuPapers)+len(makautPapers))
 			papers = append(papers, hitPapers...)
+			papers = append(papers, snuPapers...)
 			papers = append(papers, makautPapers...)
 		}
 
@@ -651,7 +829,7 @@ func (c *CampusScreen) preparePyqs(gtx layout.Context) ([]api.PyqPaper, int) {
 		}
 		var matched []scoredPyq
 		for _, p := range papers {
-			if c.pyqBranch != "All" && p.Branch != c.pyqBranch && p.Branch != "Common" {
+			if !branchMatchesFilter(p.Branch, c.pyqBranch) {
 				continue
 			}
 			if c.pyqSem > 0 && p.Semester != c.pyqSem {
@@ -721,8 +899,8 @@ func (c *CampusScreen) layoutPyqControls(gtx layout.Context, shownCount, totalMa
 	c.mu.Lock()
 	syncMsg := c.syncMsg
 	c.mu.Unlock()
-	scopes := [3]string{"all", "hit", "makaut"}
-	scopeLabels := [3]string{"All PYQs", "HIT Haldia", "MAKAUT"}
+	scopes := [4]string{"all", "hit", "snu", "makaut"}
+	scopeLabels := [4]string{"All PYQs", "HIT Haldia", "SNU", "MAKAUT"}
 
 	th := c.app.th
 	cntLbl := fmt.Sprintf("%d papers", totalMatched)
@@ -760,178 +938,7 @@ func (c *CampusScreen) layoutPyqControls(gtx layout.Context, shownCount, totalMa
 			}),
 		)
 	}
-	if c.showAdd {
-		collegeOpts := c.collegeOptions()
-		totalCollegeBtns := len(collegeOpts) + 1
-		if len(c.addCollegeBtns) < totalCollegeBtns {
-			c.addCollegeBtns = make([]widget.Clickable, totalCollegeBtns)
-		}
-		if c.addCollegeToggle.Clicked(gtx) {
-			c.showAddCollege = !c.showAddCollege
-			if c.showAddCollege {
-				c.showAddBranch = false
-			}
-		}
-		if c.addBranchToggle.Clicked(gtx) {
-			c.showAddBranch = !c.showAddBranch
-			if c.showAddBranch {
-				c.showAddCollege = false
-			}
-		}
-		for i := range collegeOpts {
-			if c.addCollegeBtns[i].Clicked(gtx) {
-				c.addCollege = collegeOpts[i]
-				c.showAddCollege = false
-			}
-		}
-		if c.addCollegeBtns[len(collegeOpts)].Clicked(gtx) {
-			c.addCollege = "Other"
-			c.showAddCollege = false
-		}
-		for i, br := range data.HitBranches {
-			if c.addBranchBtns[i].Clicked(gtx) {
-				c.addBranch = br
-				c.showAddBranch = false
-			}
-		}
-		if c.addBranchBtns[len(data.HitBranches)].Clicked(gtx) {
-			c.addBranch = "Common"
-			c.showAddBranch = false
-		}
-		colLbl := c.addCollege
-		if colLbl == "" {
-			colLbl = "HIT Haldia"
-		}
-		addBrLbl := c.addBranch
-		if addBrLbl == "" {
-			addBrLbl = "CSE"
-		}
-		c.mu.Lock()
-		addErrMsg := c.addErr
-		c.mu.Unlock()
-		children = append(children,
-			layout.Rigid(layout.Spacer{Height: 10}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.Card(gtx, 14, func(gtx layout.Context) layout.Dimensions {
-					formChildren := []layout.FlexChild{
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.FlowWrap(gtx, 6, 6, 2, func(gtx layout.Context, i int) layout.Dimensions {
-								if i == 0 {
-									return th.Chip(gtx, &c.addCollegeToggle, "College: "+colLbl+" v", c.showAddCollege)
-								}
-								return th.Chip(gtx, &c.addBranchToggle, "Branch: "+addBrLbl+" v", c.showAddBranch)
-							})
-						}),
-					}
-					if c.showAddCollege {
-						formChildren = append(formChildren,
-							layout.Rigid(layout.Spacer{Height: 8}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.FlowWrap(gtx, 6, 6, totalCollegeBtns, func(gtx layout.Context, i int) layout.Dimensions {
-									if i < len(collegeOpts) {
-										return th.Chip(gtx, &c.addCollegeBtns[i], collegeOpts[i], c.addCollege == collegeOpts[i])
-									}
-									return th.Chip(gtx, &c.addCollegeBtns[i], "Other...", c.addCollege == "Other")
-								})
-							}),
-						)
-					}
-					if c.showAddBranch {
-						formChildren = append(formChildren,
-							layout.Rigid(layout.Spacer{Height: 8}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.FlowWrap(gtx, 6, 6, len(data.HitBranches)+1, func(gtx layout.Context, i int) layout.Dimensions {
-									if i < len(data.HitBranches) {
-										br := data.HitBranches[i]
-										return th.Chip(gtx, &c.addBranchBtns[i], br, c.addBranch == br)
-									}
-									return th.Chip(gtx, &c.addBranchBtns[i], "Common", c.addBranch == "Common")
-								})
-							}),
-						)
-					}
-					if c.addCollege == "Other" {
-						formChildren = append(formChildren,
-							layout.Rigid(layout.Spacer{Height: 8}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.InputBox(gtx, &c.addCollegeEd, "College / University Name")
-							}),
-						)
-					}
-					formChildren = append(formChildren,
-						layout.Rigid(layout.Spacer{Height: 8}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.addCodeEd, "Paper Code (e.g. PCC-CS501)") }),
-						layout.Rigid(layout.Spacer{Height: 8}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.addSubjEd, "Subject Name") }),
-						layout.Rigid(layout.Spacer{Height: 8}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.addURLEd, "PDF / Drive URL (https://...)") }),
-						layout.Rigid(layout.Spacer{Height: 8}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.addSemEd, "Semester (1-8)") }),
-								layout.Rigid(layout.Spacer{Width: 8}.Layout),
-								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.addYearEd, "Year (e.g. 2021-2022)") }),
-							)
-						}),
-						layout.Rigid(layout.Spacer{Height: 8}.Layout),
-					)
-					if addErrMsg != "" {
-						formChildren = append(formChildren,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								l := material.Body2(th.Mat, addErrMsg)
-								l.Color = th.P.Danger
-								return l.Layout(gtx)
-							}),
-							layout.Rigid(layout.Spacer{Height: 6}.Layout),
-						)
-					}
-					formChildren = append(formChildren,
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							msg := "Submissions are reviewed by an admin before appearing to all users."
-							btnLbl := "Submit for Review"
-							if u := c.app.User(); u != nil && u.IsOwner {
-								msg = "Admin mode: publishes immediately to the archive."
-								btnLbl = "Save PYQ"
-							}
-							return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, msg) }),
-								layout.Rigid(layout.Spacer{Height: 8}.Layout),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.PrimaryBtn(gtx, &c.addSubmit, btnLbl) }),
-							)
-						}),
-					)
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx, formChildren...)
-				})
-			}),
-		)
-	}
 
-	if hub, ok := data.DepartmentHubs[c.pyqBranch]; ok {
-		if c.portalBtn.Clicked(gtx) {
-			openExternal(c.app, hub.PortalURL)
-		}
-		children = append(children,
-			layout.Rigid(layout.Spacer{Height: 10}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.CardBg(gtx, 12, th.P.BrandSoft, th.P.Brand, func(gtx layout.Context) layout.Dimensions {
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.H2(gtx, hub.FullName) }),
-						layout.Rigid(layout.Spacer{Height: 4}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, hub.NotesNote) }),
-						layout.Rigid(layout.Spacer{Height: 8}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.SecondaryBtn(gtx, &c.portalBtn, "Open "+hub.PortalLabel) }),
-					)
-				})
-			}),
-		)
-	}
-
-	scopeLbl := "Scope: All v"
-	if c.pyqScope == "hit" {
-		scopeLbl = "Scope: HIT v"
-	} else if c.pyqScope == "makaut" {
-		scopeLbl = "Scope: MAKAUT v"
-	}
 	brLbl := "Branch: " + c.pyqBranch + " v"
 	semLbl := "Sem: All v"
 	if c.pyqSem > 0 {
@@ -940,44 +947,35 @@ func (c *CampusScreen) layoutPyqControls(gtx layout.Context, shownCount, totalMa
 
 	children = append(children,
 		layout.Rigid(layout.Spacer{Height: 8}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.FlowWrap(gtx, 6, 6, 4, func(gtx layout.Context, i int) layout.Dimensions {
+				return th.Chip(gtx, &c.pyqScopeBtns[i], scopeLabels[i], c.pyqScope == scopes[i])
+			})
+		}),
+		layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.pyqSearch, "Search PYQs by code, subject, or year...") }),
 		layout.Rigid(layout.Spacer{Height: 8}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, i int) layout.Dimensions {
-				switch i {
-				case 0:
-					return th.Chip(gtx, &c.scopeToggle, scopeLbl, c.showScopeMenu || c.pyqScope != "all")
-				case 1:
+			return th.FlowWrap(gtx, 6, 6, 2, func(gtx layout.Context, i int) layout.Dimensions {
+				if i == 0 {
 					return th.Chip(gtx, &c.brToggle, brLbl, c.showBrMenu || c.pyqBranch != "All")
-				default:
-					return th.Chip(gtx, &c.semToggle, semLbl, c.showSemMenu || c.pyqSem != 0)
 				}
+				return th.Chip(gtx, &c.semToggle, semLbl, c.showSemMenu || c.pyqSem != 0)
 			})
 		}),
 		layout.Rigid(layout.Spacer{Height: 6}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			if !c.showScopeMenu {
-				return layout.Dimensions{}
-			}
-			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
-					return th.FlowWrap(gtx, 6, 6, 3, func(gtx layout.Context, i int) layout.Dimensions {
-						return th.Chip(gtx, &c.pyqScopeBtns[i], scopeLabels[i], c.pyqScope == scopes[i])
-					})
-				})
-			})
-		}),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if !c.showBrMenu {
 				return layout.Dimensions{}
 			}
+			filterBranches := c.activeFilterBranches()
 			return layout.Inset{Bottom: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
-					return th.FlowWrap(gtx, 6, 6, len(data.HitBranches)+1, func(gtx layout.Context, i int) layout.Dimensions {
+					return th.FlowWrap(gtx, 6, 6, len(filterBranches)+1, func(gtx layout.Context, i int) layout.Dimensions {
 						if i == 0 {
 							return th.Chip(gtx, &c.pyqBrBtns[0], "All", c.pyqBranch == "All")
 						}
-						br := data.HitBranches[i-1]
+						br := filterBranches[i-1]
 						return th.Chip(gtx, &c.pyqBrBtns[i], br, c.pyqBranch == br)
 					})
 				})
@@ -1005,6 +1003,236 @@ func (c *CampusScreen) layoutPyqControls(gtx layout.Context, shownCount, totalMa
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 }
 
+func formatBranchBadge(raw string) string {
+	parts := strings.Split(raw, ",")
+	clean := make([]string, 0, len(parts))
+	for _, p := range parts {
+		t := strings.TrimSpace(p)
+		if t != "" {
+			clean = append(clean, t)
+		}
+	}
+	if len(clean) > 2 {
+		return fmt.Sprintf("%d branches", len(clean))
+	}
+	if len(clean) == 0 {
+		return raw
+	}
+	return strings.Join(clean, ", ")
+}
+
+func (c *CampusScreen) layoutAddPyqSheet(gtx layout.Context) layout.Dimensions {
+	th := c.app.th
+	collegeOpts := c.collegeOptions()
+	totalCollegeBtns := len(collegeOpts) + 1
+	if len(c.addCollegeBtns) < totalCollegeBtns {
+		c.addCollegeBtns = make([]widget.Clickable, totalCollegeBtns)
+	}
+	if c.addCollegeToggle.Clicked(gtx) {
+		c.showAddCollege = !c.showAddCollege
+		if c.showAddCollege {
+			c.showAddBranch = false
+		}
+	}
+	if c.addBranchToggle.Clicked(gtx) {
+		c.showAddBranch = !c.showAddBranch
+		if c.showAddBranch {
+			c.showAddCollege = false
+		}
+	}
+	for i := range collegeOpts {
+		if c.addCollegeBtns[i].Clicked(gtx) {
+			c.addCollege = collegeOpts[i]
+			c.showAddCollege = false
+		}
+	}
+	if c.addCollegeBtns[len(collegeOpts)].Clicked(gtx) {
+		c.addCollege = "Other"
+		c.showAddCollege = false
+	}
+	addBrOpts := c.addFormBranches()
+	if len(c.addBranchBtns) < len(addBrOpts) {
+		c.addBranchBtns = make([]widget.Clickable, len(addBrOpts))
+	}
+	for i, br := range addBrOpts {
+		if c.addBranchBtns[i].Clicked(gtx) {
+			c.toggleAddBranch(br)
+		}
+	}
+	if c.addNewBranchBtn.Clicked(gtx) {
+		nb := strings.TrimSpace(c.addBranchEd.Text())
+		if nb != "" {
+			exists := false
+			for _, b := range c.customBranches {
+				if strings.EqualFold(b, nb) {
+					nb = b
+					exists = true
+					break
+				}
+			}
+			if !exists {
+				c.customBranches = append(c.customBranches, nb)
+			}
+			delete(c.addBranches, "Common")
+			c.addBranches[nb] = true
+			c.addBranchEd.SetText("")
+		}
+	}
+	for i := range c.addSemBtns {
+		if c.addSemBtns[i].Clicked(gtx) {
+			c.addSem = i + 1
+			c.addSemManual = true
+		}
+	}
+	for i, yp := range addYearPresets {
+		if c.addYearBtns[i].Clicked(gtx) {
+			if yp == "Other" {
+				c.addYearCustom = true
+			} else {
+				c.addYearCustom = false
+				c.addYearEd.SetText(yp)
+			}
+		}
+	}
+	if !c.addSemManual {
+		if m := codeSemRegex.FindStringSubmatch(strings.TrimSpace(c.addCodeEd.Text())); len(m) == 2 {
+			if parsedSem, err := strconv.Atoi(m[1]); err == nil && parsedSem >= 1 && parsedSem <= 8 {
+				c.addSem = parsedSem
+			}
+		}
+	}
+
+	colLbl := c.addCollege
+	if colLbl == "" {
+		colLbl = "HIT Haldia"
+	}
+	addBrLbl := c.selectedAddBranchString()
+	curYear := strings.TrimSpace(c.addYearEd.Text())
+	c.mu.Lock()
+	addErrMsg := c.addErr
+	c.mu.Unlock()
+
+	formChildren := []layout.FlexChild{
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.FlowWrap(gtx, 6, 6, 2, func(gtx layout.Context, i int) layout.Dimensions {
+				if i == 0 {
+					return th.Chip(gtx, &c.addCollegeToggle, "College: "+colLbl+" v", c.showAddCollege)
+				}
+				return th.Chip(gtx, &c.addBranchToggle, "Branch: "+addBrLbl+" v", c.showAddBranch)
+			})
+		}),
+	}
+	if c.showAddCollege {
+		formChildren = append(formChildren,
+			layout.Rigid(layout.Spacer{Height: 8}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.FlowWrap(gtx, 6, 6, totalCollegeBtns, func(gtx layout.Context, i int) layout.Dimensions {
+					if i < len(collegeOpts) {
+						return th.Chip(gtx, &c.addCollegeBtns[i], collegeOpts[i], c.addCollege == collegeOpts[i])
+					}
+					return th.Chip(gtx, &c.addCollegeBtns[i], "Other...", c.addCollege == "Other")
+				})
+			}),
+		)
+	}
+	if c.showAddBranch {
+		formChildren = append(formChildren,
+			layout.Rigid(layout.Spacer{Height: 8}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.FlowWrap(gtx, 6, 6, len(addBrOpts), func(gtx layout.Context, i int) layout.Dimensions {
+					br := addBrOpts[i]
+					return th.Chip(gtx, &c.addBranchBtns[i], br, c.addBranches[br])
+				})
+			}),
+			layout.Rigid(layout.Spacer{Height: 6}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						return th.InputBox(gtx, &c.addBranchEd, "New branch (e.g. Robotics)")
+					}),
+					layout.Rigid(layout.Spacer{Width: 6}.Layout),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						return th.SecondaryBtn(gtx, &c.addNewBranchBtn, "+ Add")
+					}),
+				)
+			}),
+		)
+	}
+	if c.addCollege == "Other" {
+		formChildren = append(formChildren,
+			layout.Rigid(layout.Spacer{Height: 8}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.InputBox(gtx, &c.addCollegeEd, "College / University Name")
+			}),
+		)
+	}
+	formChildren = append(formChildren,
+		layout.Rigid(layout.Spacer{Height: 8}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.addCodeEd, "Paper Code (e.g. PCC-CS501)") }),
+		layout.Rigid(layout.Spacer{Height: 8}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.addSubjEd, "Subject Name") }),
+		layout.Rigid(layout.Spacer{Height: 8}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.InputBox(gtx, &c.addURLEd, "PDF / Drive URL (https://...)") }),
+		layout.Rigid(layout.Spacer{Height: 10}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.Caption(gtx, "Semester")
+		}),
+		layout.Rigid(layout.Spacer{Height: 4}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.FlowWrap(gtx, 6, 6, 8, func(gtx layout.Context, i int) layout.Dimensions {
+				return th.Chip(gtx, &c.addSemBtns[i], fmt.Sprintf("%d", i+1), c.addSem == i+1)
+			})
+		}),
+		layout.Rigid(layout.Spacer{Height: 10}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.Caption(gtx, "Academic Year")
+		}),
+		layout.Rigid(layout.Spacer{Height: 4}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.FlowWrap(gtx, 6, 6, len(addYearPresets), func(gtx layout.Context, i int) layout.Dimensions {
+				yp := addYearPresets[i]
+				active := (yp == "Other" && c.addYearCustom) || (!c.addYearCustom && curYear == yp)
+				return th.Chip(gtx, &c.addYearBtns[i], yp, active)
+			})
+		}),
+	)
+	if c.addYearCustom {
+		formChildren = append(formChildren,
+			layout.Rigid(layout.Spacer{Height: 6}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.InputBox(gtx, &c.addYearEd, "Year (e.g. 2021-2022)")
+			}),
+		)
+	}
+	formChildren = append(formChildren, layout.Rigid(layout.Spacer{Height: 10}.Layout))
+	if addErrMsg != "" {
+		formChildren = append(formChildren,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				l := material.Body2(th.Mat, addErrMsg)
+				l.Color = th.P.Danger
+				return l.Layout(gtx)
+			}),
+			layout.Rigid(layout.Spacer{Height: 6}.Layout),
+		)
+	}
+	formChildren = append(formChildren,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			msg := "Submissions are reviewed by an admin before appearing to all users."
+			btnLbl := "Submit for Review"
+			if u := c.app.User(); u != nil && u.IsOwner {
+				msg = "Admin mode: publishes immediately to the archive."
+				btnLbl = "Save PYQ"
+			}
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, msg) }),
+				layout.Rigid(layout.Spacer{Height: 8}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.PrimaryBtn(gtx, &c.addSubmit, btnLbl) }),
+			)
+		}),
+	)
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, formChildren...)
+}
+
 func (c *CampusScreen) layoutPyqCard(gtx layout.Context, idx int, p api.PyqPaper, total int) layout.Dimensions {
 	th := c.app.th
 	isSaved := c.app.store.IsBookmarked("pyq:" + p.ID)
@@ -1019,7 +1247,7 @@ func (c *CampusScreen) layoutPyqCard(gtx layout.Context, idx int, p api.PyqPaper
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return th.Badge(gtx, fmt.Sprintf("%s · %s · Sem %d · %s", p.Code, p.Branch, p.Semester, p.Years), th.P.Surface2, th.P.BrandText)
+								return th.Badge(gtx, fmt.Sprintf("%s · %s · Sem %d · %s", p.Code, formatBranchBadge(p.Branch), p.Semester, p.Years), th.P.Surface2, th.P.BrandText)
 							}),
 							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 								return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 1)}

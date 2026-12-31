@@ -33,7 +33,7 @@ var Shelves = []Shelf{
 	{Slug: "security", Name: "Security", Description: "Web security, CTFs, networks", Group: "Build"},
 	{Slug: "jobs-interviews", Name: "Jobs & Interviews", Description: "OAs, resumes, mock rounds", Group: "Career"},
 	{Slug: "open-source-programs", Name: "Open Source & Programs", Description: "First PRs, GSoC, LFX, hackathons", Group: "Career"},
-	{Slug: "hit-makaut", Name: "HIT & MAKAUT Core", Description: "PYQs, NPTEL MOOCs, semester notes", Group: "Foundations"},
+	{Slug: "hit-makaut", Name: "Semester Materials", Description: "PYQs, NPTEL MOOCs, semester notes", Group: "Foundations"},
 }
 
 func ShelfName(slug string) string {
@@ -305,6 +305,8 @@ func HackathonStatus(deadlineISO string) (label string, isUrgent, isExpired bool
 }
 
 var HitBranches = []string{"CSE", "IT", "AIML", "ECE", "CHE", "EE", "ME", "CE"}
+
+var SnuBranches = []string{"CSE", "AIML", "CS", "CSBS", "AIDS", "ECE"}
 
 type DepartmentHub struct {
 	Branch      string

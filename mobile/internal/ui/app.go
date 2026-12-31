@@ -49,6 +49,7 @@ const (
 	SubResourceDetail
 	SubNews
 	SubThisWeek
+	SubSemesterMaterials
 	SubSaved
 	SubSubmit
 	SubFeedback
@@ -505,6 +506,10 @@ func (a *App) GoBack() bool {
 		a.explore.showFilters = false
 		return true
 	}
+	if a.campus != nil && a.campus.showAdd {
+		a.campus.showAdd = false
+		return true
+	}
 	if a.more != nil && a.more.themeSheet {
 		a.more.themeSheet = false
 		return true
@@ -900,6 +905,9 @@ func (a *App) bottomSheetOpen() bool {
 	if a.explore != nil && a.explore.showFilters {
 		return true
 	}
+	if a.campus != nil && a.campus.showAdd {
+		return true
+	}
 	if a.more != nil && (a.more.themeSheet || a.more.pickerKind != "") {
 		return true
 	}
@@ -1007,6 +1015,8 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 								title = "Tech Feed"
 							case SubThisWeek:
 								title = "This Week"
+							case SubSemesterMaterials:
+								title = "Semester Materials"
 							case SubSaved:
 								title = "Saved"
 							case SubSubmit:
@@ -1112,6 +1122,8 @@ func (a *App) layoutBody(gtx layout.Context) layout.Dimensions {
 		return a.more.LayoutNews(gtx)
 	case SubThisWeek:
 		return a.more.LayoutThisWeek(gtx)
+	case SubSemesterMaterials:
+		return a.more.LayoutSemesterMaterials(gtx)
 	case SubSaved:
 		return a.more.LayoutSaved(gtx)
 	case SubSubmit:

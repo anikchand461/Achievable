@@ -3,6 +3,8 @@ import hitDrivePyqs from "./hit-drive-pyqs.json";
 
 export type HitBranch = "CSE" | "IT" | "AIML" | "ECE" | "CHE" | "EE" | "ME" | "CE";
 
+export const SNU_BRANCHES = ["CSE", "AIML", "CS", "CSBS", "AIDS", "ECE"] as const;
+
 export interface PyqPaper {
   id: string;
   code: string;
@@ -13,7 +15,7 @@ export interface PyqPaper {
   url: string;
   resourceSlug?: string;
   updatedAt: string;
-  scope?: "hit" | "makaut";
+  scope?: "hit" | "snu" | "makaut";
   college?: string;
 }
 

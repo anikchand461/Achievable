@@ -35,14 +35,33 @@ from config import (
     is_protected_admin_email,
 )
 from db import DATABASE_URL, close_pool, get_connection, init_db
+from drive_sync import sync_drive_pyqs, trigger_background_drive_sync
+
+
+async def _drive_sync_loop() -> None:
+    await asyncio.sleep(2)
+    while True:
+        try:
+            await sync_drive_pyqs(get_connection)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            pass
+        await asyncio.sleep(1800)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    sync_task = asyncio.create_task(_drive_sync_loop())
     try:
         yield
     finally:
+        sync_task.cancel()
+        try:
+            await sync_task
+        except asyncio.CancelledError:
+            pass
         close_pool()
 
 
@@ -937,10 +956,15 @@ _last_sync_by_user: dict[str, float] = {}
 
 
 @app.get("/api/pyqs")
-def list_pyqs(
+async def list_pyqs(
     all: str | None = Query(default=None),
+    refresh: str | None = Query(default=None),
     current_user: dict = Depends(require_user),
 ):
+    if refresh == "1":
+        await sync_drive_pyqs(get_connection, force=True)
+    else:
+        trigger_background_drive_sync(get_connection)
     include_all = all == "1" and bool(current_user.get("isOwner"))
     with get_connection() as conn:
         if include_all:
@@ -1057,6 +1081,12 @@ async def create_or_sync_pyq(
                     ],
                 )
 
+        drive_result = await sync_drive_pyqs(
+            get_connection,
+            submitted_by=current_user["email"],
+            force=True,
+        )
+
         with get_connection() as conn:
             all_rows = conn.execute(
                 """
@@ -1066,10 +1096,11 @@ async def create_or_sync_pyq(
                 """
             ).fetchall()
 
+        total_added = len(discovered) + int(drive_result.get("added", 0))
         return {
             "synced": True,
-            "hitReachable": reachable,
-            "added": len(discovered),
+            "hitReachable": reachable or int(drive_result.get("total_found", 0)) > 0,
+            "added": total_added,
             "count": len(all_rows),
             "papers": [_row_to_pyq(r) for r in all_rows],
             "checkedAt": datetime.now(timezone.utc).isoformat(),

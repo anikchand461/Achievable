@@ -37,6 +37,7 @@ const PRIMARY_LINKS = [
 ];
 
 const MORE_LINKS = [
+  { href: "/s/hit-makaut", label: "Semester Materials", desc: "NPTEL MOOCs, semester notes & prep" },
   { href: "/research", label: "Research desk", desc: "Faculty, DRDO labs & roadmap" },
   { href: "/fun", label: "Fun & Break Zone", desc: "Typing, chess, music & games" },
   { href: "/news", label: "Tech feed", desc: "Live HN, Dev.to & Lobsters news" },

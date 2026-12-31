@@ -104,7 +104,7 @@ export const SHELVES: Shelf[] = [
   },
   {
     slug: "hit-makaut",
-    name: "HIT & MAKAUT",
+    name: "Semester Materials",
     description: "MAKAUT PYQs, NPTEL MOOCs, aptitude, and semester prep",
     group: "Career",
   },
