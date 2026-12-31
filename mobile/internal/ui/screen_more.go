@@ -33,15 +33,22 @@ type MoreScreen struct {
 	themeSheet bool
 	themeClose widget.Clickable
 	themeOpts  []widget.Clickable
-	rollRow    widget.Clickable
-	rollSheet  bool
-	rollClose  widget.Clickable
-	collegeEd  widget.Editor
-	rollEd     widget.Editor
-	rollSave   widget.Clickable
-	rollSaving bool
-	rollErr    string
-	logoutRow  widget.Clickable
+	rollRow         widget.Clickable
+	rollSheet       bool
+	rollClose       widget.Clickable
+	selectedCollege string
+	collegePickBtn  widget.Clickable
+	collegePicker   bool
+	collegeClose    widget.Clickable
+	collegeSearchEd widget.Editor
+	collegeList     widget.List
+	collegeOpts     []widget.Clickable
+	collegeEd       widget.Editor
+	rollEd          widget.Editor
+	rollSave        widget.Clickable
+	rollSaving      bool
+	rollErr         string
+	logoutRow       widget.Clickable
 
 	// News
 	mu           sync.Mutex
@@ -122,9 +129,11 @@ func NewMoreScreen(a *App) *MoreScreen {
 		dealCat:     "All",
 		dealCatBtns: make([]widget.Clickable, len(data.DealCategories)),
 		progBtns:    make([]widget.Clickable, len(data.Programs)),
-		themeOpts:   make([]widget.Clickable, len(ThemeModes)),
-		collegeEd:   widget.Editor{SingleLine: true},
-		rollEd:      widget.Editor{SingleLine: true},
+		themeOpts:       make([]widget.Clickable, len(ThemeModes)),
+		collegeSearchEd: widget.Editor{SingleLine: true},
+		collegeList:     widget.List{List: layout.List{Axis: layout.Vertical}},
+		collegeEd:       widget.Editor{SingleLine: true},
+		rollEd:          widget.Editor{SingleLine: true},
 		subTitleEd:  widget.Editor{SingleLine: true},
 		subURLEd:    widget.Editor{SingleLine: true},
 		subNoteEd:   widget.Editor{SingleLine: false},
@@ -186,6 +195,88 @@ func (m *MoreScreen) LoadPrograms() {
 }
 
 func (m *MoreScreen) layoutRollSheet(gtx layout.Context, th *Theme) layout.Dimensions {
+	if m.collegePicker {
+		return th.BottomSheet(gtx, "Select College", &m.collegeClose, func(gtx layout.Context) layout.Dimensions {
+			q := strings.ToLower(strings.TrimSpace(m.collegeSearchEd.Text()))
+			all := data.AllCollegeOptions()
+			filtered := make([]string, 0, len(all))
+			for _, name := range all {
+				if name == data.OtherCollegeOption {
+					continue
+				}
+				if q == "" || strings.Contains(strings.ToLower(name), q) {
+					filtered = append(filtered, name)
+				}
+			}
+			// Always keep "Other" at the bottom so users can enter any college not listed.
+			filtered = append(filtered, data.OtherCollegeOption)
+
+			if len(m.collegeOpts) < len(filtered) {
+				m.collegeOpts = make([]widget.Clickable, len(filtered))
+			}
+			for i, name := range filtered {
+				if m.collegeOpts[i].Clicked(gtx) {
+					m.selectedCollege = name
+					if name != data.OtherCollegeOption {
+						m.collegeEd.SetText("")
+					}
+					m.collegePicker = false
+					m.collegeSearchEd.SetText("")
+				}
+			}
+
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.InputBox(gtx, &m.collegeSearchEd, "Search West Bengal & Indian colleges...")
+				}),
+				layout.Rigid(layout.Spacer{Height: 6}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.Caption(gtx, "Not in list? Select Other at the bottom.")
+				}),
+				layout.Rigid(layout.Spacer{Height: 8}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					maxH := gtx.Dp(260)
+					cgtx := gtx
+					cgtx.Constraints.Max.Y = maxH
+					return th.List(cgtx, &m.collegeList, len(filtered), func(gtx layout.Context, i int) layout.Dimensions {
+						name := filtered[i]
+						label := name
+						if name == data.OtherCollegeOption {
+							label = "Other (enter manually)"
+						}
+						active := m.selectedCollege == name
+						return layout.Inset{Bottom: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return m.collegeOpts[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								bg := th.P.Surface2
+								fg := th.P.Text
+								if active {
+									bg = th.P.BrandSoft
+									fg = th.P.BrandText
+								}
+								return layout.Background{}.Layout(gtx,
+									func(gtx layout.Context) layout.Dimensions {
+										fillBox(gtx, gtx.Constraints.Min, 10, bg)
+										return layout.Dimensions{Size: gtx.Constraints.Min}
+									},
+									func(gtx layout.Context) layout.Dimensions {
+										return layout.Inset{Top: 10, Bottom: 10, Left: 12, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+											l := material.Label(th.Mat, unit.Sp(13.5), label)
+											l.Color = fg
+											if active || name == data.OtherCollegeOption {
+												l.Font.Weight = font.SemiBold
+											}
+											return l.Layout(gtx)
+										})
+									},
+								)
+							})
+						})
+					})
+				}),
+			)
+		})
+	}
+
 	return th.BottomSheet(gtx, "Student Verification", &m.rollClose, func(gtx layout.Context) layout.Dimensions {
 		m.mu.Lock()
 		saving := m.rollSaving
@@ -195,13 +286,58 @@ func (m *MoreScreen) layoutRollSheet(gtx layout.Context, th *Theme) layout.Dimen
 		if saving {
 			btnLabel = "Saving..."
 		}
+		pickerText := "Select your college..."
+		pickerCol := th.P.Faint
+		if m.selectedCollege == data.OtherCollegeOption {
+			pickerText = "Other (enter manually)"
+			pickerCol = th.P.Text
+		} else if m.selectedCollege != "" {
+			pickerText = m.selectedCollege
+			pickerCol = th.P.Text
+		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.Muted(gtx, "Enter both your college name and university roll number to display a verified tick matching your theme.")
+				return th.Muted(gtx, "Select your college and enter your university roll number to display a verified tick matching your theme.")
 			}),
 			layout.Rigid(layout.Spacer{Height: 12}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.InputBox(gtx, &m.collegeEd, "College name (required)")
+				return m.collegePickBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return layout.Background{}.Layout(gtx,
+						func(gtx layout.Context) layout.Dimensions {
+							fillBox(gtx, gtx.Constraints.Min, 12, th.P.Surface2)
+							strokeBox(gtx, gtx.Constraints.Min, 12, hairlineBorder(th.P.Line), 1)
+							return layout.Dimensions{Size: gtx.Constraints.Min}
+						},
+						func(gtx layout.Context) layout.Dimensions {
+							return layout.Inset{Top: 12, Bottom: 12, Left: 12, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+										l := material.Label(th.Mat, unit.Sp(13.5), pickerText)
+										l.Color = pickerCol
+										l.MaxLines = 1
+										return l.Layout(gtx)
+									}),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.ChevronRight(gtx, th.P.Faint, 16)
+									}),
+								)
+							})
+						},
+					)
+				})
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return th.Caption(gtx, "Not in list? Select Other.")
+				})
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if m.selectedCollege != data.OtherCollegeOption {
+					return layout.Dimensions{}
+				}
+				return layout.Inset{Top: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return th.InputBox(gtx, &m.collegeEd, "Enter your college name (required)")
+				})
 			}),
 			layout.Rigid(layout.Spacer{Height: 10}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -227,27 +363,52 @@ func (m *MoreScreen) layoutRollSheet(gtx layout.Context, th *Theme) layout.Dimen
 
 func (m *MoreScreen) handleRollEvents(gtx layout.Context, u *api.AuthUser) {
 	if m.rollRow.Clicked(gtx) {
+		existingCollege := ""
 		if u != nil && u.College != nil {
-			m.collegeEd.SetText(strings.TrimSpace(*u.College))
-		} else {
+			existingCollege = strings.TrimSpace(*u.College)
+		}
+		if existingCollege == "" {
+			m.selectedCollege = ""
 			m.collegeEd.SetText("")
+		} else if data.IsKnownCollege(existingCollege) {
+			m.selectedCollege = existingCollege
+			m.collegeEd.SetText("")
+		} else {
+			m.selectedCollege = data.OtherCollegeOption
+			m.collegeEd.SetText(existingCollege)
 		}
 		if u != nil && u.RollNumber != nil {
 			m.rollEd.SetText(strings.TrimSpace(*u.RollNumber))
 		} else {
 			m.rollEd.SetText("")
 		}
+		m.collegePicker = false
+		m.collegeSearchEd.SetText("")
 		m.rollErr = ""
 		m.rollSheet = true
 	}
+	if m.collegePickBtn.Clicked(gtx) {
+		m.collegePicker = true
+	}
+	if m.collegeClose.Clicked(gtx) {
+		m.collegePicker = false
+	}
 	if m.rollClose.Clicked(gtx) {
+		m.collegePicker = false
 		m.rollSheet = false
 	}
 	if m.rollSave.Clicked(gtx) && !m.rollSaving {
-		collegeVal := strings.TrimSpace(m.collegeEd.Text())
+		collegeVal := strings.TrimSpace(m.selectedCollege)
+		if m.selectedCollege == data.OtherCollegeOption {
+			collegeVal = strings.TrimSpace(m.collegeEd.Text())
+		}
 		rollVal := strings.TrimSpace(m.rollEd.Text())
 		if collegeVal == "" {
-			m.rollErr = "Please enter your college name."
+			if m.selectedCollege == data.OtherCollegeOption {
+				m.rollErr = "Please enter your college name."
+			} else {
+				m.rollErr = "Please select your college (choose Other if not listed)."
+			}
 		} else if rollVal == "" {
 			m.rollErr = "Please enter your university roll number."
 		} else {
