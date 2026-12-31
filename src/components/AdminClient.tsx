@@ -923,10 +923,10 @@ export function AdminClient() {
                     <td className="px-4 py-3 font-medium text-foreground">
                       <div className="flex items-center gap-1.5">
                         <span>{u.name}</span>
-                        {u.rollNumber?.trim() && (
+                        {u.college?.trim() && u.rollNumber?.trim() && (
                           <VerifiedBadge
                             size="sm"
-                            title={`Verified student · Roll: ${u.rollNumber}`}
+                            title={`Verified student · ${u.college} · Roll: ${u.rollNumber}`}
                           />
                         )}
                         {isProtectedAdmin && (

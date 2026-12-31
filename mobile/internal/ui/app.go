@@ -1259,7 +1259,8 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 										)
 									}),
 									layout.Stacked(func(gtx layout.Context) layout.Dimensions {
-										if u.RollNumber == nil || strings.TrimSpace(*u.RollNumber) == "" {
+										if u.College == nil || strings.TrimSpace(*u.College) == "" ||
+											u.RollNumber == nil || strings.TrimSpace(*u.RollNumber) == "" {
 											return layout.Dimensions{}
 										}
 										// Small verified tick badge anchored at the bottom-right corner of the avatar.

@@ -825,6 +825,7 @@ def get_daily_active(
 
 
 class RollNumberUpdateRequest(BaseModel):
+    college: str = ""
     rollNumber: str = ""
 
 
@@ -833,6 +834,10 @@ _ROLL_NUMBER_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9/\- ]{2,39}$")
 
 @app.post("/api/users/roll-number")
 def update_user_roll_number(payload: RollNumberUpdateRequest, current_user: dict = Depends(require_user)):
+    college = re.sub(r"\s+", " ", (payload.college or "").strip())[:120]
+    if not college:
+        raise HTTPException(status_code=400, detail="Please enter your college name.")
+
     roll = re.sub(r"\s+", " ", (payload.rollNumber or "").strip()).upper()
     if not roll:
         raise HTTPException(status_code=400, detail="Please enter your university roll number.")
@@ -869,14 +874,15 @@ def update_user_roll_number(payload: RollNumberUpdateRequest, current_user: dict
         conn.execute(
             """
             UPDATE users
-            SET roll_number = ?,
+            SET college = ?,
+                roll_number = ?,
                 verification_status = CASE
                     WHEN verification_status = 'blocked' THEN 'blocked'
                     ELSE 'verified'
                 END
             WHERE id = ?
             """,
-            (roll, existing["id"]),
+            (college, roll, existing["id"]),
         )
         updated = conn.execute("SELECT * FROM users WHERE id = ?", (existing["id"],)).fetchone()
 

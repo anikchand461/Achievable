@@ -13,6 +13,7 @@ export interface AuthUser {
   name?: string | null;
   image?: string | null;
   isOwner?: boolean;
+  college?: string | null;
   rollNumber?: string | null;
   verificationStatus?: string;
 }
