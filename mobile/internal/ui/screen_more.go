@@ -185,68 +185,47 @@ func (m *MoreScreen) LoadPrograms() {
 	}()
 }
 
-func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
-	u := m.app.User()
-	isOwner := u != nil && u.IsOwner
-
-	type hubItem struct {
-		icon  string
-		title string
-		sub   string
-		dest  SubScreen
-		col   color.NRGBA
-	}
-	th := m.app.th
-	community := []hubItem{
-		{"hacks", "Hackathons", "Live Devfolio, Unstop & Devpost events", SubHackathons, th.P.Warn},
-		{"news", "Tech Feed", "Live Hacker News, Dev.to & Lobste.rs", SubNews, th.P.Cyan},
-		{"week", "This Week", "Recently added curated picks", SubThisWeek, th.P.Success},
-		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved items", m.app.store.TotalSavedCount()), SubSaved, th.P.BrandText},
-		{"submit", "Submit Resource", "Propose a new learning resource", SubSubmit, th.P.Cyan},
-		{"feedback", "Send Feedback", "Report a bug or suggest a feature", SubFeedback, th.P.Success},
-	}
-	tools := []hubItem{
-		{"semester", "Semester Materials", "NPTEL MOOCs, semester notes & community picks", SubSemesterMaterials, th.P.BrandText},
-		{"research", "Research Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap", SubResearch, th.P.BrandText},
-		{"sgpa", "SGPA & Attendance", "Universal SGPA, 75% tracker & target CGPA", SubSGPA, th.P.Success},
-		{"library", "Engineering Library", "Open-access books & interactive tech labs", SubLibrary, th.P.Warn},
-		{"cheatsheets", "Cheat Sheets", "Quick references with inline snippets", SubCheatSheets, th.P.Cyan},
-		{"timer", "Study Timer", "Customizable Pomodoro focus sprints", SubTimer, th.P.Danger},
-		{"fun", "Break Zone", "Mini-game, typing, chess & sketchpad", SubFun, th.P.Success},
-	}
-	perks := []hubItem{
-		{"oss", "Open Source & Issues", "GSoC, LFX, Outreachy + Good First Issues", SubPrograms, th.P.Success},
-		{"deals", "Student Deals", "Free & discounted tools for students", SubDeals, th.P.Warn},
-		{"about", "About CampusHive", "Curation standards & 9-point rubric", SubAbout, th.P.Muted},
-	}
-	if isOwner {
-		perks = append(perks, hubItem{"admin", "Admin Console", "Moderate submissions & manage users", SubAdmin, th.P.Danger})
-	}
-
-	allItems := make([]hubItem, 0, len(community)+len(tools)+len(perks))
-	allItems = append(allItems, community...)
-	allItems = append(allItems, tools...)
-	allItems = append(allItems, perks...)
-	for i, it := range allItems {
-		if m.hubBtns[i].Clicked(gtx) {
-			m.app.OpenSub(it.dest)
+func (m *MoreScreen) layoutRollSheet(gtx layout.Context, th *Theme) layout.Dimensions {
+	return th.BottomSheet(gtx, "Student Verification", &m.rollClose, func(gtx layout.Context) layout.Dimensions {
+		m.mu.Lock()
+		saving := m.rollSaving
+		errText := m.rollErr
+		m.mu.Unlock()
+		btnLabel := "Save & Get Verified Tick"
+		if saving {
+			btnLabel = "Saving..."
 		}
-	}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.Muted(gtx, "Enter both your college name and university roll number to display a verified tick matching your theme.")
+			}),
+			layout.Rigid(layout.Spacer{Height: 12}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.InputBox(gtx, &m.collegeEd, "College name (required)")
+			}),
+			layout.Rigid(layout.Spacer{Height: 10}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.InputBox(gtx, &m.rollEd, "University roll number (required)")
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if errText == "" {
+					return layout.Dimensions{}
+				}
+				return layout.Inset{Top: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					l := material.Caption(th.Mat, errText)
+					l.Color = th.P.Danger
+					return l.Layout(gtx)
+				})
+			}),
+			layout.Rigid(layout.Spacer{Height: 14}.Layout),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return th.PrimaryBtn(gtx, &m.rollSave, btnLabel)
+			}),
+		)
+	})
+}
 
-	if m.updChkBtn.Clicked(gtx) {
-		m.app.updater.Check(true)
-	}
-	if m.updInstBtn.Clicked(gtx) {
-		if err := m.app.updater.Install(); err != nil {
-			m.app.Toast("Install error: " + err.Error())
-		}
-	}
-	if m.themeRow.Clicked(gtx) {
-		m.themeSheet = true
-	}
-	if m.themeClose.Clicked(gtx) {
-		m.themeSheet = false
-	}
+func (m *MoreScreen) handleRollEvents(gtx layout.Context, u *api.AuthUser) {
 	if m.rollRow.Clicked(gtx) {
 		if u != nil && u.College != nil {
 			m.collegeEd.SetText(strings.TrimSpace(*u.College))
@@ -317,6 +296,281 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 			}(collegeVal, rollVal)
 		}
 	}
+}
+
+// LayoutAccount renders the dedicated Account screen opened when tapping the top-bar profile picture.
+func (m *MoreScreen) LayoutAccount(gtx layout.Context) layout.Dimensions {
+	u := m.app.User()
+	th := m.app.th
+
+	m.handleRollEvents(gtx, u)
+	if m.logoutRow.Clicked(gtx) {
+		m.app.Confirm("Sign out?", "You will need to sign in with Google again.", "Sign out", func() {
+			m.app.SignOut()
+		})
+	}
+
+	name := "Student"
+	email := ""
+	collegeText := ""
+	rollText := ""
+	isOwner := false
+	if u != nil {
+		if strings.TrimSpace(u.Name) != "" {
+			name = strings.TrimSpace(u.Name)
+		}
+		email = u.Email
+		isOwner = u.IsOwner
+		if u.College != nil {
+			collegeText = strings.TrimSpace(*u.College)
+		}
+		if u.RollNumber != nil {
+			rollText = strings.TrimSpace(*u.RollNumber)
+		}
+	}
+	isVerified := collegeText != "" && rollText != ""
+	initials := userInitials(name, email)
+
+	base := th.List(gtx, &m.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+		return layout.Inset{Top: 14, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								circ := gtx.Dp(52)
+								return layout.Inset{Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									return layout.Stack{Alignment: layout.Center}.Layout(gtx,
+										layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+											paint.FillShape(gtx.Ops, th.P.BrandSoft, clip.Ellipse{Max: image.Pt(circ, circ)}.Op(gtx.Ops))
+											return layout.Dimensions{Size: image.Pt(circ, circ)}
+										}),
+										layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+											l := material.H6(th.Mat, initials)
+											l.Color = th.P.BrandText
+											l.Font.Weight = font.Bold
+											return l.Layout(gtx)
+										}),
+									)
+								})
+							}),
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.H2(gtx, name)
+											}),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												if !isVerified {
+													return layout.Dimensions{}
+												}
+												return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+													return th.VerifiedBadge(gtx, 18)
+												})
+											}),
+										)
+									}),
+									layout.Rigid(layout.Spacer{Height: 2}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return th.Caption(gtx, email)
+									}),
+									layout.Rigid(layout.Spacer{Height: 6}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										label := "MEMBER"
+										bg := th.P.Surface2
+										fg := th.P.Muted
+										if isOwner {
+											label = "OWNER"
+											bg = th.P.BrandSoft
+											fg = th.P.BrandText
+										} else if isVerified {
+											label = "VERIFIED STUDENT"
+											bg = th.P.BrandSoft
+											fg = th.P.BrandText
+										}
+										return th.Badge(gtx, label, bg, fg)
+									}),
+								)
+							}),
+						)
+					})
+				}),
+				layout.Rigid(layout.Spacer{Height: 18}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					verifyBtn := func(gtx layout.Context) layout.Dimensions {
+						return m.rollRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							bg := color.NRGBA{}
+							if m.rollRow.Pressed() {
+								bg = th.P.Surface2
+							}
+							return layout.Background{}.Layout(gtx,
+								func(gtx layout.Context) layout.Dimensions {
+									if bg.A > 0 {
+										fillBox(gtx, gtx.Constraints.Min, 0, bg)
+									}
+									return layout.Dimensions{Size: gtx.Constraints.Min}
+								},
+								func(gtx layout.Context) layout.Dimensions {
+									return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										title := "Verify student profile"
+										sub := "Add college name & roll number for a verified tick"
+										if isVerified {
+											title = "Edit verification details"
+											sub = fmt.Sprintf("%s · %s", collegeText, rollText)
+										}
+										return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+													if isVerified {
+														return th.VerifiedBadge(gtx, 20)
+													}
+													return th.RowIcon(gtx, "about", th.P.BrandText, 20)
+												})
+											}),
+											layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+												return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+														l := material.Label(th.Mat, unit.Sp(14.5), title)
+														l.Color = th.P.Text
+														l.Font.Weight = font.Medium
+														return l.Layout(gtx)
+													}),
+													layout.Rigid(layout.Spacer{Height: 1}.Layout),
+													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+														return th.Caption(gtx, sub)
+													}),
+												)
+											}),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.ChevronRight(gtx, th.P.Faint, 17)
+											}),
+										)
+									})
+								},
+							)
+						})
+					}
+					return th.GroupedSection(gtx, "VERIFICATION", []layout.Widget{verifyBtn})
+				}),
+				layout.Rigid(layout.Spacer{Height: 18}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					signOutBtn := func(gtx layout.Context) layout.Dimensions {
+						return m.logoutRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							bg := color.NRGBA{}
+							if m.logoutRow.Pressed() {
+								bg = th.P.Surface2
+							}
+							return layout.Background{}.Layout(gtx,
+								func(gtx layout.Context) layout.Dimensions {
+									if bg.A > 0 {
+										fillBox(gtx, gtx.Constraints.Min, 0, bg)
+									}
+									return layout.Dimensions{Size: gtx.Constraints.Min}
+								},
+								func(gtx layout.Context) layout.Dimensions {
+									return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+													return th.RowIcon(gtx, "logout", th.P.Danger, 20)
+												})
+											}),
+											layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+												l := material.Label(th.Mat, unit.Sp(14.5), "Sign out")
+												l.Color = th.P.Danger
+												l.Font.Weight = font.Medium
+												return l.Layout(gtx)
+											}),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return th.ChevronRight(gtx, th.P.Faint, 17)
+											}),
+										)
+									})
+								},
+							)
+						})
+					}
+					return th.GroupedSection(gtx, "SESSION", []layout.Widget{signOutBtn})
+				}),
+			)
+		})
+	})
+
+	if !m.rollSheet {
+		return base
+	}
+	return layout.Stack{}.Layout(gtx,
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions { return base }),
+		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+			return m.layoutRollSheet(gtx, th)
+		}),
+	)
+}
+
+func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
+	u := m.app.User()
+	isOwner := u != nil && u.IsOwner
+
+	type hubItem struct {
+		icon  string
+		title string
+		sub   string
+		dest  SubScreen
+		col   color.NRGBA
+	}
+	th := m.app.th
+	community := []hubItem{
+		{"hacks", "Hackathons", "Live Devfolio, Unstop & Devpost events", SubHackathons, th.P.Warn},
+		{"news", "Tech Feed", "Live Hacker News, Dev.to & Lobste.rs", SubNews, th.P.Cyan},
+		{"week", "This Week", "Recently added curated picks", SubThisWeek, th.P.Success},
+		{"saved", "Saved Bookmarks", fmt.Sprintf("%d saved items", m.app.store.TotalSavedCount()), SubSaved, th.P.BrandText},
+		{"submit", "Submit Resource", "Propose a new learning resource", SubSubmit, th.P.Cyan},
+		{"feedback", "Send Feedback", "Report a bug or suggest a feature", SubFeedback, th.P.Success},
+	}
+	tools := []hubItem{
+		{"semester", "Semester Materials", "NPTEL MOOCs, semester notes & community picks", SubSemesterMaterials, th.P.BrandText},
+		{"research", "Research Desk", "IIT/IISc/NIT faculty, DRDO labs & roadmap", SubResearch, th.P.BrandText},
+		{"sgpa", "SGPA & Attendance", "Universal SGPA, 75% tracker & target CGPA", SubSGPA, th.P.Success},
+		{"library", "Engineering Library", "Open-access books & interactive tech labs", SubLibrary, th.P.Warn},
+		{"cheatsheets", "Cheat Sheets", "Quick references with inline snippets", SubCheatSheets, th.P.Cyan},
+		{"timer", "Study Timer", "Customizable Pomodoro focus sprints", SubTimer, th.P.Danger},
+		{"fun", "Break Zone", "Mini-game, typing, chess & sketchpad", SubFun, th.P.Success},
+	}
+	perks := []hubItem{
+		{"oss", "Open Source & Issues", "GSoC, LFX, Outreachy + Good First Issues", SubPrograms, th.P.Success},
+		{"deals", "Student Deals", "Free & discounted tools for students", SubDeals, th.P.Warn},
+		{"about", "About CampusHive", "Curation standards & 9-point rubric", SubAbout, th.P.Muted},
+	}
+	if isOwner {
+		perks = append(perks, hubItem{"admin", "Admin Console", "Moderate submissions & manage users", SubAdmin, th.P.Danger})
+	}
+
+	allItems := make([]hubItem, 0, len(community)+len(tools)+len(perks))
+	allItems = append(allItems, community...)
+	allItems = append(allItems, tools...)
+	allItems = append(allItems, perks...)
+	for i, it := range allItems {
+		if m.hubBtns[i].Clicked(gtx) {
+			m.app.OpenSub(it.dest)
+		}
+	}
+
+	if m.updChkBtn.Clicked(gtx) {
+		m.app.updater.Check(true)
+	}
+	if m.updInstBtn.Clicked(gtx) {
+		if err := m.app.updater.Install(); err != nil {
+			m.app.Toast("Install error: " + err.Error())
+		}
+	}
+	if m.themeRow.Clicked(gtx) {
+		m.themeSheet = true
+	}
+	if m.themeClose.Clicked(gtx) {
+		m.themeSheet = false
+	}
+	m.handleRollEvents(gtx, u)
 	if m.logoutRow.Clicked(gtx) {
 		m.app.Confirm("Sign out?", "You will need to sign in with Google again.", "Sign out", func() {
 			m.app.SignOut()
@@ -561,43 +815,7 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		return layout.Stack{}.Layout(gtx,
 			layout.Expanded(func(gtx layout.Context) layout.Dimensions { return base }),
 			layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-				return th.BottomSheet(gtx, "Student Verification", &m.rollClose, func(gtx layout.Context) layout.Dimensions {
-					m.mu.Lock()
-					saving := m.rollSaving
-					errText := m.rollErr
-					m.mu.Unlock()
-					btnLabel := "Save & Get Verified Tick"
-					if saving {
-						btnLabel = "Saving..."
-					}
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.Muted(gtx, "Enter both your college name and university roll number to display a verified tick matching your theme.")
-						}),
-						layout.Rigid(layout.Spacer{Height: 12}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.InputBox(gtx, &m.collegeEd, "College name (required)")
-						}),
-						layout.Rigid(layout.Spacer{Height: 10}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.InputBox(gtx, &m.rollEd, "University roll number (required)")
-						}),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							if errText == "" {
-								return layout.Dimensions{}
-							}
-							return layout.Inset{Top: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								l := material.Caption(th.Mat, errText)
-								l.Color = th.P.Danger
-								return l.Layout(gtx)
-							})
-						}),
-						layout.Rigid(layout.Spacer{Height: 14}.Layout),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return th.PrimaryBtn(gtx, &m.rollSave, btnLabel)
-						}),
-					)
-				})
+				return m.layoutRollSheet(gtx, th)
 			}),
 		)
 	}

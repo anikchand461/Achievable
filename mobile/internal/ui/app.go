@@ -69,6 +69,7 @@ const (
 	SubFun
 	SubHackathons
 	SubWebView
+	SubAccount
 )
 
 type navEntry struct {
@@ -791,11 +792,8 @@ func (a *App) layoutRoot(gtx layout.Context, keyboardOpen bool) layout.Dimension
 	}
 
 	if a.avatarBtn.Clicked(gtx) {
-		if a.tab != TabMore || a.sub != SubNone {
-			a.pushHistory()
-			a.tab = TabMore
-			a.sub = SubNone
-			a.triggerAnim(1)
+		if a.sub != SubAccount {
+			a.OpenSub(SubAccount)
 		}
 	}
 	if a.backBtn.Clicked(gtx) {
@@ -1202,6 +1200,8 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 								title = "Break Zone"
 							case SubHackathons:
 								title = "Hackathons"
+							case SubAccount:
+								title = "Account"
 							case SubWebView:
 								if hdr := platform.WebViewHeader(); hdr != "" {
 									a.webTitle = hdr
@@ -1324,6 +1324,8 @@ func (a *App) layoutBody(gtx layout.Context) layout.Dimensions {
 		return a.extras.LayoutFun(gtx)
 	case SubHackathons:
 		return a.hackathons.Layout(gtx)
+	case SubAccount:
+		return a.more.LayoutAccount(gtx)
 	case SubWebView:
 		if !a.bottomSheetOpen() {
 			left := gtx.Dp(a.lastInsets.Left) + gtx.Dp(10)
