@@ -15,6 +15,40 @@ interface InAppViewerModalProps {
 }
 
 /**
+ * Converts common share URLs (like Google Drive /view or /open?id=...)
+ * into iframe-friendly /preview embed URLs while preserving the original
+ * URL for "Open Official Tab".
+ */
+function toEmbedUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.hostname === "drive.google.com") {
+      const fileMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/);
+      if (fileMatch?.[1]) {
+        return `https://drive.google.com/file/d/${fileMatch[1]}/preview`;
+      }
+      const idParam = parsed.searchParams.get("id");
+      if (idParam && (parsed.pathname === "/open" || parsed.pathname === "/uc")) {
+        return `https://drive.google.com/file/d/${idParam}/preview`;
+      }
+      const folderMatch = parsed.pathname.match(/\/drive(?:\/u\/\d+)?\/folders\/([^/?]+)/);
+      if (folderMatch?.[1]) {
+        return `https://drive.google.com/embeddedfolderview?id=${folderMatch[1]}#list`;
+      }
+    }
+    if (parsed.hostname === "docs.google.com") {
+      const docMatch = parsed.pathname.match(/^\/(document|spreadsheets|presentation)\/d\/([^/]+)/);
+      if (docMatch?.[1] && docMatch?.[2]) {
+        return `https://docs.google.com/${docMatch[1]}/d/${docMatch[2]}/preview`;
+      }
+    }
+  } catch {
+    // keep original URL
+  }
+  return rawUrl;
+}
+
+/**
  * Renders an embedded in-app iframe viewer (or masked CampusHive video player)
  * with an explicit button to open the external link.
  */
@@ -28,6 +62,7 @@ export function InAppViewerModal({
   onClose,
 }: InAppViewerModalProps) {
   const externalHref = officialUrl ?? url;
+  const embedSrc = isVideo ? url : toEmbedUrl(url);
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -102,7 +137,7 @@ export function InAppViewerModal({
         </div>
 
         <iframe
-          src={url}
+          src={embedSrc}
           title={title}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
