@@ -66,6 +66,11 @@
         </activity>
 
         <activity
+            android:name="com.campushive.app.ImagePickerActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
             android:name="com.campushive.app.InAppBrowserActivity"
             android:exported="false"
             android:theme="@style/CampusHiveBrowserOverlayTheme"

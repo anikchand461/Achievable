@@ -3,6 +3,7 @@
 package platform
 
 import (
+	"fmt"
 	"image/color"
 	"os/exec"
 	"runtime"
@@ -73,6 +74,14 @@ func ShareText(_ string) error { return nil }
 
 // ConsumePendingDeepLink is a no-op on desktop platforms.
 func ConsumePendingDeepLink() string { return "" }
+
+// PickAvatarImage is unsupported on desktop platforms.
+func PickAvatarImage() error {
+	return fmt.Errorf("photo picker is available on Android")
+}
+
+// ConsumePickedAvatar is a no-op on desktop platforms.
+func ConsumePickedAvatar() string { return "" }
 
 // InstallAPK opens the downloaded APK path or fallback release URL on desktop.
 func InstallAPK(apkPath, fallbackURL string) error {

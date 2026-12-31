@@ -26,12 +26,7 @@ import { useSaved } from "./SavedProvider";
 import { CommandPalette } from "./CommandPalette";
 import { OnboardingTour } from "./OnboardingTour";
 import { VerifiedBadge } from "./VerifiedBadge";
-import {
-  isKnownCollege,
-  MAJOR_INDIAN_COLLEGES,
-  OTHER_COLLEGE_OPTION,
-  WEST_BENGAL_COLLEGES,
-} from "@/data/colleges";
+import { CollegeAutocomplete } from "./CollegeAutocomplete";
 
 const PRIMARY_LINKS = [
   { href: "/explore", label: "Explore", tourId: "nav-explore" },
@@ -70,8 +65,7 @@ export function SiteHeader() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
   const [rollFormOpen, setRollFormOpen] = useState(false);
-  const [selectedCollege, setSelectedCollege] = useState("");
-  const [customCollege, setCustomCollege] = useState("");
+  const [collegeInput, setCollegeInput] = useState("");
   const [rollInput, setRollInput] = useState("");
   const [rollSaving, setRollSaving] = useState(false);
   const [rollError, setRollError] = useState<string | null>(null);
@@ -81,23 +75,9 @@ export function SiteHeader() {
   const hasRollNumber = Boolean(session?.user?.rollNumber?.trim());
   const hasCollege = Boolean(session?.user?.college?.trim());
   const isVerifiedTick = hasRollNumber && hasCollege;
-  const resolvedCollege =
-    selectedCollege === OTHER_COLLEGE_OPTION
-      ? customCollege.trim()
-      : selectedCollege.trim();
 
   const openVerificationForm = () => {
-    const existingCollege = session?.user?.college?.trim() ?? "";
-    if (!existingCollege) {
-      setSelectedCollege("");
-      setCustomCollege("");
-    } else if (isKnownCollege(existingCollege)) {
-      setSelectedCollege(existingCollege);
-      setCustomCollege("");
-    } else {
-      setSelectedCollege(OTHER_COLLEGE_OPTION);
-      setCustomCollege(existingCollege);
-    }
+    setCollegeInput(session?.user?.college?.trim() ?? "");
     setRollInput(session?.user?.rollNumber ?? "");
     setRollError(null);
     setRollFormOpen(true);
@@ -105,14 +85,10 @@ export function SiteHeader() {
 
   const handleSaveRollNumber = async (e: React.FormEvent) => {
     e.preventDefault();
-    const college = resolvedCollege;
+    const college = collegeInput.trim();
     const value = rollInput.trim();
     if (!college) {
-      setRollError(
-        selectedCollege === OTHER_COLLEGE_OPTION
-          ? "Please enter your college name."
-          : "Please select your college (choose Other if not listed)."
-      );
+      setRollError("Please enter your college name.");
       return;
     }
     if (!value) {
@@ -136,8 +112,7 @@ export function SiteHeader() {
       }
       await refresh();
       setRollFormOpen(false);
-      setSelectedCollege("");
-      setCustomCollege("");
+      setCollegeInput("");
       setRollInput("");
     } catch {
       setRollError("Network error while saving verification details.");
@@ -406,46 +381,11 @@ export function SiteHeader() {
                         </div>
                       ) : (
                         <form onSubmit={handleSaveRollNumber} className="mt-2 space-y-1.5">
-                          <select
-                            value={selectedCollege}
-                            onChange={(e) => setSelectedCollege(e.target.value)}
-                            required
-                            className="w-full rounded-lg border border-line bg-background px-2 py-1.5 text-[12px] text-foreground focus:border-brand focus:outline-none"
-                          >
-                            <option value="">Select your college...</option>
-                            <optgroup label="West Bengal Colleges & Universities">
-                              {WEST_BENGAL_COLLEGES.map((c) => (
-                                <option key={c} value={c}>
-                                  {c}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <optgroup label="Major Institutes (Other States)">
-                              {MAJOR_INDIAN_COLLEGES.map((c) => (
-                                <option key={c} value={c}>
-                                  {c}
-                                </option>
-                              ))}
-                            </optgroup>
-                            <option value={OTHER_COLLEGE_OPTION}>
-                              Other (enter manually)
-                            </option>
-                          </select>
-                          <p className="text-[10px] text-faint">
-                            Not in list? Select <span className="font-semibold text-foreground">Other</span>.
-                          </p>
-                          {selectedCollege === OTHER_COLLEGE_OPTION && (
-                            <input
-                              type="text"
-                              value={customCollege}
-                              onChange={(e) => setCustomCollege(e.target.value)}
-                              placeholder="Enter your college name (required)"
-                              maxLength={120}
-                              autoFocus
-                              required
-                              className="w-full rounded-lg border border-line bg-background px-2.5 py-1.5 text-[12px] text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
-                            />
-                          )}
+                          <CollegeAutocomplete
+                            value={collegeInput}
+                            onChange={setCollegeInput}
+                            className="w-full rounded-lg border border-line bg-background px-2.5 py-1.5 text-[12px] text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
+                          />
                           <input
                             type="text"
                             value={rollInput}
@@ -471,7 +411,7 @@ export function SiteHeader() {
                             </button>
                             <button
                               type="submit"
-                              disabled={rollSaving || !resolvedCollege || !rollInput.trim()}
+                              disabled={rollSaving || !collegeInput.trim() || !rollInput.trim()}
                               className="rounded-full bg-brand px-3 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
                             >
                               {rollSaving ? "Saving..." : "Save"}
@@ -482,6 +422,14 @@ export function SiteHeader() {
                     </div>
 
                     <div className="py-1.5 space-y-0.5">
+                      <Link
+                        href="/profile"
+                        onClick={() => setAccountOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
+                      >
+                        <Shield className="h-4 w-4 text-brand-text" />
+                        <span>Profile &amp; Verification</span>
+                      </Link>
                       {session.user.isOwner && (
                         <>
                           <Link
@@ -743,45 +691,11 @@ export function SiteHeader() {
                     </button>
                   ) : (
                     <form onSubmit={handleSaveRollNumber} className="space-y-1.5">
-                      <select
-                        value={selectedCollege}
-                        onChange={(e) => setSelectedCollege(e.target.value)}
-                        required
-                        className="w-full rounded-lg border border-line bg-background px-2 py-1.5 text-xs text-foreground focus:border-brand focus:outline-none"
-                      >
-                        <option value="">Select your college...</option>
-                        <optgroup label="West Bengal Colleges & Universities">
-                          {WEST_BENGAL_COLLEGES.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </optgroup>
-                        <optgroup label="Major Institutes (Other States)">
-                          {MAJOR_INDIAN_COLLEGES.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </optgroup>
-                        <option value={OTHER_COLLEGE_OPTION}>
-                          Other (enter manually)
-                        </option>
-                      </select>
-                      <p className="text-[10px] text-faint">
-                        Not in list? Select <span className="font-semibold text-foreground">Other</span>.
-                      </p>
-                      {selectedCollege === OTHER_COLLEGE_OPTION && (
-                        <input
-                          type="text"
-                          value={customCollege}
-                          onChange={(e) => setCustomCollege(e.target.value)}
-                          placeholder="Enter your college name (required)"
-                          maxLength={120}
-                          required
-                          className="w-full rounded-lg border border-line bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
-                        />
-                      )}
+                      <CollegeAutocomplete
+                        value={collegeInput}
+                        onChange={setCollegeInput}
+                        className="w-full rounded-lg border border-line bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
+                      />
                       <input
                         type="text"
                         value={rollInput}
@@ -807,7 +721,7 @@ export function SiteHeader() {
                         </button>
                         <button
                           type="submit"
-                          disabled={rollSaving || !resolvedCollege || !rollInput.trim()}
+                          disabled={rollSaving || !collegeInput.trim() || !rollInput.trim()}
                           className="rounded-full bg-brand px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50 cursor-pointer"
                         >
                           {rollSaving ? "Saving..." : "Save"}

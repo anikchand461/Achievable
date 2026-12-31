@@ -148,7 +148,8 @@ type App struct {
 	detailReviewEd        widget.Editor
 	detailReviewSubmitBtn widget.Clickable
 	detailReviewDelBtns   []widget.Clickable
-	installUpdBtn   widget.Clickable
+	topUpdBtn             widget.Clickable
+	installUpdBtn         widget.Clickable
 	dismissUpdBtn   widget.Clickable
 	hideUpdBanner   bool
 	barsSynced      bool
@@ -291,6 +292,40 @@ func (a *App) SetUser(u *api.AuthUser) {
 	a.mu.Unlock()
 	a.store.SetCachedUser(u)
 	a.Invalidate()
+}
+
+func (a *App) HasAvatarImg() (paint.ImageOp, bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.avatarImg, a.avatarLoaded
+}
+
+func (a *App) UpdateAvatarDataURL(dataURL string) {
+	if strings.TrimSpace(dataURL) == "" {
+		return
+	}
+	a.Toast("Updating profile photo...")
+	go func() {
+		savedURL, err := a.client.UpdateAvatar(dataURL)
+		if err != nil {
+			a.Toast(err.Error())
+			return
+		}
+		if savedURL == "" {
+			savedURL = dataURL
+		}
+		if cur := a.User(); cur != nil {
+			next := *cur
+			imgCopy := savedURL
+			next.Image = &imgCopy
+			a.SetUser(&next)
+		}
+		a.mu.Lock()
+		a.avatarLoaded = false
+		a.mu.Unlock()
+		a.loadAvatar(savedURL)
+		a.Toast("Profile photo updated")
+	}()
 }
 
 const sessionInactivityTTL = 5 * 24 * time.Hour
@@ -635,6 +670,8 @@ func (a *App) OpenSub(sub SubScreen) {
 		a.explore.LoadSubmissions()
 	case SubAdmin:
 		a.admin.LoadAll()
+	case SubAccount:
+		a.more.InitAccountForm()
 	}
 	a.Invalidate()
 }
@@ -642,6 +679,9 @@ func (a *App) OpenSub(sub SubScreen) {
 func (a *App) Layout(gtx layout.Context, insets app.Insets) layout.Dimensions {
 	if pending := platform.ConsumePendingDeepLink(); pending != "" {
 		a.handleDeepLink(pending)
+	}
+	if picked := platform.ConsumePickedAvatar(); picked != "" {
+		a.UpdateAvatarDataURL(picked)
 	}
 	statusCol := a.th.P.Bg
 	navCol := a.th.P.Bg
@@ -1217,6 +1257,73 @@ func (a *App) layoutTopBar(gtx layout.Context, u *api.AuthUser) layout.Dimension
 							l.Font.Weight = font.Bold
 							l.MaxLines = 1
 							return l.Layout(gtx)
+						}),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							updSt := a.updater.State()
+							if updSt.Status != updater.StatusAvailable &&
+								updSt.Status != updater.StatusDownloading &&
+								updSt.Status != updater.StatusReady {
+								return layout.Dimensions{}
+							}
+							if a.topUpdBtn.Clicked(gtx) {
+								switch updSt.Status {
+								case updater.StatusReady:
+									if err := a.updater.Install(); err != nil {
+										a.Toast("Install error: " + err.Error())
+									}
+								case updater.StatusAvailable:
+									a.updater.Check(true)
+								case updater.StatusDownloading:
+									if a.sub != SubAccount {
+										a.OpenSub(SubAccount)
+									}
+								}
+							}
+							lbl := "Update now"
+							progress := float32(0)
+							if updSt.Status == updater.StatusDownloading {
+								progress = updSt.Progress
+								if progress < 0 {
+									progress = 0
+								} else if progress > 1 {
+									progress = 1
+								}
+								lbl = fmt.Sprintf("Updating %d%%", int(progress*100))
+							} else if updSt.Status == updater.StatusReady {
+								progress = 1
+								lbl = "Install update"
+							}
+							fg := a.th.P.BrandText
+							if progress >= 0.55 {
+								fg = a.th.P.White
+							}
+							return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return a.topUpdBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									return layout.Background{}.Layout(gtx,
+										func(gtx layout.Context) layout.Dimensions {
+											sz := gtx.Constraints.Min
+											rad := sz.Y / 2
+											defer clip.UniformRRect(image.Rectangle{Max: sz}, rad).Push(gtx.Ops).Pop()
+											paint.Fill(gtx.Ops, a.th.P.BrandSoft)
+											if progress > 0 {
+												fillW := int(float32(sz.X) * progress)
+												if fillW > 0 {
+													paint.FillShape(gtx.Ops, a.th.P.Brand, clip.Rect{Max: image.Pt(fillW, sz.Y)}.Op())
+												}
+											}
+											return layout.Dimensions{Size: sz}
+										},
+										func(gtx layout.Context) layout.Dimensions {
+											return layout.Inset{Top: 5, Bottom: 5, Left: 10, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+												l := material.Caption(a.th.Mat, lbl)
+												l.Color = fg
+												l.Font.Weight = font.SemiBold
+												return l.Layout(gtx)
+											})
+										},
+									)
+								})
+							})
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							initials := userInitials(u.Name, u.Email)

@@ -33,6 +33,7 @@ import {
   Sun,
   Tag,
   Trophy,
+  User,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -42,6 +43,7 @@ import { useTheme } from "./ThemeProvider";
 import { useSaved } from "./SavedProvider";
 import { CommandPalette } from "./CommandPalette";
 import { OnboardingTour } from "./OnboardingTour";
+import { VerifiedBadge } from "./VerifiedBadge";
 
 const PRIMARY_SIDEBAR_LINKS = [
   { href: "/", label: "Dashboard", icon: Home },
@@ -121,6 +123,9 @@ export function AppShell({
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const avatarSrc = avatarOverride ?? session?.user?.image ?? null;
+  const isVerifiedTick = Boolean(
+    session?.user?.college?.trim() && session?.user?.rollNumber?.trim()
+  );
 
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -278,7 +283,12 @@ export function AppShell({
           </div>
 
           <div className={`${collapsed ? "mt-3" : "mt-4"} relative group`}>
-            <div className={`${collapsed ? "h-10 w-10 p-[2px]" : "h-16 w-16 p-[3px]"} rounded-full bg-gradient-to-br from-[#4b96a6] via-[#367d8d] to-[#7378b8] shadow-[0_10px_24px_rgba(0,0,0,0.35)] transition-all duration-200`}>
+            <Link
+              href="/profile"
+              title="Open Profile & Verification"
+              aria-label="Open Profile & Verification"
+              className={`block ${collapsed ? "h-10 w-10 p-[2px]" : "h-16 w-16 p-[3px]"} rounded-full bg-gradient-to-br from-[#4b96a6] via-[#367d8d] to-[#7378b8] shadow-[0_10px_24px_rgba(0,0,0,0.35)] transition-all duration-200 hover:scale-[1.03]`}
+            >
               <div className={`flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#1a2c3d] ${collapsed ? "text-sm" : "text-xl"} font-bold text-white`}>
                 {avatarSrc && !avatarBroken ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -293,7 +303,7 @@ export function AppShell({
                   initials
                 )}
               </div>
-            </div>
+            </Link>
             {!collapsed && (
               <button
                 type="button"
@@ -662,6 +672,7 @@ export function AppShell({
                     <span className="hidden sm:inline max-w-20 truncate">
                       {firstName}
                     </span>
+                    {isVerifiedTick && <VerifiedBadge size="xs" />}
                     <ChevronDown
                       className={`h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ${
                         accountOpen ? "rotate-180" : ""
@@ -673,8 +684,11 @@ export function AppShell({
                     <div className="animate-pop-in absolute right-0 top-12 z-50 w-64 rounded-2xl border border-[var(--border)] bg-surface p-2 shadow-[var(--shadow-lift)]">
                       <div className="border-b border-line px-3 py-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-[13px] font-semibold text-foreground truncate">
-                            {session.user.name ?? firstName}
+                          <span className="inline-flex min-w-0 items-center gap-1.5">
+                            <span className="text-[13px] font-semibold text-foreground truncate">
+                              {session.user.name ?? firstName}
+                            </span>
+                            {isVerifiedTick && <VerifiedBadge size="sm" />}
                           </span>
                           {session.user.isOwner && (
                             <span className="rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-text">
@@ -688,6 +702,14 @@ export function AppShell({
                       </div>
 
                       <div className="py-1.5 space-y-0.5">
+                        <Link
+                          href="/profile"
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium text-foreground hover:bg-surface-2 transition-colors"
+                        >
+                          <User className="h-4 w-4 text-brand-text" />
+                          <span>Profile &amp; Verification</span>
+                        </Link>
                         {session.user.isOwner && (
                           <>
                             <Link
