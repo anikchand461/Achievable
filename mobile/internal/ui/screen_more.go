@@ -11,7 +11,9 @@ import (
 
 	"campushive/mobile/internal/api"
 	"campushive/mobile/internal/data"
+	"campushive/mobile/internal/platform"
 	"campushive/mobile/internal/updater"
+	"gioui.org/f32"
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -33,22 +35,23 @@ type MoreScreen struct {
 	themeSheet bool
 	themeClose widget.Clickable
 	themeOpts  []widget.Clickable
-	rollRow         widget.Clickable
-	rollSheet       bool
-	rollClose       widget.Clickable
-	selectedCollege string
-	collegePickBtn  widget.Clickable
-	collegePicker   bool
-	collegeClose    widget.Clickable
-	collegeSearchEd widget.Editor
-	collegeList     widget.List
-	collegeOpts     []widget.Clickable
-	collegeEd       widget.Editor
-	rollEd          widget.Editor
-	rollSave        widget.Clickable
-	rollSaving      bool
-	rollErr         string
-	logoutRow       widget.Clickable
+	rollRow              widget.Clickable
+	profileRow           widget.Clickable
+	adminRow             widget.Clickable
+	dpBtn                widget.Clickable
+	rollSheet            bool
+	rollClose            widget.Clickable
+	rollFormInitEmail    string
+	collegeLastQuery     string
+	collegeSuggestHidden bool
+	collegeList          widget.List
+	collegeOpts          []widget.Clickable
+	collegeEd            widget.Editor
+	rollEd               widget.Editor
+	rollSave             widget.Clickable
+	rollSaving           bool
+	rollErr              string
+	logoutRow            widget.Clickable
 
 	// News
 	mu           sync.Mutex
@@ -129,11 +132,10 @@ func NewMoreScreen(a *App) *MoreScreen {
 		dealCat:     "All",
 		dealCatBtns: make([]widget.Clickable, len(data.DealCategories)),
 		progBtns:    make([]widget.Clickable, len(data.Programs)),
-		themeOpts:       make([]widget.Clickable, len(ThemeModes)),
-		collegeSearchEd: widget.Editor{SingleLine: true},
-		collegeList:     widget.List{List: layout.List{Axis: layout.Vertical}},
-		collegeEd:       widget.Editor{SingleLine: true},
-		rollEd:          widget.Editor{SingleLine: true},
+		themeOpts:   make([]widget.Clickable, len(ThemeModes)),
+		collegeList: widget.List{List: layout.List{Axis: layout.Vertical}},
+		collegeEd:   widget.Editor{SingleLine: true},
+		rollEd:      widget.Editor{SingleLine: true},
 		subTitleEd:  widget.Editor{SingleLine: true},
 		subURLEd:    widget.Editor{SingleLine: true},
 		subNoteEd:   widget.Editor{SingleLine: false},
@@ -194,170 +196,146 @@ func (m *MoreScreen) LoadPrograms() {
 	}()
 }
 
-func (m *MoreScreen) layoutRollSheet(gtx layout.Context, th *Theme) layout.Dimensions {
-	if m.collegePicker {
-		return th.BottomSheet(gtx, "Select College", &m.collegeClose, func(gtx layout.Context) layout.Dimensions {
-			q := strings.ToLower(strings.TrimSpace(m.collegeSearchEd.Text()))
-			all := data.AllCollegeOptions()
-			filtered := make([]string, 0, len(all))
-			for _, name := range all {
-				if name == data.OtherCollegeOption {
-					continue
-				}
-				if q == "" || strings.Contains(strings.ToLower(name), q) {
-					filtered = append(filtered, name)
-				}
-			}
-			// Always keep "Other" at the bottom so users can enter any college not listed.
-			filtered = append(filtered, data.OtherCollegeOption)
+func (m *MoreScreen) InitAccountForm() {
+	u := m.app.User()
+	existingCollege := ""
+	existingRoll := ""
+	if u != nil {
+		m.rollFormInitEmail = u.Email
+		if u.College != nil {
+			existingCollege = strings.TrimSpace(*u.College)
+		}
+		if u.RollNumber != nil {
+			existingRoll = strings.TrimSpace(*u.RollNumber)
+		}
+	}
+	m.collegeEd.SetText(existingCollege)
+	m.collegeLastQuery = existingCollege
+	m.collegeSuggestHidden = existingCollege != ""
+	m.rollEd.SetText(existingRoll)
+	m.rollErr = ""
+	m.rollSheet = false
+}
 
-			if len(m.collegeOpts) < len(filtered) {
-				m.collegeOpts = make([]widget.Clickable, len(filtered))
-			}
-			for i, name := range filtered {
-				if m.collegeOpts[i].Clicked(gtx) {
-					m.selectedCollege = name
-					if name != data.OtherCollegeOption {
-						m.collegeEd.SetText("")
-					}
-					m.collegePicker = false
-					m.collegeSearchEd.SetText("")
-				}
-			}
-
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return th.InputBox(gtx, &m.collegeSearchEd, "Search West Bengal & Indian colleges...")
-				}),
-				layout.Rigid(layout.Spacer{Height: 6}.Layout),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return th.Caption(gtx, "Not in list? Select Other at the bottom.")
-				}),
-				layout.Rigid(layout.Spacer{Height: 8}.Layout),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					maxH := gtx.Dp(260)
-					cgtx := gtx
-					cgtx.Constraints.Max.Y = maxH
-					return th.List(cgtx, &m.collegeList, len(filtered), func(gtx layout.Context, i int) layout.Dimensions {
-						name := filtered[i]
-						label := name
-						if name == data.OtherCollegeOption {
-							label = "Other (enter manually)"
-						}
-						active := m.selectedCollege == name
-						return layout.Inset{Bottom: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return m.collegeOpts[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								bg := th.P.Surface2
-								fg := th.P.Text
-								if active {
-									bg = th.P.BrandSoft
-									fg = th.P.BrandText
-								}
-								return layout.Background{}.Layout(gtx,
-									func(gtx layout.Context) layout.Dimensions {
-										fillBox(gtx, gtx.Constraints.Min, 10, bg)
-										return layout.Dimensions{Size: gtx.Constraints.Min}
-									},
-									func(gtx layout.Context) layout.Dimensions {
-										return layout.Inset{Top: 10, Bottom: 10, Left: 12, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-											l := material.Label(th.Mat, unit.Sp(13.5), label)
-											l.Color = fg
-											if active || name == data.OtherCollegeOption {
-												l.Font.Weight = font.SemiBold
-											}
-											return l.Layout(gtx)
-										})
-									},
-								)
-							})
-						})
-					})
-				}),
-			)
-		})
+func (m *MoreScreen) layoutVerificationForm(gtx layout.Context, th *Theme) layout.Dimensions {
+	m.mu.Lock()
+	saving := m.rollSaving
+	errText := m.rollErr
+	m.mu.Unlock()
+	btnLabel := "Save & Get Verified Tick"
+	if saving {
+		btnLabel = "Saving..."
 	}
 
-	return th.BottomSheet(gtx, "Student Verification", &m.rollClose, func(gtx layout.Context) layout.Dimensions {
-		m.mu.Lock()
-		saving := m.rollSaving
-		errText := m.rollErr
-		m.mu.Unlock()
-		btnLabel := "Save & Get Verified Tick"
-		if saving {
-			btnLabel = "Saving..."
+	curText := m.collegeEd.Text()
+	if curText != m.collegeLastQuery {
+		m.collegeLastQuery = curText
+		m.collegeSuggestHidden = false
+	}
+	q := strings.ToLower(strings.TrimSpace(curText))
+	var suggestions []string
+	if q != "" && !m.collegeSuggestHidden {
+		exactMatch := false
+		for _, name := range data.AllCollegeOptions() {
+			if name == data.OtherCollegeOption {
+				continue
+			}
+			lower := strings.ToLower(name)
+			if lower == q {
+				exactMatch = true
+				break
+			}
+			if strings.Contains(lower, q) {
+				suggestions = append(suggestions, name)
+				if len(suggestions) >= 6 {
+					break
+				}
+			}
 		}
-		pickerText := "Select your college..."
-		pickerCol := th.P.Faint
-		if m.selectedCollege == data.OtherCollegeOption {
-			pickerText = "Other (enter manually)"
-			pickerCol = th.P.Text
-		} else if m.selectedCollege != "" {
-			pickerText = m.selectedCollege
-			pickerCol = th.P.Text
+		if exactMatch {
+			suggestions = nil
 		}
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.Muted(gtx, "Select your college and enter your university roll number to display a verified tick matching your theme.")
-			}),
-			layout.Rigid(layout.Spacer{Height: 12}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return m.collegePickBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return layout.Background{}.Layout(gtx,
-						func(gtx layout.Context) layout.Dimensions {
-							fillBox(gtx, gtx.Constraints.Min, 12, th.P.Surface2)
-							strokeBox(gtx, gtx.Constraints.Min, 12, hairlineBorder(th.P.Line), 1)
-							return layout.Dimensions{Size: gtx.Constraints.Min}
-						},
-						func(gtx layout.Context) layout.Dimensions {
-							return layout.Inset{Top: 12, Bottom: 12, Left: 12, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-									layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-										l := material.Label(th.Mat, unit.Sp(13.5), pickerText)
-										l.Color = pickerCol
-										l.MaxLines = 1
+	}
+
+	if len(m.collegeOpts) < len(suggestions) {
+		m.collegeOpts = make([]widget.Clickable, len(suggestions))
+	}
+	for i, name := range suggestions {
+		if m.collegeOpts[i].Clicked(gtx) {
+			m.collegeEd.SetText(name)
+			m.collegeLastQuery = name
+			m.collegeSuggestHidden = true
+		}
+	}
+
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.Muted(gtx, "Type your college name (pick from suggestions or enter your own) and university roll number.")
+		}),
+		layout.Rigid(layout.Spacer{Height: 12}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.InputBox(gtx, &m.collegeEd, "Type college name...")
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if len(suggestions) == 0 {
+				return layout.Dimensions{}
+			}
+			return layout.Inset{Top: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				maxH := gtx.Dp(160)
+				cgtx := gtx
+				cgtx.Constraints.Max.Y = maxH
+				return th.Card(cgtx, 10, func(gtx layout.Context) layout.Dimensions {
+					return th.List(gtx, &m.collegeList, len(suggestions), func(gtx layout.Context, i int) layout.Dimensions {
+						name := suggestions[i]
+						return m.collegeOpts[i].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							bg := color.NRGBA{}
+							if m.collegeOpts[i].Pressed() {
+								bg = th.P.Surface2
+							}
+							return layout.Background{}.Layout(gtx,
+								func(gtx layout.Context) layout.Dimensions {
+									if bg.A > 0 {
+										fillBox(gtx, gtx.Constraints.Min, 8, bg)
+									}
+									return layout.Dimensions{Size: gtx.Constraints.Min}
+								},
+								func(gtx layout.Context) layout.Dimensions {
+									return layout.Inset{Top: 8, Bottom: 8, Left: 8, Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										l := material.Label(th.Mat, unit.Sp(13), name)
+										l.Color = th.P.Text
 										return l.Layout(gtx)
-									}),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return th.ChevronRight(gtx, th.P.Faint, 16)
-									}),
-								)
-							})
-						},
-					)
+									})
+								},
+							)
+						})
+					})
 				})
-			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Top: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return th.Caption(gtx, "Not in list? Select Other.")
-				})
-			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				if m.selectedCollege != data.OtherCollegeOption {
-					return layout.Dimensions{}
-				}
-				return layout.Inset{Top: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return th.InputBox(gtx, &m.collegeEd, "Enter your college name (required)")
-				})
-			}),
-			layout.Rigid(layout.Spacer{Height: 10}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.InputBox(gtx, &m.rollEd, "University roll number (required)")
-			}),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				if errText == "" {
-					return layout.Dimensions{}
-				}
-				return layout.Inset{Top: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					l := material.Caption(th.Mat, errText)
-					l.Color = th.P.Danger
-					return l.Layout(gtx)
-				})
-			}),
-			layout.Rigid(layout.Spacer{Height: 14}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return th.PrimaryBtn(gtx, &m.rollSave, btnLabel)
-			}),
-		)
+			})
+		}),
+		layout.Rigid(layout.Spacer{Height: 10}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.InputBox(gtx, &m.rollEd, "University roll number (required)")
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if errText == "" {
+				return layout.Dimensions{}
+			}
+			return layout.Inset{Top: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				l := material.Caption(th.Mat, errText)
+				l.Color = th.P.Danger
+				return l.Layout(gtx)
+			})
+		}),
+		layout.Rigid(layout.Spacer{Height: 14}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return th.PrimaryBtn(gtx, &m.rollSave, btnLabel)
+		}),
+	)
+}
+
+func (m *MoreScreen) layoutRollSheet(gtx layout.Context, th *Theme) layout.Dimensions {
+	return th.BottomSheet(gtx, "Student Verification", &m.rollClose, func(gtx layout.Context) layout.Dimensions {
+		return m.layoutVerificationForm(gtx, th)
 	})
 }
 
@@ -367,48 +345,25 @@ func (m *MoreScreen) handleRollEvents(gtx layout.Context, u *api.AuthUser) {
 		if u != nil && u.College != nil {
 			existingCollege = strings.TrimSpace(*u.College)
 		}
-		if existingCollege == "" {
-			m.selectedCollege = ""
-			m.collegeEd.SetText("")
-		} else if data.IsKnownCollege(existingCollege) {
-			m.selectedCollege = existingCollege
-			m.collegeEd.SetText("")
-		} else {
-			m.selectedCollege = data.OtherCollegeOption
-			m.collegeEd.SetText(existingCollege)
-		}
+		m.collegeEd.SetText(existingCollege)
+		m.collegeLastQuery = existingCollege
+		m.collegeSuggestHidden = existingCollege != ""
 		if u != nil && u.RollNumber != nil {
 			m.rollEd.SetText(strings.TrimSpace(*u.RollNumber))
 		} else {
 			m.rollEd.SetText("")
 		}
-		m.collegePicker = false
-		m.collegeSearchEd.SetText("")
 		m.rollErr = ""
 		m.rollSheet = true
 	}
-	if m.collegePickBtn.Clicked(gtx) {
-		m.collegePicker = true
-	}
-	if m.collegeClose.Clicked(gtx) {
-		m.collegePicker = false
-	}
 	if m.rollClose.Clicked(gtx) {
-		m.collegePicker = false
 		m.rollSheet = false
 	}
 	if m.rollSave.Clicked(gtx) && !m.rollSaving {
-		collegeVal := strings.TrimSpace(m.selectedCollege)
-		if m.selectedCollege == data.OtherCollegeOption {
-			collegeVal = strings.TrimSpace(m.collegeEd.Text())
-		}
+		collegeVal := strings.TrimSpace(m.collegeEd.Text())
 		rollVal := strings.TrimSpace(m.rollEd.Text())
 		if collegeVal == "" {
-			if m.selectedCollege == data.OtherCollegeOption {
-				m.rollErr = "Please enter your college name."
-			} else {
-				m.rollErr = "Please select your college (choose Other if not listed)."
-			}
+			m.rollErr = "Please enter your college name."
 		} else if rollVal == "" {
 			m.rollErr = "Please enter your university roll number."
 		} else {
@@ -464,7 +419,32 @@ func (m *MoreScreen) LayoutAccount(gtx layout.Context) layout.Dimensions {
 	u := m.app.User()
 	th := m.app.th
 
+	if u != nil && m.rollFormInitEmail != u.Email {
+		m.InitAccountForm()
+	}
 	m.handleRollEvents(gtx, u)
+	if m.dpBtn.Clicked(gtx) {
+		if err := platform.PickAvatarImage(); err != nil {
+			m.app.Toast(err.Error())
+		}
+	}
+	if m.themeRow.Clicked(gtx) {
+		m.themeSheet = true
+	}
+	if m.themeClose.Clicked(gtx) {
+		m.themeSheet = false
+	}
+	if m.updChkBtn.Clicked(gtx) {
+		m.app.updater.Check(true)
+	}
+	if m.updInstBtn.Clicked(gtx) {
+		if err := m.app.updater.Install(); err != nil {
+			m.app.Toast("Install error: " + err.Error())
+		}
+	}
+	if m.adminRow.Clicked(gtx) {
+		m.app.OpenSub(SubAdmin)
+	}
 	if m.logoutRow.Clicked(gtx) {
 		m.app.Confirm("Sign out?", "You will need to sign in with Google again.", "Sign out", func() {
 			m.app.SignOut()
@@ -499,20 +479,56 @@ func (m *MoreScreen) LayoutAccount(gtx layout.Context) layout.Dimensions {
 					return th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								circ := gtx.Dp(52)
+								circ := gtx.Dp(54)
+								imgOp, hasImg := m.app.HasAvatarImg()
 								return layout.Inset{Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-									return layout.Stack{Alignment: layout.Center}.Layout(gtx,
-										layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-											paint.FillShape(gtx.Ops, th.P.BrandSoft, clip.Ellipse{Max: image.Pt(circ, circ)}.Op(gtx.Ops))
-											return layout.Dimensions{Size: image.Pt(circ, circ)}
-										}),
-										layout.Stacked(func(gtx layout.Context) layout.Dimensions {
-											l := material.H6(th.Mat, initials)
-											l.Color = th.P.BrandText
-											l.Font.Weight = font.Bold
-											return l.Layout(gtx)
-										}),
-									)
+									return m.dpBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return layout.Stack{Alignment: layout.Center}.Layout(gtx,
+													layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+														defer clip.Ellipse{Max: image.Pt(circ, circ)}.Push(gtx.Ops).Pop()
+														paint.Fill(gtx.Ops, th.P.BrandSoft)
+														if hasImg {
+															imgSz := imgOp.Size()
+															if imgSz.X > 0 && imgSz.Y > 0 {
+																sx := float32(circ) / float32(imgSz.X)
+																sy := float32(circ) / float32(imgSz.Y)
+																sc := sx
+																if sy > sc {
+																	sc = sy
+																}
+																dx := (float32(circ) - float32(imgSz.X)*sc) / 2
+																dy := (float32(circ) - float32(imgSz.Y)*sc) / 2
+																tr := op.Affine(f32.Affine2D{}.Scale(f32.Pt(0, 0), f32.Pt(sc, sc)).Offset(f32.Pt(dx, dy))).Push(gtx.Ops)
+																imgOp.Add(gtx.Ops)
+																paint.PaintOp{}.Add(gtx.Ops)
+																tr.Pop()
+															}
+														}
+														return layout.Dimensions{Size: image.Pt(circ, circ)}
+													}),
+													layout.Stacked(func(gtx layout.Context) layout.Dimensions {
+														if hasImg {
+															return layout.Dimensions{}
+														}
+														l := material.H6(th.Mat, initials)
+														l.Color = th.P.BrandText
+														l.Font.Weight = font.Bold
+														return l.Layout(gtx)
+													}),
+												)
+											}),
+											layout.Rigid(layout.Spacer{Height: 4}.Layout),
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												l := material.Caption(th.Mat, "Change DP")
+												l.Color = th.P.BrandText
+												l.TextSize = unit.Sp(10.5)
+												l.Font.Weight = font.SemiBold
+												return l.Layout(gtx)
+											}),
+										)
+									})
 								})
 							}),
 							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -559,60 +575,70 @@ func (m *MoreScreen) LayoutAccount(gtx layout.Context) layout.Dimensions {
 				}),
 				layout.Rigid(layout.Spacer{Height: 18}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					verifyBtn := func(gtx layout.Context) layout.Dimensions {
-						return m.rollRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							bg := color.NRGBA{}
-							if m.rollRow.Pressed() {
-								bg = th.P.Surface2
-							}
-							return layout.Background{}.Layout(gtx,
-								func(gtx layout.Context) layout.Dimensions {
-									if bg.A > 0 {
-										fillBox(gtx, gtx.Constraints.Min, 0, bg)
-									}
-									return layout.Dimensions{Size: gtx.Constraints.Min}
-								},
-								func(gtx layout.Context) layout.Dimensions {
-									return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-										title := "Verify student profile"
-										sub := "Add college name & roll number for a verified tick"
-										if isVerified {
-											title = "Edit verification details"
-											sub = fmt.Sprintf("%s · %s", collegeText, rollText)
-										}
-										return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-												return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-													if isVerified {
-														return th.VerifiedBadge(gtx, 20)
-													}
-													return th.RowIcon(gtx, "about", th.P.BrandText, 20)
-												})
-											}),
-											layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-												return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-														l := material.Label(th.Mat, unit.Sp(14.5), title)
-														l.Color = th.P.Text
-														l.Font.Weight = font.Medium
-														return l.Layout(gtx)
-													}),
-													layout.Rigid(layout.Spacer{Height: 1}.Layout),
-													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-														return th.Caption(gtx, sub)
-													}),
-												)
-											}),
-											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-												return th.ChevronRight(gtx, th.P.Faint, 17)
-											}),
-										)
-									})
-								},
-							)
-						})
+					return th.GroupedSection(gtx, "VERIFICATION", []layout.Widget{
+						func(gtx layout.Context) layout.Dimensions {
+							return layout.Inset{Top: 14, Bottom: 14, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								return m.layoutVerificationForm(gtx, th)
+							})
+						},
+					})
+				}),
+				layout.Rigid(layout.Spacer{Height: 18}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					prefRows := []layout.Widget{
+						m.layoutThemeRow(th),
+						func(gtx layout.Context) layout.Dimensions {
+							return m.layoutUpdateCard(gtx, th)
+						},
 					}
-					return th.GroupedSection(gtx, "VERIFICATION", []layout.Widget{verifyBtn})
+					if isOwner {
+						adminBtn := func(gtx layout.Context) layout.Dimensions {
+							return m.adminRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+								bg := color.NRGBA{}
+								if m.adminRow.Pressed() {
+									bg = th.P.Surface2
+								}
+								return layout.Background{}.Layout(gtx,
+									func(gtx layout.Context) layout.Dimensions {
+										if bg.A > 0 {
+											fillBox(gtx, gtx.Constraints.Min, 0, bg)
+										}
+										return layout.Dimensions{Size: gtx.Constraints.Min}
+									},
+									func(gtx layout.Context) layout.Dimensions {
+										return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+											return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+														return th.RowIcon(gtx, "admin", th.P.Danger, 20)
+													})
+												}),
+												layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+													return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+															l := material.Label(th.Mat, unit.Sp(14.5), "Admin Console")
+															l.Color = th.P.Text
+															l.Font.Weight = font.Medium
+															return l.Layout(gtx)
+														}),
+														layout.Rigid(layout.Spacer{Height: 1}.Layout),
+														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+															return th.Caption(gtx, "Moderate submissions & manage users")
+														}),
+													)
+												}),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return th.ChevronRight(gtx, th.P.Faint, 17)
+												}),
+											)
+										})
+									},
+								)
+							})
+						}
+						prefRows = append(prefRows, adminBtn)
+					}
+					return th.GroupedSection(gtx, "PREFERENCES", prefRows)
 				}),
 				layout.Rigid(layout.Spacer{Height: 18}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -658,6 +684,14 @@ func (m *MoreScreen) LayoutAccount(gtx layout.Context) layout.Dimensions {
 		})
 	})
 
+	if m.themeSheet {
+		return layout.Stack{}.Layout(gtx,
+			layout.Expanded(func(gtx layout.Context) layout.Dimensions { return base }),
+			layout.Expanded(func(gtx layout.Context) layout.Dimensions {
+				return m.layoutThemeSheet(gtx, th)
+			}),
+		)
+	}
 	if !m.rollSheet {
 		return base
 	}
@@ -667,6 +701,103 @@ func (m *MoreScreen) LayoutAccount(gtx layout.Context) layout.Dimensions {
 			return m.layoutRollSheet(gtx, th)
 		}),
 	)
+}
+
+func (m *MoreScreen) layoutThemeRow(th *Theme) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		return m.themeRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			bg := color.NRGBA{}
+			if m.themeRow.Pressed() {
+				bg = th.P.Surface2
+			}
+			return layout.Background{}.Layout(gtx,
+				func(gtx layout.Context) layout.Dimensions {
+					if bg.A > 0 {
+						fillBox(gtx, gtx.Constraints.Min, 0, bg)
+					}
+					return layout.Dimensions{Size: gtx.Constraints.Min}
+				},
+				func(gtx layout.Context) layout.Dimensions {
+					return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								sz := gtx.Dp(20)
+								return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									paint.FillShape(gtx.Ops, th.P.Brand, clip.Ellipse{Max: image.Pt(sz, sz)}.Op(gtx.Ops))
+									return layout.Dimensions{Size: image.Pt(sz, sz)}
+								})
+							}),
+							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										l := material.Label(th.Mat, unit.Sp(14.5), "Appearance")
+										l.Color = th.P.Text
+										l.Font.Weight = font.Medium
+										return l.Layout(gtx)
+									}),
+									layout.Rigid(layout.Spacer{Height: 1}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, th.Label()) }),
+								)
+							}),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return th.ChevronRight(gtx, th.P.Faint, 17)
+							}),
+						)
+					})
+				},
+			)
+		})
+	}
+}
+
+func (m *MoreScreen) layoutThemeSheet(gtx layout.Context, th *Theme) layout.Dimensions {
+	return th.BottomSheet(gtx, "Choose Theme", &m.themeClose, func(gtx layout.Context) layout.Dimensions {
+		for i, mode := range ThemeModes {
+			if m.themeOpts[i].Clicked(gtx) {
+				m.app.SetTheme(mode)
+				m.themeSheet = false
+			}
+		}
+		kids := make([]layout.FlexChild, len(ThemeModes))
+		for i, mode := range ThemeModes {
+			idx := i
+			md := mode
+			active := th.Preset == md.Preset && th.Dark == md.Dark
+			pal, _ := PaletteForPreset(md.Preset, md.Dark)
+			swatch := pal.Brand
+			kids[idx] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return m.themeOpts[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+						bg, border := th.P.Surface2, hairlineBorder(th.P.Line)
+						if active {
+							bg, border = th.P.BrandSoft, th.P.Brand
+						}
+						return th.CardBg(gtx, 12, bg, border, func(gtx layout.Context) layout.Dimensions {
+							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									sz := gtx.Dp(18)
+									return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+										paint.FillShape(gtx.Ops, swatch, clip.Ellipse{Max: image.Pt(sz, sz)}.Op(gtx.Ops))
+										return layout.Dimensions{Size: image.Pt(sz, sz)}
+									})
+								}),
+								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+									return th.Body(gtx, md.Label)
+								}),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									if active {
+										return th.Badge(gtx, "Active", th.P.BrandSoft, th.P.BrandText)
+									}
+									return layout.Dimensions{}
+								}),
+							)
+						})
+					})
+				})
+			})
+		}
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
+	})
 }
 
 func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
@@ -717,19 +848,8 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
-	if m.updChkBtn.Clicked(gtx) {
-		m.app.updater.Check(true)
-	}
-	if m.updInstBtn.Clicked(gtx) {
-		if err := m.app.updater.Install(); err != nil {
-			m.app.Toast("Install error: " + err.Error())
-		}
-	}
-	if m.themeRow.Clicked(gtx) {
-		m.themeSheet = true
-	}
-	if m.themeClose.Clicked(gtx) {
-		m.themeSheet = false
+	if m.profileRow.Clicked(gtx) {
+		m.app.OpenSub(SubAccount)
 	}
 	m.handleRollEvents(gtx, u)
 	if m.logoutRow.Clicked(gtx) {
@@ -790,51 +910,6 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 	}
 
 	base := th.List(gtx, &m.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
-		themeRowWidget := func(gtx layout.Context) layout.Dimensions {
-			return m.themeRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				bg := color.NRGBA{}
-				if m.themeRow.Pressed() {
-					bg = th.P.Surface2
-				}
-				return layout.Background{}.Layout(gtx,
-					func(gtx layout.Context) layout.Dimensions {
-						if bg.A > 0 {
-							fillBox(gtx, gtx.Constraints.Min, 0, bg)
-						}
-						return layout.Dimensions{Size: gtx.Constraints.Min}
-					},
-					func(gtx layout.Context) layout.Dimensions {
-						return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									sz := gtx.Dp(20)
-									return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-										paint.FillShape(gtx.Ops, th.P.Brand, clip.Ellipse{Max: image.Pt(sz, sz)}.Op(gtx.Ops))
-										return layout.Dimensions{Size: image.Pt(sz, sz)}
-									})
-								}),
-								layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-									return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											l := material.Label(th.Mat, unit.Sp(14.5), "Appearance")
-											l.Color = th.P.Text
-											l.Font.Weight = font.Medium
-											return l.Layout(gtx)
-										}),
-										layout.Rigid(layout.Spacer{Height: 1}.Layout),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions { return th.Caption(gtx, th.Label()) }),
-									)
-								}),
-								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-									return th.ChevronRight(gtx, th.P.Faint, 17)
-								}),
-							)
-						})
-					},
-				)
-			})
-		}
-
 		commRows := make([]layout.Widget, 0, len(community))
 		for i, it := range community {
 			commRows = append(commRows, renderGroupedRow(&m.hubBtns[i], it.icon, it.title, it.sub, it.col, th.P.Text))
@@ -869,10 +944,10 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		}
 		isVerified := hasCollege && hasRoll
 
-		rollRowWidget := func(gtx layout.Context) layout.Dimensions {
-			return m.rollRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		profileRowWidget := func(gtx layout.Context) layout.Dimensions {
+			return m.profileRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				bg := color.NRGBA{}
-				if m.rollRow.Pressed() {
+				if m.profileRow.Pressed() {
 					bg = th.P.Surface2
 				}
 				return layout.Background{}.Layout(gtx,
@@ -884,15 +959,15 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 					},
 					func(gtx layout.Context) layout.Dimensions {
 						return layout.Inset{Top: 12, Bottom: 12, Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							title := "Verify student profile"
-							sub := "Add college name & roll number for a verified tick"
+							title := "Profile & Account"
+							if u != nil && strings.TrimSpace(u.Name) != "" {
+								title = strings.TrimSpace(u.Name)
+							}
+							sub := email
 							if isVerified {
-								if u != nil && strings.TrimSpace(u.Name) != "" {
-									title = u.Name
-								} else {
-									title = "Verified student"
-								}
-								sub = fmt.Sprintf("%s · %s · Tap to edit", collegeText, rollText)
+								sub = fmt.Sprintf("%s · %s", collegeText, rollText)
+							} else if sub == "" {
+								sub = "Change DP, add college & roll number, or sign out"
 							}
 							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -942,11 +1017,8 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: 14, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return th.GroupedSection(gtx, "APP", []layout.Widget{
-						themeRowWidget,
-						func(gtx layout.Context) layout.Dimensions {
-							return m.layoutUpdateCard(gtx, th)
-						},
+					return th.GroupedSection(gtx, "PROFILE", []layout.Widget{
+						profileRowWidget,
 					})
 				}),
 				layout.Rigid(layout.Spacer{Height: 18}.Layout),
@@ -960,13 +1032,6 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(layout.Spacer{Height: 18}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return th.GroupedSection(gtx, "PERKS", perkRows)
-				}),
-				layout.Rigid(layout.Spacer{Height: 18}.Layout),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return th.GroupedSection(gtx, "ACCOUNT", []layout.Widget{
-						rollRowWidget,
-						renderGroupedRow(&m.logoutRow, "logout", "Sign out", email, th.P.Danger, th.P.Danger),
-					})
 				}),
 			)
 		})
@@ -988,53 +1053,7 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 	return layout.Stack{}.Layout(gtx,
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions { return base }),
 		layout.Expanded(func(gtx layout.Context) layout.Dimensions {
-			return th.BottomSheet(gtx, "Choose Theme", &m.themeClose, func(gtx layout.Context) layout.Dimensions {
-				for i, mode := range ThemeModes {
-					if m.themeOpts[i].Clicked(gtx) {
-						m.app.SetTheme(mode)
-						m.themeSheet = false
-					}
-				}
-				kids := make([]layout.FlexChild, len(ThemeModes))
-				for i, mode := range ThemeModes {
-					idx := i
-					md := mode
-					active := th.Preset == md.Preset && th.Dark == md.Dark
-					pal, _ := PaletteForPreset(md.Preset, md.Dark)
-					swatch := pal.Brand
-					kids[idx] = layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return layout.Inset{Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-							return m.themeOpts[idx].Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-								bg, border := th.P.Surface2, hairlineBorder(th.P.Line)
-								if active {
-									bg, border = th.P.BrandSoft, th.P.Brand
-								}
-								return th.CardBg(gtx, 12, bg, border, func(gtx layout.Context) layout.Dimensions {
-									return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											sz := gtx.Dp(18)
-											return layout.Inset{Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-												paint.FillShape(gtx.Ops, swatch, clip.Ellipse{Max: image.Pt(sz, sz)}.Op(gtx.Ops))
-												return layout.Dimensions{Size: image.Pt(sz, sz)}
-											})
-										}),
-										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-											return th.Body(gtx, md.Label)
-										}),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											if active {
-												return th.Badge(gtx, "Active", th.P.BrandSoft, th.P.BrandText)
-											}
-											return layout.Dimensions{}
-										}),
-									)
-								})
-							})
-						})
-					})
-				}
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
-			})
+			return m.layoutThemeSheet(gtx, th)
 		}),
 	)
 }

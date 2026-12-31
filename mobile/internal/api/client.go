@@ -342,6 +342,18 @@ func (c *Client) UpdateRollNumber(college, rollNumber string) (*UserRecord, erro
 	return res.User, nil
 }
 
+// UpdateAvatar updates the signed-in user's profile picture (data URL or https URL).
+func (c *Client) UpdateAvatar(imageURL string) (string, error) {
+	var res struct {
+		Image string `json:"image"`
+	}
+	payload := map[string]string{"image": imageURL}
+	if err := c.doJSON(http.MethodPost, "/api/users/avatar", payload, &res); err != nil {
+		return "", err
+	}
+	return res.Image, nil
+}
+
 func (c *Client) UpdateUserStatus(id, status string) (*UserRecord, error) {
 	var res struct {
 		User *UserRecord `json:"user"`

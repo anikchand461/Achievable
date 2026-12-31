@@ -585,6 +585,44 @@ func ConsumePendingDeepLink() string {
 	return C.GoString(cstr)
 }
 
+// PickAvatarImage launches the Android photo picker to choose a new profile picture.
+func PickAvatarImage() error {
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return fmt.Errorf("android context unavailable")
+	}
+	ccls := C.CString("com.campushive.app.ImagePickerActivity")
+	cmth := C.CString("launch")
+	cempty := C.CString("")
+	defer C.free(unsafe.Pointer(ccls))
+	defer C.free(unsafe.Pointer(cmth))
+	defer C.free(unsafe.Pointer(cempty))
+	if rc := C.call_java_static_ctx_str(vm, ctx, ccls, cmth, cempty); rc != 0 {
+		return fmt.Errorf("could not open photo picker (%d)", int(rc))
+	}
+	return nil
+}
+
+// ConsumePickedAvatar returns and clears any base64 data URL selected via PickAvatarImage.
+func ConsumePickedAvatar() string {
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return ""
+	}
+	ccls := C.CString("com.campushive.app.ImagePickerBridge")
+	cmth := C.CString("consumePendingDataUrl")
+	defer C.free(unsafe.Pointer(ccls))
+	defer C.free(unsafe.Pointer(cmth))
+	cstr := C.call_java_static_ctx_ret_str(vm, ctx, ccls, cmth)
+	if cstr == nil {
+		return ""
+	}
+	defer C.free(unsafe.Pointer(cstr))
+	return C.GoString(cstr)
+}
+
 // InstallAPK launches the Android package installer directly via FileProvider
 // without leaving the app.
 func InstallAPK(apkPath, fallbackURL string) error {
