@@ -50,12 +50,38 @@ export function fuzzyScore(query: string, fields: string[]): number {
             }
           }
         }
+        // Prefix-typo match: e.g. "cheet" -> "cheatsheet", "githb" -> "github"
+        if (tok.length >= 3 && w.length >= tok.length) {
+          const pref1 = w.slice(0, tok.length);
+          const d1 = boundedLevenshtein(tok, pref1, 1);
+          if (d1 <= 1) {
+            bestTok = Math.max(bestTok, 38 * weight);
+          } else if (w.length > tok.length) {
+            const pref2 = w.slice(0, tok.length + 1);
+            const d2 = boundedLevenshtein(tok, pref2, 1);
+            if (d2 <= 1) {
+              bestTok = Math.max(bestTok, 34 * weight);
+            }
+          }
+        }
+      }
+      // Subsequence match for short abbreviations/partial typing (e.g. "ggh" -> "git and github")
+      if (bestTok === 0 && tok.length >= 2 && tok.length <= 8 && isSubsequence(tok, lf)) {
+        bestTok = Math.max(bestTok, 18 * weight);
       }
     }
     if (bestTok === 0) return 0;
     total += bestTok;
   }
   return total;
+}
+
+function isSubsequence(needle: string, haystack: string): boolean {
+  let ni = 0;
+  for (let hi = 0; hi < haystack.length && ni < needle.length; hi++) {
+    if (haystack[hi] === needle[ni]) ni++;
+  }
+  return ni === needle.length;
 }
 
 function boundedLevenshtein(a: string, b: string, maxDist: number): number {

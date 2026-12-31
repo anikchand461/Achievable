@@ -16,6 +16,7 @@ import { ResourceCard } from "./ResourceCard";
 import { UnlockMoreCard } from "./UnlockMoreCard";
 import { useSession } from "./AuthProvider";
 import type { StoredSubmission } from "@/lib/submissions-store";
+import { fuzzyScore } from "@/lib/fuzzy";
 
 const GUEST_EXPLORE_LIMIT = 5;
 
@@ -118,26 +119,42 @@ export function ExploreClient() {
   );
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const list = allResources.filter((r) => {
-      if (shelf !== "all" && r.shelf !== shelf) return false;
-      if (type !== "All" && r.type !== type) return false;
-      if (pricing !== "All" && r.pricing !== pricing) return false;
-      if (level !== "All" && getResourceLevel(r) !== level) return false;
-      if (!q) return true;
-      return (
-        r.title.toLowerCase().includes(q) ||
-        r.summary.toLowerCase().includes(q) ||
-        r.domain.toLowerCase().includes(q) ||
-        r.tags.some((t) => t.toLowerCase().includes(q))
-      );
+    const q = query.trim();
+    const scored = allResources
+      .filter((r) => {
+        if (shelf !== "all" && r.shelf !== shelf) return false;
+        if (type !== "All" && r.type !== type) return false;
+        if (pricing !== "All" && r.pricing !== pricing) return false;
+        if (level !== "All" && getResourceLevel(r) !== level) return false;
+        return true;
+      })
+      .map((r) => ({
+        r,
+        matchScore: q
+          ? fuzzyScore(q, [
+              r.title,
+              r.summary,
+              r.domain,
+              r.shelf,
+              r.type,
+              r.tags.join(" "),
+            ])
+          : 1,
+      }))
+      .filter((entry) => entry.matchScore > 0);
+
+    scored.sort((a, b) => {
+      if (q && sort === "score" && b.matchScore !== a.matchScore) {
+        return b.matchScore - a.matchScore;
+      }
+      if (sort === "score") {
+        return b.r.score - a.r.score || b.r.addedAt.localeCompare(a.r.addedAt);
+      }
+      if (sort === "newest") return b.r.addedAt.localeCompare(a.r.addedAt);
+      return a.r.title.localeCompare(b.r.title);
     });
 
-    return [...list].sort((a, b) => {
-      if (sort === "score") return b.score - a.score || b.addedAt.localeCompare(a.addedAt);
-      if (sort === "newest") return b.addedAt.localeCompare(a.addedAt);
-      return a.title.localeCompare(b.title);
-    });
+    return scored.map((entry) => entry.r);
   }, [allResources, query, shelf, type, pricing, level, sort]);
 
   const hasFilters =
