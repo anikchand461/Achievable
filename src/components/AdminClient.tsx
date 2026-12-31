@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Clock, ExternalLink, FileText, RotateCcw, Search, ShieldCheck, Trash2, Users, X } from "lucide-react";
 import type { StoredSubmission, SubmissionStatus } from "@/lib/submissions-store";
 import type { TrackedUser, VerificationStatus } from "@/lib/users-store";
+import { VerifiedBadge } from "./VerifiedBadge";
 import { getShelfBySlug } from "@/data/shelves";
 import { useHiddenItems } from "./HiddenItemsProvider";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -920,8 +921,14 @@ export function AdminClient() {
                   return (
                   <tr key={u.id}>
                     <td className="px-4 py-3 font-medium text-foreground">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-1.5">
                         <span>{u.name}</span>
+                        {u.rollNumber?.trim() && (
+                          <VerifiedBadge
+                            size="sm"
+                            title={`Verified student · Roll: ${u.rollNumber}`}
+                          />
+                        )}
                         {isProtectedAdmin && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-brand-text">
                             <ShieldCheck className="h-3 w-3" />
@@ -934,16 +941,25 @@ export function AdminClient() {
                       {u.email}
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      {u.branch || u.college ? (
-                        <div>
-                          <span className="font-medium text-foreground">
-                            {u.branch ?? "Branch"}
-                          </span>
-                          <span className="text-muted-foreground">
-                            {" "}
-                            · {u.university ?? "MAKAUT"} ·{" "}
-                            {u.college ?? "HIT Haldia"}
-                          </span>
+                      {u.branch || u.college || u.rollNumber ? (
+                        <div className="space-y-0.5">
+                          {(u.branch || u.college) && (
+                            <div>
+                              <span className="font-medium text-foreground">
+                                {u.branch ?? "Branch"}
+                              </span>
+                              <span className="text-muted-foreground">
+                                {" "}
+                                · {u.university ?? "MAKAUT"} ·{" "}
+                                {u.college ?? "HIT Haldia"}
+                              </span>
+                            </div>
+                          )}
+                          {u.rollNumber && (
+                            <div className="font-mono text-[11px] text-brand-text">
+                              Roll: {u.rollNumber}
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <span className="text-faint">Not checked in</span>
@@ -951,15 +967,19 @@ export function AdminClient() {
                     </td>
                     <td className="px-4 py-3 text-xs">
                       <span
-                        className={`rounded-full px-2.5 py-0.5 font-medium capitalize ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium capitalize ${
                           u.verificationStatus === "verified"
-                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            ? "bg-brand-soft text-brand-text"
                             : u.verificationStatus === "blocked"
                             ? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
-                            : "bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                            : "bg-surface-2 text-muted-foreground"
                         }`}
                       >
-                        {u.verificationStatus}
+                        {u.verificationStatus === "verified"
+                          ? "Verified"
+                          : u.verificationStatus === "blocked"
+                          ? "Blocked"
+                          : "Member"}
                       </span>
                     </td>
                     <td className="px-4 py-3 font-mono text-xs">

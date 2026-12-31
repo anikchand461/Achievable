@@ -520,6 +520,28 @@ def verify_student(payload: VerifyHitRequest, current_user: dict = Depends(requi
                 status_code=400, detail="Your campus profile is already verified."
             )
 
+        roll_value = re.sub(r"\s+", " ", (payload.rollNumber or "").strip()).upper()
+        if roll_value:
+            if not re.match(r"^[A-Za-z0-9][A-Za-z0-9/\- ]{2,39}$", roll_value):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Roll number must be 3–40 characters (letters, numbers, '/', '-', or spaces).",
+                )
+            conflict = conn.execute(
+                """
+                SELECT id FROM users
+                WHERE LOWER(COALESCE(university, 'MAKAUT')) = ?
+                  AND UPPER(roll_number) = ?
+                  AND id != ?
+                """,
+                (university.lower(), roll_value, existing["id"]),
+            ).fetchone()
+            if conflict:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This university roll number is already linked to another account.",
+                )
+
         conn.execute(
             """
             UPDATE users
@@ -527,6 +549,7 @@ def verify_student(payload: VerifyHitRequest, current_user: dict = Depends(requi
                 college = ?,
                 program_type = ?,
                 branch = ?,
+                roll_number = COALESCE(NULLIF(?, ''), roll_number),
                 verification_status = 'verified',
                 failed_roll_attempts = 0,
                 roll_locked_until = NULL
@@ -537,11 +560,13 @@ def verify_student(payload: VerifyHitRequest, current_user: dict = Depends(requi
                 college,
                 payload.programType.strip()[:40],
                 (payload.branch.strip() or "CSE")[:40],
+                roll_value,
                 existing["id"],
             ),
         )
         updated = conn.execute("SELECT * FROM users WHERE id = ?", (existing["id"],)).fetchone()
 
+    invalidate_user_cache(current_user["email"])
     return {"user": _row_to_user(updated)}
 
 
@@ -797,6 +822,66 @@ def get_daily_active(
         "topUsers": top_users,
         "updatedAt": datetime.now(timezone.utc).isoformat(),
     }
+
+
+class RollNumberUpdateRequest(BaseModel):
+    rollNumber: str = ""
+
+
+_ROLL_NUMBER_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9/\- ]{2,39}$")
+
+
+@app.post("/api/users/roll-number")
+def update_user_roll_number(payload: RollNumberUpdateRequest, current_user: dict = Depends(require_user)):
+    roll = re.sub(r"\s+", " ", (payload.rollNumber or "").strip()).upper()
+    if not roll:
+        raise HTTPException(status_code=400, detail="Please enter your university roll number.")
+    if not _ROLL_NUMBER_PATTERN.match(roll):
+        raise HTTPException(
+            status_code=400,
+            detail="Roll number must be 3–40 characters (letters, numbers, '/', '-', or spaces).",
+        )
+
+    with get_connection() as conn:
+        existing = conn.execute(
+            "SELECT * FROM users WHERE LOWER(email) = LOWER(?)",
+            (current_user["email"],),
+        ).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="User record not found. Please sign in again.")
+
+        university = (existing["university"] or "MAKAUT").strip().lower()
+        conflict = conn.execute(
+            """
+            SELECT id FROM users
+            WHERE LOWER(COALESCE(university, 'MAKAUT')) = ?
+              AND UPPER(roll_number) = ?
+              AND id != ?
+            """,
+            (university, roll, existing["id"]),
+        ).fetchone()
+        if conflict:
+            raise HTTPException(
+                status_code=409,
+                detail="This university roll number is already linked to another account.",
+            )
+
+        conn.execute(
+            """
+            UPDATE users
+            SET roll_number = ?,
+                verification_status = CASE
+                    WHEN verification_status = 'blocked' THEN 'blocked'
+                    ELSE 'verified'
+                END
+            WHERE id = ?
+            """,
+            (roll, existing["id"]),
+        )
+        updated = conn.execute("SELECT * FROM users WHERE id = ?", (existing["id"],)).fetchone()
+
+    invalidate_user_cache(current_user["email"])
+    return {"ok": True, "user": _row_to_user(updated)}
 
 
 class AvatarUpdateRequest(BaseModel):

@@ -1753,6 +1753,43 @@ func (t *Theme) BrandWordmark(gtx layout.Context, heightDp unit.Dp) layout.Dimen
 	return layout.Dimensions{Size: image.Pt(h, h)}
 }
 
+// VerifiedBadge draws a Twitter-inspired scalloped verified tick using the active theme's brand color.
+func (t *Theme) VerifiedBadge(gtx layout.Context, dp unit.Dp) layout.Dimensions {
+	sz := gtx.Dp(dp)
+	if sz <= 0 {
+		return layout.Dimensions{}
+	}
+	s := float32(sz) / 24.0
+	cx, cy := float32(12.0)*s, float32(12.0)*s
+
+	// Scalloped 8-lobe seal polygon filled with t.P.Brand.
+	var seal clip.Path
+	seal.Begin(gtx.Ops)
+	const steps = 64
+	for i := 0; i <= steps; i++ {
+		ang := float64(i) * 2.0 * math.Pi / steps
+		rad := (10.1 + 1.1*math.Cos(8.0*ang)) * float64(s)
+		pt := f32.Pt(cx+float32(rad*math.Cos(ang)), cy+float32(rad*math.Sin(ang)))
+		if i == 0 {
+			seal.MoveTo(pt)
+		} else {
+			seal.LineTo(pt)
+		}
+	}
+	seal.Close()
+	paint.FillShape(gtx.Ops, t.P.Brand, clip.Outline{Path: seal.End()}.Op())
+
+	// Crisp white checkmark.
+	var chk clip.Path
+	chk.Begin(gtx.Ops)
+	chk.MoveTo(f32.Pt(7.2*s, 12.4*s))
+	chk.LineTo(f32.Pt(10.4*s, 15.6*s))
+	chk.LineTo(f32.Pt(16.9*s, 8.9*s))
+	paint.FillShape(gtx.Ops, t.P.White, clip.Stroke{Path: chk.End(), Width: 2.35 * s}.Op())
+
+	return layout.Dimensions{Size: image.Pt(sz, sz)}
+}
+
 // GoogleMark draws the 4-color Google "G" logo natively with Gio vector paths.
 func (t *Theme) GoogleMark(gtx layout.Context, dp unit.Dp) layout.Dimensions {
 	sz := gtx.Dp(dp)

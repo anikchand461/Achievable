@@ -25,6 +25,7 @@ import { useTheme } from "./ThemeProvider";
 import { useSaved } from "./SavedProvider";
 import { CommandPalette } from "./CommandPalette";
 import { OnboardingTour } from "./OnboardingTour";
+import { VerifiedBadge } from "./VerifiedBadge";
 
 const PRIMARY_LINKS = [
   { href: "/explore", label: "Explore", tourId: "nav-explore" },
@@ -53,7 +54,7 @@ const ALL_NAV_LINKS = [
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const { data: session, refresh } = useSession();
   const { theme, toggleTheme } = useTheme();
   const { savedSlugs, savedBookmarks } = useSaved();
   const savedCount = savedSlugs.length + savedBookmarks.length;
@@ -62,8 +63,42 @@ export function SiteHeader() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
+  const [rollFormOpen, setRollFormOpen] = useState(false);
+  const [rollInput, setRollInput] = useState("");
+  const [rollSaving, setRollSaving] = useState(false);
+  const [rollError, setRollError] = useState<string | null>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
+
+  const hasRollNumber = Boolean(session?.user?.rollNumber?.trim());
+
+  const handleSaveRollNumber = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = rollInput.trim();
+    if (!value || rollSaving) return;
+    setRollError(null);
+    setRollSaving(true);
+    try {
+      const res = await fetch("/api/users/roll-number", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ rollNumber: value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setRollError(data?.detail ?? data?.error ?? "Could not save roll number.");
+        return;
+      }
+      await refresh();
+      setRollFormOpen(false);
+      setRollInput("");
+    } catch {
+      setRollError("Network error while saving roll number.");
+    } finally {
+      setRollSaving(false);
+    }
+  };
 
   const showNav = pathname !== "/login" && Boolean(session?.user);
 
@@ -275,6 +310,7 @@ export function SiteHeader() {
                     {initials}
                   </span>
                   <span className="max-w-20 truncate">{firstName}</span>
+                  {hasRollNumber && <VerifiedBadge size="xs" />}
                   <ChevronDown
                     className={`h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ${
                       accountOpen ? "rotate-180" : ""
@@ -286,11 +322,14 @@ export function SiteHeader() {
                   <div className="animate-pop-in absolute right-0 top-11 w-64 rounded-2xl border border-line bg-surface/95 p-2 backdrop-blur-xl shadow-[var(--shadow-lift)]">
                     <div className="border-b border-line px-3 py-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[13px] font-semibold text-foreground truncate">
-                          {session.user.name ?? firstName}
+                        <span className="inline-flex min-w-0 items-center gap-1.5">
+                          <span className="text-[13px] font-semibold text-foreground truncate">
+                            {session.user.name ?? firstName}
+                          </span>
+                          {hasRollNumber && <VerifiedBadge size="sm" />}
                         </span>
                         {session.user.isOwner && (
-                          <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-300 ring-1 ring-indigo-500/30">
+                          <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-300 ring-1 ring-indigo-500/30 shrink-0">
                             Owner
                           </span>
                         )}
@@ -298,6 +337,66 @@ export function SiteHeader() {
                       <div className="mt-0.5 truncate text-[11px] text-muted-foreground">
                         {session.user.email}
                       </div>
+                      {!rollFormOpen ? (
+                        <div className="mt-2 flex items-center justify-between gap-2">
+                          {hasRollNumber ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-text">
+                              <span className="truncate max-w-[140px]">
+                                Roll: {session.user.rollNumber}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-[11px] text-muted-foreground">
+                              Optional verification
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRollInput(session.user?.rollNumber ?? "");
+                              setRollError(null);
+                              setRollFormOpen(true);
+                            }}
+                            className="text-[11px] font-semibold text-brand-text hover:underline cursor-pointer shrink-0"
+                          >
+                            {hasRollNumber ? "Edit" : "Add roll no."}
+                          </button>
+                        </div>
+                      ) : (
+                        <form onSubmit={handleSaveRollNumber} className="mt-2 space-y-1.5">
+                          <input
+                            type="text"
+                            value={rollInput}
+                            onChange={(e) => setRollInput(e.target.value)}
+                            placeholder="University roll number"
+                            maxLength={40}
+                            autoFocus
+                            className="w-full rounded-lg border border-line bg-background px-2.5 py-1.5 text-[12px] text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
+                          />
+                          {rollError && (
+                            <p className="text-[11px] text-rose-500">{rollError}</p>
+                          )}
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setRollFormOpen(false);
+                                setRollError(null);
+                              }}
+                              className="rounded-full px-2.5 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={rollSaving || !rollInput.trim()}
+                              className="rounded-full bg-brand px-3 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
+                            >
+                              {rollSaving ? "Saving..." : "Save"}
+                            </button>
+                          </div>
+                        </form>
+                      )}
                     </div>
 
                     <div className="py-1.5 space-y-0.5">
@@ -525,26 +624,79 @@ export function SiteHeader() {
                 <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
               </button>
               {session?.user ? (
-                <div className="mt-1 border-t border-line pt-2 flex items-center justify-between gap-2 px-3">
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold text-foreground">
-                      {session.user.name ?? firstName}
+                <div className="mt-1 border-t border-line pt-2 space-y-2 px-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-xs font-semibold text-foreground">
+                          {session.user.name ?? firstName}
+                        </span>
+                        {hasRollNumber && <VerifiedBadge size="xs" />}
+                      </div>
+                      <div className="truncate text-[11px] text-faint">
+                        {session.user.email}
+                      </div>
                     </div>
-                    <div className="truncate text-[11px] text-faint">
-                      {session.user.email}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        signOut();
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      <span>Sign out</span>
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMobileOpen(false);
-                      signOut();
-                    }}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span>Sign out</span>
-                  </button>
+                  {!rollFormOpen ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRollInput(session.user?.rollNumber ?? "");
+                        setRollError(null);
+                        setRollFormOpen(true);
+                      }}
+                      className="text-[11px] font-semibold text-brand-text hover:underline cursor-pointer"
+                    >
+                      {hasRollNumber
+                        ? `Roll: ${session.user.rollNumber} · Edit`
+                        : "Add university roll number for verified tick"}
+                    </button>
+                  ) : (
+                    <form onSubmit={handleSaveRollNumber} className="space-y-1.5">
+                      <input
+                        type="text"
+                        value={rollInput}
+                        onChange={(e) => setRollInput(e.target.value)}
+                        placeholder="University roll number"
+                        maxLength={40}
+                        className="w-full rounded-lg border border-line bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
+                      />
+                      {rollError && (
+                        <p className="text-[11px] text-rose-500">{rollError}</p>
+                      )}
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRollFormOpen(false);
+                            setRollError(null);
+                          }}
+                          className="rounded-full px-2.5 py-1 text-[11px] font-medium text-muted-foreground cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={rollSaving || !rollInput.trim()}
+                          className="rounded-full bg-brand px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50 cursor-pointer"
+                        >
+                          {rollSaving ? "Saving..." : "Save"}
+                        </button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               ) : (
                 <Link
