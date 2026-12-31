@@ -12,6 +12,7 @@ import { useSession } from "./AuthProvider";
 import { ResourcePreviewSvg } from "./ResourcePreviewSvg";
 import { InAppViewerModal } from "./InAppViewerModal";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { ResourceReviews } from "./ResourceReviews";
 
 const PRICING_STYLES: Record<Resource["pricing"], string> = {
   Free: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/20",
@@ -378,6 +379,8 @@ export function ResourceCard({
                     ))}
                   </div>
                 )}
+
+                <ResourceReviews slug={resource.slug} compact />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                   <Link

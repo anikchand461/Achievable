@@ -6,7 +6,13 @@ import { MessageSquarePlus, Star, Trash2 } from "lucide-react";
 import { useSession } from "./AuthProvider";
 import type { ResourceReview } from "@/lib/reviews-store";
 
-export function ResourceReviews({ slug }: { slug: string }) {
+export function ResourceReviews({
+  slug,
+  compact = false,
+}: {
+  slug: string;
+  compact?: boolean;
+}) {
   const { data: session, status } = useSession();
   const isAuthenticated = status === "authenticated";
   const isAdmin = Boolean(session?.user?.isOwner);
@@ -81,7 +87,13 @@ export function ResourceReviews({ slug }: { slug: string }) {
   };
 
   return (
-    <section className="rounded-3xl bg-surface p-6 sm:p-9 shadow-[var(--shadow-card)] space-y-6">
+    <section
+      className={
+        compact
+          ? "space-y-4 border-t border-line pt-4"
+          : "rounded-3xl bg-surface p-6 sm:p-9 shadow-[var(--shadow-card)] space-y-6"
+      }
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <MessageSquarePlus className="h-5 w-5 text-brand-text" />
