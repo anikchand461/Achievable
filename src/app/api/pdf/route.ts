@@ -51,25 +51,41 @@ export async function GET(request: Request) {
   }
 
   try {
+    const reqHeaders: Record<string, string> = {
+      "User-Agent": "CampusHive-PDF-Proxy/1.0",
+    };
+    const range = request.headers.get("range");
+    if (range) {
+      reqHeaders["Range"] = range;
+    }
+
     const upstream = await fetch(target.toString(), {
-      headers: { "User-Agent": "CampusHive-PDF-Proxy/1.0" },
+      headers: reqHeaders,
       signal: AbortSignal.timeout(25000),
     });
-    if (!upstream.ok || !upstream.body) {
+    if ((!upstream.ok && upstream.status !== 206) || !upstream.body) {
       return NextResponse.json(
         { error: `Upstream returned ${upstream.status}` },
         { status: 502 }
       );
     }
 
+    const resHeaders = new Headers({
+      "Content-Type": "application/pdf",
+      "Content-Disposition": "inline",
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "public, max-age=3600",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Expose-Headers": "Accept-Ranges, Content-Length, Content-Range",
+    });
+    const contentLength = upstream.headers.get("content-length");
+    if (contentLength) resHeaders.set("Content-Length", contentLength);
+    const contentRange = upstream.headers.get("content-range");
+    if (contentRange) resHeaders.set("Content-Range", contentRange);
+
     return new NextResponse(upstream.body, {
-      status: 200,
-      headers: {
-        "Content-Type": "application/pdf",
-        "Content-Disposition": "inline",
-        "Cache-Control": "public, max-age=3600",
-        "Access-Control-Allow-Origin": "*",
-      },
+      status: upstream.status,
+      headers: resHeaders,
     });
   } catch {
     return NextResponse.json({ error: "Failed to fetch PDF." }, { status: 502 });
