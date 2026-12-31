@@ -1,0 +1,153 @@
+digraph CampusHiveHLD {
+  graph [
+    rankdir=LR,
+    bgcolor="#0f172a",
+    fontname="Helvetica Neue",
+    fontsize=14,
+    fontcolor="#f8fafc",
+    pad="0.5",
+    nodesep="0.45",
+    ranksep="0.85",
+    splines=ortho,
+    label="CampusHive (Achievable) — High-Level Design",
+    labelloc="t",
+    labeljust="c"
+  ];
+
+  node [
+    shape=box,
+    style="rounded,filled",
+    fontname="Helvetica Neue",
+    fontsize=11,
+    fontcolor="#f8fafc",
+    color="#334155",
+    fillcolor="#1e293b",
+    margin="0.18,0.12"
+  ];
+
+  edge [
+    fontname="Helvetica Neue",
+    fontsize=9.5,
+    fontcolor="#cbd5e1",
+    color="#64748b",
+    arrowsize=0.8
+  ];
+
+  // Clients Cluster
+  subgraph cluster_clients {
+    label="Client Applications";
+    style="rounded,dashed";
+    color="#475569";
+    fontcolor="#94a3b8";
+
+    web [
+      label="Next.js 16 Web App (Vercel)\n• proxy.ts Auth & Role Gate\n• /explore, /campus, /hackathons, /profile\n• Public /r/[slug] & /s/[slug]\n• /.well-known/assetlinks.json\n• OpenInAppBanner (Android)"
+      fillcolor="#1e293b",
+      color="#6366f1"
+    ];
+
+    mobile [
+      label="Native Android App (Go + Gio)\n• Tabs: Explore, Paths, Search, Campus, More\n• Account Screen (DP, College/Roll, Theme, Admin)\n• ThumbCache (JPEG/PNG/GIF/WebP)\n• Top-Bar Progressive APK Updater"
+      fillcolor="#1e293b",
+      color="#10b981"
+    ];
+
+    android_jni [
+      label="Android JNI & Java Bridges\n• DeepLinkActivity (App Links + campushive://)\n• ImagePickerActivity (Gallery DP)\n• ShareHelper (ACTION_SEND)\n• InAppBrowserActivity & ApkInstaller"
+      fillcolor="#172554",
+      color="#38bdf8"
+    ];
+  }
+
+  // Backend Cluster
+  subgraph cluster_backend {
+    label="FastAPI Backend (Render)";
+    style="rounded,filled";
+    fillcolor="#0b1220";
+    color="#0d9488";
+    fontcolor="#5eead4";
+
+    auth_api [
+      label="Auth & OAuth2\n• GET /api/auth/google\n• GET /api/auth/callback/google\n• GET /api/auth/me\n• POST /api/auth/logout"
+      fillcolor="#134e4a",
+      color="#14b8a6"
+    ];
+
+    users_api [
+      label="Users & Verification\n• GET/POST/PATCH/DELETE /api/users\n• POST /api/users/roll-number\n• POST /api/users/avatar\n• POST /api/users/heartbeat\n• GET /api/admin/daily-active"
+      fillcolor="#134e4a",
+      color="#14b8a6"
+    ];
+
+    content_api [
+      label="Submissions, PYQs & Saved\n• GET /api/submissions/public/{id}\n• GET/POST/PATCH/DELETE /api/submissions\n• GET/POST/DELETE /api/reviews\n• GET/POST/PATCH/DELETE /api/pyqs\n• GET/POST/DELETE /api/hidden\n• GET/PUT /api/saved"
+      fillcolor="#134e4a",
+      color="#14b8a6"
+    ];
+
+    feeds_api [
+      label="Live Feeds, Search & Proxy\n• GET /api/hackathons & /api/programs\n• GET /api/news & /api/issues\n• GET /api/library & /api/books/*\n• GET /api/pdf & /api/search\n• POST /api/feedback"
+      fillcolor="#134e4a",
+      color="#14b8a6"
+    ];
+  }
+
+  // Data & External Cluster
+  subgraph cluster_data {
+    label="Data & External Services";
+    style="rounded,dashed";
+    color="#475569";
+    fontcolor="#94a3b8";
+
+    db [
+      shape=cylinder,
+      label="Neon Postgres / SQLite\n• users, submissions, pyqs\n• hidden_items, user_saved\n• resource_reviews"
+      fillcolor="#312e81",
+      color="#818cf8"
+    ];
+
+    ext_auth [
+      label="Google OAuth2 & Drive\n• Identity Sign-In\n• Drive PYQ Sync"
+      fillcolor="#1e293b",
+      color="#f59e0b"
+    ];
+
+    ext_feeds [
+      label="External Scrapers & Media\n• Dev.to, YouTube, GitHub, Microlink\n• Devfolio, Unstop, Devpost, HN\n• OpenLibrary / Gutendex / arXiv"
+      fillcolor="#1e293b",
+      color="#f59e0b"
+    ];
+
+    ext_ops [
+      label="GitHub Releases & Email\n• APK Releases (v*)\n• Resend / SMTP Feedback"
+      fillcolor="#1e293b",
+      color="#f59e0b"
+    ];
+  }
+
+  // Edges
+  web -> auth_api [label="/api/auth/* (Cookie)"];
+  web -> users_api [label="/api/* rewrite"];
+  web -> content_api [label="/api/* rewrite"];
+  web -> feeds_api [label="/api/* rewrite"];
+
+  mobile -> auth_api [label="Loopback OAuth"];
+  mobile -> users_api [label="HTTPS Bearer"];
+  mobile -> content_api [label="HTTPS Bearer"];
+  mobile -> feeds_api [label="HTTPS Bearer"];
+
+  mobile -> android_jni [dir=both, label="JNI"];
+  android_jni -> web [label="App Links\nassetlinks.json", style=dashed, color="#38bdf8"];
+
+  auth_api -> db;
+  users_api -> db;
+  content_api -> db;
+  feeds_api -> db;
+
+  auth_api -> ext_auth;
+  content_api -> ext_auth [label="Drive Sync"];
+  content_api -> ext_feeds [label="OG / Thumbnails"];
+  feeds_api -> ext_feeds;
+  feeds_api -> ext_ops [label="Email"];
+  mobile -> ext_ops [label="Auto-Updater\n(48h check)", style=dashed, color="#10b981"];
+}
