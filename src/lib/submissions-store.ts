@@ -13,6 +13,7 @@ export interface StoredSubmission {
   pricing: string;
   note: string;
   thumbnailUrl?: string | null;
+  submittedBy?: string | null;
   status: SubmissionStatus;
   createdAt: string;
 }
@@ -26,6 +27,7 @@ interface DbSubmissionRow {
   pricing: string;
   note: string;
   thumbnailUrl?: string | null;
+  submitted_by?: string | null;
   status: SubmissionStatus;
   created_at: string;
 }
@@ -39,6 +41,7 @@ function mapRow(row: DbSubmissionRow): StoredSubmission {
     type: row.type,
     pricing: row.pricing,
     note: row.note,
+    submittedBy: row.submitted_by ?? null,
     status: row.status,
     createdAt: row.created_at,
   };
@@ -89,8 +92,8 @@ export async function createSubmission(
     await ensureNeonSchema();
     const sql = getSql();
     const rows = (await sql`
-      insert into achievable_submissions (id, title, url, shelf, type, pricing, note, status, created_at)
-      values (${id}, ${input.title}, ${input.url}, ${input.shelf}, ${input.type}, ${input.pricing}, ${input.note}, 'pending', ${createdAt})
+      insert into achievable_submissions (id, title, url, shelf, type, pricing, note, submitted_by, status, created_at)
+      values (${id}, ${input.title}, ${input.url}, ${input.shelf}, ${input.type}, ${input.pricing}, ${input.note}, ${input.submittedBy ?? null}, 'pending', ${createdAt})
       returning *
     `) as DbSubmissionRow[];
     return mapRow(rows[0]);

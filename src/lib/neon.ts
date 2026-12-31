@@ -49,6 +49,9 @@ export async function ensureNeonSchema(): Promise<void> {
         )
       `;
       await sql`
+        alter table achievable_submissions add column if not exists submitted_by text
+      `;
+      await sql`
         create table if not exists achievable_pyqs (
           id text primary key,
           code text not null,
@@ -64,6 +67,17 @@ export async function ensureNeonSchema(): Promise<void> {
       `;
       await sql`
         alter table achievable_pyqs add column if not exists college text
+      `;
+      await sql`
+        create table if not exists resource_reviews (
+          id text primary key,
+          resource_slug text not null,
+          user_email text not null,
+          user_name text not null,
+          rating integer not null,
+          comment text not null,
+          created_at text not null
+        )
       `;
     })().catch((err) => {
       schemaReadyPromise = null;

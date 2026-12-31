@@ -3,10 +3,14 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, CheckCircle2 } from "lucide-react";
 import {
   RESOURCES,
+  type PricingTier,
+  type Resource,
+  type ResourceType,
   getResourceBySlug,
   getResourcesByShelf,
 } from "@/data/resources";
 import { getShelfBySlug } from "@/data/shelves";
+import { readSubmissions } from "@/lib/submissions-store";
 import { SaveButton } from "@/components/SaveButton";
 import { ResourceCard } from "@/components/ResourceCard";
 import { ResourcePreviewSvg } from "@/components/ResourcePreviewSvg";
@@ -14,6 +18,46 @@ import { CourseStudyTracker } from "@/components/CourseStudyTracker";
 import { LectureWorkspace } from "@/components/LectureWorkspace";
 import { PyqExplorer } from "@/components/PyqExplorer";
 import { ClosePageButton } from "@/components/ClosePageButton";
+import { ResourceReviews } from "@/components/ResourceReviews";
+
+async function resolveResource(
+  slug: string
+): Promise<{ resource: Resource; addedBy: string } | undefined> {
+  const staticRes = getResourceBySlug(slug);
+  if (staticRes) return { resource: staticRes, addedBy: "CampusHive" };
+  if (!slug.startsWith("sub-")) return undefined;
+
+  const targetId = slug.slice(4);
+  const subs = await readSubmissions();
+  const sub = subs.find((s) => s.id === targetId && s.status === "approved");
+  if (!sub) return undefined;
+
+  let domain = sub.url;
+  try {
+    domain = new URL(sub.url).hostname.replace(/^www\./, "");
+  } catch {
+    // keep raw
+  }
+
+  return {
+    resource: {
+      slug: `sub-${sub.id}`,
+      title: sub.title,
+      url: sub.url,
+      domain,
+      shelf: sub.shelf,
+      type: (sub.type as ResourceType) || "Course",
+      pricing: (sub.pricing as PricingTier) || "Free",
+      summary: sub.note || "Community-submitted resource approved by review.",
+      review: sub.note || "Community contribution reviewed and published to Explore.",
+      score: 8,
+      tags: ["Community Pick"],
+      addedAt: sub.createdAt,
+      thumbnailUrl: sub.thumbnailUrl ?? undefined,
+    },
+    addedBy: sub.submittedBy || "Community",
+  };
+}
 
 export function generateStaticParams() {
   return RESOURCES.map((r) => ({ slug: r.slug }));
@@ -25,11 +69,11 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const resource = getResourceBySlug(slug);
-  if (!resource) return { title: "Resource not found" };
+  const resolved = await resolveResource(slug);
+  if (!resolved) return { title: "Resource not found" };
   return {
-    title: resource.title,
-    description: resource.summary,
+    title: resolved.resource.title,
+    description: resolved.resource.summary,
   };
 }
 
@@ -39,8 +83,9 @@ export default async function ResourceDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const resource = getResourceBySlug(slug);
-  if (!resource) notFound();
+  const resolved = await resolveResource(slug);
+  if (!resolved) notFound();
+  const { resource, addedBy } = resolved;
 
   const shelf = getShelfBySlug(resource.shelf);
   const related = getResourcesByShelf(resource.shelf)
@@ -234,11 +279,13 @@ export default async function ResourceDetailPage({
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-              <span>Added {resource.addedAt}</span>
+              <span>Added {resource.addedAt} by {addedBy}</span>
             </div>
           </div>
         </div>
       </div>
+
+      <ResourceReviews slug={resource.slug} />
 
       {related.length > 0 && (
         <section className="space-y-4">

@@ -129,6 +129,10 @@ func (e *ExploreScreen) combinedResources() []data.Resource {
 		if s.ThumbnailURL != nil {
 			thumbURL = *s.ThumbnailURL
 		}
+		addedBy := "Community"
+		if s.SubmittedBy != nil && strings.TrimSpace(*s.SubmittedBy) != "" {
+			addedBy = strings.TrimSpace(*s.SubmittedBy)
+		}
 		all = append(all, data.Resource{
 			Slug:         "sub-" + s.ID,
 			Title:        s.Title,
@@ -142,6 +146,7 @@ func (e *ExploreScreen) combinedResources() []data.Resource {
 			Score:        8,
 			Tags:         []string{"Community", s.Type},
 			AddedAt:      added,
+			AddedBy:      addedBy,
 			IsThisWeek:   true,
 			ThumbnailURL: thumbURL,
 		})

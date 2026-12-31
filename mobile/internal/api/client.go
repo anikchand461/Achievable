@@ -392,6 +392,45 @@ func (c *Client) DeleteSubmission(id string) error {
 	return c.doJSON(http.MethodDelete, "/api/submissions?id="+url.QueryEscape(id), nil, nil)
 }
 
+type ResourceReview struct {
+	ID           string `json:"id"`
+	ResourceSlug string `json:"resourceSlug"`
+	UserEmail    string `json:"userEmail"`
+	UserName     string `json:"userName"`
+	Rating       int    `json:"rating"`
+	Comment      string `json:"comment"`
+	CreatedAt    string `json:"createdAt"`
+}
+
+func (c *Client) ListReviews(slug string) ([]ResourceReview, error) {
+	var res struct {
+		Reviews []ResourceReview `json:"reviews"`
+	}
+	if err := c.doJSON(http.MethodGet, "/api/reviews?slug="+url.QueryEscape(slug), nil, &res); err != nil {
+		return nil, err
+	}
+	return res.Reviews, nil
+}
+
+func (c *Client) CreateReview(slug string, rating int, comment string) (*ResourceReview, error) {
+	var res struct {
+		Review *ResourceReview `json:"review"`
+	}
+	payload := map[string]any{
+		"slug":    slug,
+		"rating":  rating,
+		"comment": comment,
+	}
+	if err := c.doJSON(http.MethodPost, "/api/reviews", payload, &res); err != nil {
+		return nil, err
+	}
+	return res.Review, nil
+}
+
+func (c *Client) DeleteReview(id string) error {
+	return c.doJSON(http.MethodDelete, "/api/reviews?id="+url.QueryEscape(id), nil, nil)
+}
+
 func (c *Client) ListPyqs() (*PyqsResponse, error) {
 	var res PyqsResponse
 	err := c.doJSON(http.MethodGet, "/api/pyqs", nil, &res)

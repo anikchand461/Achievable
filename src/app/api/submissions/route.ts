@@ -15,6 +15,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const session = await getServerSession(authOptions);
     const body = await request.json();
     const title = String(body.title ?? "").trim();
     const url = String(body.url ?? "").trim();
@@ -22,6 +23,8 @@ export async function POST(request: Request) {
     const type = String(body.type ?? "Course").trim();
     const pricing = String(body.pricing ?? "Free").trim();
     const note = String(body.note ?? "").trim();
+    const submittedBy =
+      (session?.user?.name ?? session?.user?.email ?? "").trim() || null;
 
     if (!title || !url) {
       return NextResponse.json(
@@ -37,6 +40,7 @@ export async function POST(request: Request) {
       type,
       pricing,
       note,
+      submittedBy,
     });
 
     return NextResponse.json({ submission }, { status: 201 });

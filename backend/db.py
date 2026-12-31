@@ -167,6 +167,7 @@ _SCHEMA_STATEMENTS = (
         pricing TEXT NOT NULL,
         note TEXT,
         thumbnail_url TEXT,
+        submitted_by TEXT,
         status TEXT NOT NULL DEFAULT 'pending',
         created_at TEXT NOT NULL
     )
@@ -211,6 +212,17 @@ _SCHEMA_STATEMENTS = (
         PRIMARY KEY (day, email)
     )
     """,
+    """
+    CREATE TABLE IF NOT EXISTS resource_reviews (
+        id TEXT PRIMARY KEY,
+        resource_slug TEXT NOT NULL,
+        user_email TEXT NOT NULL,
+        user_name TEXT NOT NULL,
+        rating INTEGER NOT NULL,
+        comment TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    )
+    """,
 )
 
 
@@ -248,6 +260,7 @@ def init_db() -> None:
             conn.execute("ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS submitted_by TEXT")
             conn.execute("ALTER TABLE pyqs ADD COLUMN IF NOT EXISTS college TEXT")
             conn.execute("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS thumbnail_url TEXT")
+            conn.execute("ALTER TABLE submissions ADD COLUMN IF NOT EXISTS submitted_by TEXT")
             conn.execute(
                 "ALTER TABLE daily_active_users ADD COLUMN IF NOT EXISTS active_seconds INTEGER NOT NULL DEFAULT 0"
             )
@@ -288,6 +301,8 @@ def init_db() -> None:
             }
             if "thumbnail_url" not in sub_cols:
                 conn.execute("ALTER TABLE submissions ADD COLUMN thumbnail_url TEXT")
+            if "submitted_by" not in sub_cols:
+                conn.execute("ALTER TABLE submissions ADD COLUMN submitted_by TEXT")
             dau_cols = {
                 row["name"]
                 for row in conn.execute("PRAGMA table_info(daily_active_users)").fetchall()

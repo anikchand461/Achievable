@@ -15,6 +15,7 @@ type Resource struct {
 	Score      int
 	Tags       []string
 	AddedAt      string
+	AddedBy      string
 	IsThisWeek   bool
 	ThumbnailURL string
 }

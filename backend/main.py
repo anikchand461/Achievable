@@ -110,6 +110,24 @@ def _row_to_user(row) -> dict:
     }
 
 
+def _row_to_review(row) -> dict:
+    return {
+        "id": row["id"],
+        "resourceSlug": row["resource_slug"],
+        "userEmail": row["user_email"],
+        "userName": row["user_name"],
+        "rating": int(row["rating"]),
+        "comment": row["comment"],
+        "createdAt": row["created_at"],
+    }
+
+
+class CreateReviewRequest(BaseModel):
+    slug: str
+    rating: int = 5
+    comment: str
+
+
 def _row_to_submission(row) -> dict:
     raw_url = row["url"] or ""
     safe_url = raw_url if _is_safe_http_url(raw_url) else "#"
@@ -123,6 +141,7 @@ def _row_to_submission(row) -> dict:
         "pricing": row["pricing"],
         "note": row["note"],
         "thumbnailUrl": row["thumbnail_url"] if "thumbnail_url" in keys and row["thumbnail_url"] else None,
+        "submittedBy": row["submitted_by"] if "submitted_by" in keys and row["submitted_by"] else None,
         "status": row["status"],
         "createdAt": row["created_at"],
     }
@@ -873,12 +892,13 @@ async def create_submission(
     sub_id = f"{int(datetime.now(timezone.utc).timestamp() * 1000)}-{secrets.token_hex(3)}"
     created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     thumbnail_url = await _fetch_page_thumbnail(url)
+    submitted_by = str(current_user.get("name") or current_user.get("email") or "").strip() or None
 
     with get_connection() as conn:
         conn.execute(
             """
-            INSERT INTO submissions (id, title, url, shelf, type, pricing, note, thumbnail_url, status, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
+            INSERT INTO submissions (id, title, url, shelf, type, pricing, note, thumbnail_url, submitted_by, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
             """,
             (
                 sub_id,
@@ -889,6 +909,7 @@ async def create_submission(
                 (payload.pricing.strip() or "Free")[:40],
                 payload.note.strip()[:500],
                 thumbnail_url,
+                submitted_by,
                 created_at,
             ),
         )
@@ -926,6 +947,60 @@ def delete_submission(id: str = Query(..., min_length=1), _: dict = Depends(requ
         conn.execute("DELETE FROM submissions WHERE id = ?", (sub_id,))
 
     return {"ok": True, "deletedId": sub_id}
+
+
+# ---------- Resource Reviews ----------
+
+
+@app.get("/api/reviews")
+def list_resource_reviews(slug: str = Query(..., min_length=1)):
+    clean_slug = slug.strip()
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT * FROM resource_reviews WHERE resource_slug = ? ORDER BY created_at DESC, id DESC",
+            (clean_slug,),
+        ).fetchall()
+    return {"reviews": [_row_to_review(r) for r in rows]}
+
+
+@app.post("/api/reviews", status_code=201)
+def create_resource_review(payload: CreateReviewRequest, current_user: dict = Depends(require_user)):
+    clean_slug = payload.slug.strip()
+    clean_comment = payload.comment.strip()
+    if not clean_slug or not clean_comment:
+        raise HTTPException(status_code=400, detail="Resource slug and review comment are required.")
+    if payload.rating < 1 or payload.rating > 5:
+        raise HTTPException(status_code=400, detail="Rating must be between 1 and 5.")
+    if len(clean_comment) > 1000:
+        clean_comment = clean_comment[:1000]
+
+    rev_id = f"rev-{int(time.time() * 1000)}-{uuid.uuid4().hex[:5]}"
+    created_at = _now_iso()
+    user_email = str(current_user.get("email") or "").strip().lower()
+    user_name = str(current_user.get("name") or user_email.split("@")[0] or "Student").strip()
+
+    with get_connection() as conn:
+        conn.execute(
+            """
+            INSERT INTO resource_reviews (id, resource_slug, user_email, user_name, rating, comment, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (rev_id, clean_slug, user_email, user_name, payload.rating, clean_comment, created_at),
+        )
+        created = conn.execute("SELECT * FROM resource_reviews WHERE id = ?", (rev_id,)).fetchone()
+
+    return {"review": _row_to_review(created)}
+
+
+@app.delete("/api/reviews")
+def delete_resource_review(id: str = Query(..., min_length=1), _: dict = Depends(require_owner)):
+    rev_id = id.strip()
+    with get_connection() as conn:
+        existing = conn.execute("SELECT id FROM resource_reviews WHERE id = ?", (rev_id,)).fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail="Review not found.")
+        conn.execute("DELETE FROM resource_reviews WHERE id = ?", (rev_id,))
+    return {"ok": True, "deletedId": rev_id}
 
 
 # ---------- PYQs ----------

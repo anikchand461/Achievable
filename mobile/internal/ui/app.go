@@ -130,9 +130,18 @@ type App struct {
 	admin      *AdminScreen
 	extras     *ExtrasScreen
 
-	detailOpenBtn   widget.Clickable
-	detailSaveBtn   widget.Clickable
-	detailList      widget.List
+	detailOpenBtn         widget.Clickable
+	detailSaveBtn         widget.Clickable
+	detailList            widget.List
+	detailRevMu           sync.Mutex
+	detailReviews         []api.ResourceReview
+	detailReviewsSlug     string
+	detailReviewsLoading  bool
+	detailRating          int
+	detailStarBtns        [5]widget.Clickable
+	detailReviewEd        widget.Editor
+	detailReviewSubmitBtn widget.Clickable
+	detailReviewDelBtns   []widget.Clickable
 	installUpdBtn   widget.Clickable
 	dismissUpdBtn   widget.Clickable
 	hideUpdBanner   bool
@@ -160,12 +169,13 @@ func NewApp(w *app.Window) *App {
 	cl := api.NewClient(cfg.BackendURL, cfg.SessionToken)
 
 	a := &App{
-		win:        w,
-		store:      st,
-		client:     cl,
-		th:         NewThemeFromPreset(cfg.ThemePreset, cfg.DarkMode),
-		detailList: widget.List{List: layout.List{Axis: layout.Vertical}},
-		miniGame:   NewMiniGame(),
+		win:          w,
+		store:        st,
+		client:       cl,
+		th:           NewThemeFromPreset(cfg.ThemePreset, cfg.DarkMode),
+		detailList:   widget.List{List: layout.List{Axis: layout.Vertical}},
+		detailRating: 5,
+		miniGame:     NewMiniGame(),
 	}
 	a.login = NewLoginScreen(a)
 	a.explore = NewExploreScreen(a)
@@ -557,9 +567,32 @@ func (a *App) OpenWebView(rawURL, title string) {
 	a.Invalidate()
 }
 
+func (a *App) loadDetailReviews(slug string) {
+	a.detailRevMu.Lock()
+	a.detailReviewsSlug = slug
+	a.detailReviewsLoading = true
+	a.detailReviews = nil
+	a.detailRevMu.Unlock()
+	go func() {
+		revs, err := a.client.ListReviews(slug)
+		a.detailRevMu.Lock()
+		if a.detailReviewsSlug == slug {
+			a.detailReviewsLoading = false
+			if err == nil {
+				a.detailReviews = revs
+			}
+		}
+		a.detailRevMu.Unlock()
+		a.Invalidate()
+	}()
+}
+
 func (a *App) OpenResource(r data.Resource) {
 	a.pushHistory()
 	a.detailRes = r
+	a.detailRating = 5
+	a.detailReviewEd.SetText("")
+	a.loadDetailReviews(r.Slug)
 	a.sub = SubResourceDetail
 	a.tabSub[a.tab] = SubResourceDetail
 	a.triggerAnim(1)
@@ -1364,9 +1397,86 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 		}
 	}
 
+	for i := range a.detailStarBtns {
+		if a.detailStarBtns[i].Clicked(gtx) {
+			a.detailRating = i + 1
+		}
+	}
+	if a.detailReviewSubmitBtn.Clicked(gtx) {
+		comment := strings.TrimSpace(a.detailReviewEd.Text())
+		if comment == "" {
+			a.Toast("Please write a review before posting")
+		} else {
+			rating := a.detailRating
+			if rating < 1 || rating > 5 {
+				rating = 5
+			}
+			slug := r.Slug
+			a.detailReviewEd.SetText("")
+			go func() {
+				rev, err := a.client.CreateReview(slug, rating, comment)
+				if err != nil {
+					a.Toast(err.Error())
+					return
+				}
+				if rev != nil {
+					a.detailRevMu.Lock()
+					if a.detailReviewsSlug == slug {
+						a.detailReviews = append([]api.ResourceReview{*rev}, a.detailReviews...)
+					}
+					a.detailRevMu.Unlock()
+					a.Toast("Review posted")
+					a.Invalidate()
+				}
+			}()
+		}
+	}
+
+	a.detailRevMu.Lock()
+	if a.detailReviewsSlug != r.Slug && !a.detailReviewsLoading {
+		a.detailRevMu.Unlock()
+		a.loadDetailReviews(r.Slug)
+		a.detailRevMu.Lock()
+	}
+	reviews := append([]api.ResourceReview(nil), a.detailReviews...)
+	reviewsLoading := a.detailReviewsLoading
+	a.detailRevMu.Unlock()
+
+	if len(a.detailReviewDelBtns) < len(reviews) {
+		a.detailReviewDelBtns = make([]widget.Clickable, len(reviews))
+	}
+	u := a.User()
+	isOwner := u != nil && u.IsOwner
+	if isOwner {
+		for i, rev := range reviews {
+			rev := rev
+			if a.detailReviewDelBtns[i].Clicked(gtx) {
+				a.Confirm("Delete review?", "Remove review by "+rev.UserName+"?", "Delete", func() {
+					go func() {
+						if err := a.client.DeleteReview(rev.ID); err != nil {
+							a.Toast(err.Error())
+							return
+						}
+						a.detailRevMu.Lock()
+						filtered := a.detailReviews[:0]
+						for _, cur := range a.detailReviews {
+							if cur.ID != rev.ID {
+								filtered = append(filtered, cur)
+							}
+						}
+						a.detailReviews = filtered
+						a.detailRevMu.Unlock()
+						a.Toast("Deleted review")
+						a.Invalidate()
+					}()
+				})
+			}
+		}
+	}
+
 	return a.th.List(gtx, &a.detailList, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 		return layout.Inset{Top: 16, Bottom: 96, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			children := []layout.FlexChild{
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return a.th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -1379,7 +1489,11 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 							}),
 							layout.Rigid(layout.Spacer{Height: 4}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return a.th.Caption(gtx, fmt.Sprintf("%s · Rubric Score: %d/9", r.Domain, r.Score))
+								addedBy := r.AddedBy
+								if addedBy == "" {
+									addedBy = "CampusHive"
+								}
+								return a.th.Caption(gtx, fmt.Sprintf("%s · Rubric Score: %d/9 · Added by %s", r.Domain, r.Score, addedBy))
 							}),
 							layout.Rigid(layout.Spacer{Height: 12}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -1440,7 +1554,90 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 						)
 					})
 				}),
-			)
+				layout.Rigid(layout.Spacer{Height: 12}.Layout),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return a.th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
+						revChildren := []layout.FlexChild{
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return a.th.H2(gtx, fmt.Sprintf("Student Reviews (%d)", len(reviews)))
+							}),
+							layout.Rigid(layout.Spacer{Height: 10}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return a.th.FlowWrap(gtx, 6, 6, 5, func(gtx layout.Context, si int) layout.Dimensions {
+									return a.th.Chip(gtx, &a.detailStarBtns[si], fmt.Sprintf("%d ★", si+1), a.detailRating == si+1)
+								})
+							}),
+							layout.Rigid(layout.Spacer{Height: 8}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return a.th.InputBox(gtx, &a.detailReviewEd, "Write your review for this resource...")
+							}),
+							layout.Rigid(layout.Spacer{Height: 8}.Layout),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return a.th.PrimaryBtn(gtx, &a.detailReviewSubmitBtn, "Post Review")
+							}),
+						}
+
+						if reviewsLoading {
+							revChildren = append(revChildren,
+								layout.Rigid(layout.Spacer{Height: 12}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return a.th.Muted(gtx, "Loading reviews...")
+								}),
+							)
+						} else if len(reviews) == 0 {
+							revChildren = append(revChildren,
+								layout.Rigid(layout.Spacer{Height: 12}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return a.th.Muted(gtx, "No student reviews yet. Be the first to review.")
+								}),
+							)
+						} else {
+							for i, rev := range reviews {
+								i := i
+								rev := rev
+								dateStr := rev.CreatedAt
+								if len(dateStr) >= 10 {
+									dateStr = dateStr[:10]
+								}
+								revChildren = append(revChildren,
+									layout.Rigid(layout.Spacer{Height: 12}.Layout),
+									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+										return a.th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+											cardChildren := []layout.FlexChild{
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+														layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+															return a.th.H2(gtx, rev.UserName)
+														}),
+														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+															return a.th.Badge(gtx, fmt.Sprintf("%d/5 ★ · %s", rev.Rating, dateStr), a.th.P.BrandSoft, a.th.P.BrandText)
+														}),
+													)
+												}),
+												layout.Rigid(layout.Spacer{Height: 6}.Layout),
+												layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+													return a.th.Body(gtx, rev.Comment)
+												}),
+											}
+											if isOwner {
+												cardChildren = append(cardChildren,
+													layout.Rigid(layout.Spacer{Height: 8}.Layout),
+													layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+														return a.th.DangerBtn(gtx, &a.detailReviewDelBtns[i], "Delete")
+													}),
+												)
+											}
+											return layout.Flex{Axis: layout.Vertical}.Layout(gtx, cardChildren...)
+										})
+									}),
+								)
+							}
+						}
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx, revChildren...)
+					})
+				}),
+			}
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
 		})
 	})
 }
