@@ -54,6 +54,63 @@ static int open_android_url(JavaVM *vm, jobject ctx, const char *url_str) {
 	return err;
 }
 
+static char *call_java_static_ctx_ret_str(
+	JavaVM *vm,
+	jobject ctx,
+	const char *class_name,
+	const char *method_name) {
+	JNIEnv *env = NULL;
+	int attached = 0;
+	if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+		if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) {
+			return NULL;
+		}
+		attached = 1;
+	}
+
+	jclass ctx_cls = (*env)->GetObjectClass(env, ctx);
+	jmethodID get_cl = (*env)->GetMethodID(env, ctx_cls, "getClassLoader", "()Ljava/lang/ClassLoader;");
+	jobject cl = (*env)->CallObjectMethod(env, ctx, get_cl);
+
+	jclass cl_cls = (*env)->FindClass(env, "java/lang/ClassLoader");
+	jmethodID load_cls = (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+	jstring jcls_name = (*env)->NewStringUTF(env, class_name);
+	jclass target_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, jcls_name);
+
+	char *out = NULL;
+	if ((*env)->ExceptionCheck(env) || target_cls == NULL) {
+		(*env)->ExceptionClear(env);
+	} else {
+		jmethodID mid = (*env)->GetStaticMethodID(env, target_cls, method_name, "(Landroid/content/Context;)Ljava/lang/String;");
+		if (mid != NULL) {
+			jstring jres = (jstring)(*env)->CallStaticObjectMethod(env, target_cls, mid, ctx);
+			if ((*env)->ExceptionCheck(env)) {
+				(*env)->ExceptionClear(env);
+			} else if (jres != NULL) {
+				const char *utf = (*env)->GetStringUTFChars(env, jres, NULL);
+				if (utf != NULL) {
+					out = strdup(utf);
+					(*env)->ReleaseStringUTFChars(env, jres, utf);
+				}
+				(*env)->DeleteLocalRef(env, jres);
+			}
+		} else {
+			(*env)->ExceptionClear(env);
+		}
+		(*env)->DeleteLocalRef(env, target_cls);
+	}
+
+	(*env)->DeleteLocalRef(env, jcls_name);
+	(*env)->DeleteLocalRef(env, cl_cls);
+	(*env)->DeleteLocalRef(env, cl);
+	(*env)->DeleteLocalRef(env, ctx_cls);
+
+	if (attached) {
+		(*vm)->DetachCurrentThread(vm);
+	}
+	return out;
+}
+
 static int call_java_static_ctx_str(
 	JavaVM *vm,
 	jobject ctx,
@@ -103,6 +160,63 @@ static int call_java_static_ctx_str(
 		(*vm)->DetachCurrentThread(vm);
 	}
 	return err;
+}
+
+static char *call_java_static_ctx_ret_str(
+	JavaVM *vm,
+	jobject ctx,
+	const char *class_name,
+	const char *method_name) {
+	JNIEnv *env = NULL;
+	int attached = 0;
+	if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+		if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) {
+			return NULL;
+		}
+		attached = 1;
+	}
+
+	jclass ctx_cls = (*env)->GetObjectClass(env, ctx);
+	jmethodID get_cl = (*env)->GetMethodID(env, ctx_cls, "getClassLoader", "()Ljava/lang/ClassLoader;");
+	jobject cl = (*env)->CallObjectMethod(env, ctx, get_cl);
+
+	jclass cl_cls = (*env)->FindClass(env, "java/lang/ClassLoader");
+	jmethodID load_cls = (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+	jstring jcls_name = (*env)->NewStringUTF(env, class_name);
+	jclass target_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, jcls_name);
+
+	char *out = NULL;
+	if ((*env)->ExceptionCheck(env) || target_cls == NULL) {
+		(*env)->ExceptionClear(env);
+	} else {
+		jmethodID mid = (*env)->GetStaticMethodID(env, target_cls, method_name, "(Landroid/content/Context;)Ljava/lang/String;");
+		if (mid != NULL) {
+			jstring jres = (jstring)(*env)->CallStaticObjectMethod(env, target_cls, mid, ctx);
+			if ((*env)->ExceptionCheck(env)) {
+				(*env)->ExceptionClear(env);
+			} else if (jres != NULL) {
+				const char *utf = (*env)->GetStringUTFChars(env, jres, NULL);
+				if (utf != NULL) {
+					out = strdup(utf);
+					(*env)->ReleaseStringUTFChars(env, jres, utf);
+				}
+				(*env)->DeleteLocalRef(env, jres);
+			}
+		} else {
+			(*env)->ExceptionClear(env);
+		}
+		(*env)->DeleteLocalRef(env, target_cls);
+	}
+
+	(*env)->DeleteLocalRef(env, jcls_name);
+	(*env)->DeleteLocalRef(env, cl_cls);
+	(*env)->DeleteLocalRef(env, cl);
+	(*env)->DeleteLocalRef(env, ctx_cls);
+
+	if (attached) {
+		(*vm)->DetachCurrentThread(vm);
+	}
+	return out;
 }
 
 static int apply_system_bars(
@@ -162,6 +276,63 @@ static int apply_system_bars(
 		(*vm)->DetachCurrentThread(vm);
 	}
 	return err;
+}
+
+static char *call_java_static_ctx_ret_str(
+	JavaVM *vm,
+	jobject ctx,
+	const char *class_name,
+	const char *method_name) {
+	JNIEnv *env = NULL;
+	int attached = 0;
+	if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) {
+		if ((*vm)->AttachCurrentThread(vm, &env, NULL) != JNI_OK) {
+			return NULL;
+		}
+		attached = 1;
+	}
+
+	jclass ctx_cls = (*env)->GetObjectClass(env, ctx);
+	jmethodID get_cl = (*env)->GetMethodID(env, ctx_cls, "getClassLoader", "()Ljava/lang/ClassLoader;");
+	jobject cl = (*env)->CallObjectMethod(env, ctx, get_cl);
+
+	jclass cl_cls = (*env)->FindClass(env, "java/lang/ClassLoader");
+	jmethodID load_cls = (*env)->GetMethodID(env, cl_cls, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");
+	jstring jcls_name = (*env)->NewStringUTF(env, class_name);
+	jclass target_cls = (jclass)(*env)->CallObjectMethod(env, cl, load_cls, jcls_name);
+
+	char *out = NULL;
+	if ((*env)->ExceptionCheck(env) || target_cls == NULL) {
+		(*env)->ExceptionClear(env);
+	} else {
+		jmethodID mid = (*env)->GetStaticMethodID(env, target_cls, method_name, "(Landroid/content/Context;)Ljava/lang/String;");
+		if (mid != NULL) {
+			jstring jres = (jstring)(*env)->CallStaticObjectMethod(env, target_cls, mid, ctx);
+			if ((*env)->ExceptionCheck(env)) {
+				(*env)->ExceptionClear(env);
+			} else if (jres != NULL) {
+				const char *utf = (*env)->GetStringUTFChars(env, jres, NULL);
+				if (utf != NULL) {
+					out = strdup(utf);
+					(*env)->ReleaseStringUTFChars(env, jres, utf);
+				}
+				(*env)->DeleteLocalRef(env, jres);
+			}
+		} else {
+			(*env)->ExceptionClear(env);
+		}
+		(*env)->DeleteLocalRef(env, target_cls);
+	}
+
+	(*env)->DeleteLocalRef(env, jcls_name);
+	(*env)->DeleteLocalRef(env, cl_cls);
+	(*env)->DeleteLocalRef(env, cl);
+	(*env)->DeleteLocalRef(env, ctx_cls);
+
+	if (attached) {
+		(*vm)->DetachCurrentThread(vm);
+	}
+	return out;
 }
 
 static int webview_show(
@@ -480,6 +651,52 @@ func DefaultBackendURL() string {
 		return ProductionBackendURL
 	}
 	return "http://10.0.2.2:8000"
+}
+
+// ProductionFrontendURL is the deployed web app URL for share & App Links.
+var ProductionFrontendURL = "https://campushivee.vercel.app"
+
+// DefaultFrontendURL returns the canonical web URL for sharing resources.
+func DefaultFrontendURL() string {
+	return ProductionFrontendURL
+}
+
+// ShareText opens the native Android share sheet with the provided text.
+func ShareText(text string) error {
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return fmt.Errorf("android context unavailable")
+	}
+	ccls := C.CString("com.campushive.app.ShareHelper")
+	cmth := C.CString("shareText")
+	ctext := C.CString(text)
+	defer C.free(unsafe.Pointer(ccls))
+	defer C.free(unsafe.Pointer(cmth))
+	defer C.free(unsafe.Pointer(ctext))
+	if rc := C.call_java_static_ctx_str(vm, ctx, ccls, cmth, ctext); rc != 0 {
+		return fmt.Errorf("failed to open share sheet (%d)", int(rc))
+	}
+	return nil
+}
+
+// ConsumePendingDeepLink returns and clears any pending App Link / deep link URI.
+func ConsumePendingDeepLink() string {
+	vm := (*C.JavaVM)(unsafe.Pointer(app.JavaVM()))
+	ctx := (C.jobject)(unsafe.Pointer(app.AppContext()))
+	if vm == nil || ctx == 0 {
+		return ""
+	}
+	ccls := C.CString("com.campushive.app.DeepLinkBridge")
+	cmth := C.CString("consumePendingUri")
+	defer C.free(unsafe.Pointer(ccls))
+	defer C.free(unsafe.Pointer(cmth))
+	cstr := C.call_java_static_ctx_ret_str(vm, ctx, ccls, cmth)
+	if cstr == nil {
+		return ""
+	}
+	defer C.free(unsafe.Pointer(cstr))
+	return C.GoString(cstr)
 }
 
 // InstallAPK launches the Android package installer directly via FileProvider

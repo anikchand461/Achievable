@@ -59,6 +59,17 @@ function hashSeed(input: string): number {
   return Math.abs(hash);
 }
 
+function isIconStyleThumb(url: string): boolean {
+  const lower = url.toLowerCase();
+  return (
+    lower.includes("google.com/s2/favicons") ||
+    lower.includes("icons.duckduckgo.com") ||
+    lower.includes("apple-touch-icon") ||
+    lower.includes("favicon") ||
+    /\.ico(\?|$)/i.test(lower)
+  );
+}
+
 /**
  * Custom per-resource browser mockup + geometric SVG preview.
  */
@@ -77,9 +88,12 @@ export function ResourcePreviewSvg({
   const patternId = `grid-${seed.toString(36)}`;
   const variant = seed % 2;
   const cleanDomain = (domain ?? "").replace(/^www\./, "");
-  const [iconOk, setIconOk] = useState(Boolean(cleanDomain));
+  const [failedDomain, setFailedDomain] = useState<string | null>(null);
+  const iconOk = Boolean(cleanDomain) && failedDomain !== cleanDomain;
   const realThumb = thumbnailUrl || (slug ? THUMBNAIL_MAP[slug] ?? null : null);
-  const [thumbOk, setThumbOk] = useState(Boolean(realThumb));
+  const [failedThumb, setFailedThumb] = useState<string | null>(null);
+  const thumbOk = Boolean(realThumb) && failedThumb !== realThumb;
+  const isIconThumb = Boolean(realThumb && isIconStyleThumb(realThumb));
 
   return (
     <div
@@ -100,7 +114,7 @@ export function ResourcePreviewSvg({
               alt=""
               width={12}
               height={12}
-              onError={() => setIconOk(false)}
+              onError={() => setFailedDomain(cleanDomain)}
               className="h-3 w-3 rounded-sm shrink-0"
             />
           ) : (
@@ -116,15 +130,34 @@ export function ResourcePreviewSvg({
       {/* Visual Preview Canvas: Real Thumbnail with SVG fallback */}
       <div className="relative flex-1 overflow-hidden bg-surface-2/60">
         {realThumb && thumbOk ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={realThumb}
-            alt={title ? `Thumbnail for ${title}` : "Resource thumbnail"}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={() => setThumbOk(false)}
-            className="h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.04]"
-          />
+          isIconThumb ? (
+            <div
+              className="flex h-full w-full items-center justify-center p-4"
+              style={{
+                background: `radial-gradient(circle at 50% 45%, ${palette.glow}, transparent 75%)`,
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={realThumb}
+                alt={title ? `Logo for ${title}` : "Resource logo"}
+                loading="lazy"
+                referrerPolicy="no-referrer"
+                onError={() => setFailedThumb(realThumb)}
+                className="h-14 w-14 rounded-xl object-contain shadow-sm transition-transform duration-300 ease-out group-hover:scale-105"
+              />
+            </div>
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={realThumb}
+              alt={title ? `Thumbnail for ${title}` : "Resource thumbnail"}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={() => setFailedThumb(realThumb)}
+              className="h-full w-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-[1.04]"
+            />
+          )
         ) : (
           <>
             <div

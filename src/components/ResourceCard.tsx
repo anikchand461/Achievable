@@ -48,7 +48,10 @@ export function ResourceCard({
   }, [previewOpen]);
   const saved = isSaved(resource.slug);
   const shelf = getShelfBySlug(resource.shelf);
-  const domainInitial = resource.domain.replace(/^www\./, "").slice(0, 1).toUpperCase();
+  const cleanDomain = resource.domain.replace(/^www\./, "");
+  const domainInitial = cleanDomain.slice(0, 1).toUpperCase();
+  const [failedDomainLogo, setFailedDomainLogo] = useState<string | null>(null);
+  const showDomainLogo = Boolean(cleanDomain) && failedDomainLogo !== cleanDomain;
 
   const depthScore = Math.min(3, Math.ceil(resource.score / 3));
   const clarityScore = Math.min(3, Math.floor((resource.score + 1) / 3));
@@ -102,8 +105,20 @@ export function ResourceCard({
                 rel="noopener noreferrer"
                 className="inline-flex min-w-0 items-center gap-2 font-mono truncate hover:text-foreground transition-colors"
               >
-                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-2 font-sans text-[10px] font-semibold text-muted-foreground ring-1 ring-line">
-                  {domainInitial}
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-2 font-sans text-[10px] font-semibold text-muted-foreground ring-1 ring-line">
+                  {showDomainLogo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(cleanDomain)}&sz=32`}
+                      alt=""
+                      width={14}
+                      height={14}
+                      onError={() => setFailedDomainLogo(cleanDomain)}
+                      className="h-3.5 w-3.5 rounded-sm object-contain"
+                    />
+                  ) : (
+                    domainInitial
+                  )}
                 </span>
                 <span className="truncate">{resource.domain}</span>
                 <ArrowUpRight className="h-3 w-3 shrink-0 opacity-50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -113,8 +128,20 @@ export function ResourceCard({
                 href={loginHref}
                 className="inline-flex min-w-0 items-center gap-2 font-mono truncate hover:text-foreground transition-colors"
               >
-                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-surface-2 font-sans text-[10px] font-semibold text-muted-foreground ring-1 ring-line">
-                  {domainInitial}
+                <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center overflow-hidden rounded-md bg-surface-2 font-sans text-[10px] font-semibold text-muted-foreground ring-1 ring-line">
+                  {showDomainLogo ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(cleanDomain)}&sz=32`}
+                      alt=""
+                      width={14}
+                      height={14}
+                      onError={() => setFailedDomainLogo(cleanDomain)}
+                      className="h-3.5 w-3.5 rounded-sm object-contain"
+                    />
+                  ) : (
+                    domainInitial
+                  )}
                 </span>
                 <span className="truncate">{resource.domain}</span>
                 <Lock className="h-3 w-3 shrink-0 opacity-60" />

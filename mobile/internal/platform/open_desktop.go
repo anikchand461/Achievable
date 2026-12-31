@@ -60,6 +60,20 @@ func DefaultBackendURL() string {
 	return "http://127.0.0.1:8000"
 }
 
+// ProductionFrontendURL is the deployed web app URL for share links.
+var ProductionFrontendURL = "https://campushivee.vercel.app"
+
+// DefaultFrontendURL returns the canonical web URL for sharing resources.
+func DefaultFrontendURL() string {
+	return ProductionFrontendURL
+}
+
+// ShareText is a no-op fallback on desktop platforms (clipboard handled in UI).
+func ShareText(_ string) error { return nil }
+
+// ConsumePendingDeepLink is a no-op on desktop platforms.
+func ConsumePendingDeepLink() string { return "" }
+
 // InstallAPK opens the downloaded APK path or fallback release URL on desktop.
 func InstallAPK(apkPath, fallbackURL string) error {
 	if fallbackURL != "" {
