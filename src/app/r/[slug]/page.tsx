@@ -10,7 +10,8 @@ import {
   getResourcesByShelf,
 } from "@/data/resources";
 import { getShelfBySlug } from "@/data/shelves";
-import { readSubmissions } from "@/lib/submissions-store";
+import { readSubmissions, type StoredSubmission } from "@/lib/submissions-store";
+import { getBackendUrl } from "@/lib/backend";
 import { SaveButton } from "@/components/SaveButton";
 import { ShareButton } from "@/components/ShareButton";
 import { OpenInAppLink } from "@/components/OpenInAppLink";
@@ -30,8 +31,25 @@ async function resolveResource(
   if (!slug.startsWith("sub-")) return undefined;
 
   const targetId = slug.slice(4);
-  const subs = await readSubmissions();
-  const sub = subs.find((s) => s.id === targetId && s.status === "approved");
+  let sub: StoredSubmission | undefined;
+  try {
+    const res = await fetch(
+      `${getBackendUrl()}/api/submissions/public/${encodeURIComponent(targetId)}`,
+      { cache: "no-store" }
+    );
+    if (res.ok) {
+      const data = (await res.json()) as { submission?: StoredSubmission };
+      if (data.submission && data.submission.status === "approved") {
+        sub = data.submission;
+      }
+    }
+  } catch {
+    // Fallback to local store if backend is unreachable during build/offline
+  }
+  if (!sub) {
+    const subs = await readSubmissions();
+    sub = subs.find((s) => s.id === targetId && s.status === "approved");
+  }
   if (!sub) return undefined;
 
   let domain = sub.url;

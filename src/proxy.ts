@@ -50,7 +50,7 @@ const PUBLIC_PATHS = new Set([
   "/search-api",
 ]);
 
-const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health"];
+const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health", "/api/submissions/public/"];
 
 function isPublicApi(pathname: string) {
   return PUBLIC_API_PREFIXES.some(
@@ -62,7 +62,8 @@ function isPublicPath(pathname: string) {
   return (
     PUBLIC_PATHS.has(pathname) ||
     pathname === "/download" ||
-    pathname.startsWith("/download/")
+    pathname.startsWith("/download/") ||
+    pathname.startsWith("/.well-known/")
   );
 }
 
