@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, CheckCircle2 } from "lucide-react";
@@ -26,7 +27,8 @@ import { ClosePageButton } from "@/components/ClosePageButton";
 import { ResourceReviews } from "@/components/ResourceReviews";
 
 async function resolveResource(
-  slug: string
+  slug: string,
+  cached = false
 ): Promise<{ resource: Resource; addedBy: string } | undefined> {
   const staticRes = getResourceBySlug(slug);
   if (staticRes) return { resource: staticRes, addedBy: "CampusHive" };
@@ -37,7 +39,9 @@ async function resolveResource(
   try {
     const res = await fetch(
       `${getBackendUrl()}/api/submissions/public/${encodeURIComponent(targetId)}`,
-      { cache: "no-store", signal: AbortSignal.timeout(12000) }
+      cached
+        ? { next: { revalidate: 30 }, signal: AbortSignal.timeout(12000) }
+        : { cache: "no-store", signal: AbortSignal.timeout(12000) }
     );
     if (res.ok) {
       const data = (await res.json()) as { submission?: StoredSubmission };
@@ -87,8 +91,8 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const resolved = await resolveResource(slug);
-  if (!resolved) return { title: "Resource not found" };
+  const resolved = await resolveResource(slug, true);
+  if (!resolved) return { title: "Resource" };
   return {
     title: resolved.resource.title,
     description: resolved.resource.summary,
@@ -101,7 +105,21 @@ export default async function ResourceDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const resolved = await resolveResource(slug);
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-4xl px-4 py-16 text-center text-sm text-muted-foreground">
+          Loading resource…
+        </div>
+      }
+    >
+      <ResourceDetailContent slug={slug} />
+    </Suspense>
+  );
+}
+
+async function ResourceDetailContent({ slug }: { slug: string }) {
+  const resolved = await resolveResource(slug, false);
   if (!resolved) notFound();
   const { resource, addedBy } = resolved;
 
