@@ -41,6 +41,26 @@ function toEmbedUrl(rawUrl: string): string {
       if (docMatch?.[1] && docMatch?.[2]) {
         return `https://docs.google.com/${docMatch[1]}/d/${docMatch[2]}/preview`;
       }
+      return rawUrl;
+    }
+    // Convert GitHub /blob/.../*.pdf to raw.githubusercontent.com + Google Docs Viewer
+    if (
+      (parsed.hostname === "github.com" || parsed.hostname === "www.github.com") &&
+      /\.pdf$/i.test(parsed.pathname)
+    ) {
+      const ghMatch = parsed.pathname.match(/^\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
+      if (ghMatch?.[1] && ghMatch?.[2] && ghMatch?.[3]) {
+        const rawPdf = `https://raw.githubusercontent.com/${ghMatch[1]}/${ghMatch[2]}/${ghMatch[3]}`;
+        return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(rawPdf)}`;
+      }
+    }
+    // Wrap external direct .pdf links in Google Docs Viewer for iframe embedding
+    if (
+      /\.pdf$/i.test(parsed.pathname) &&
+      parsed.hostname !== "localhost" &&
+      parsed.hostname !== "127.0.0.1"
+    ) {
+      return `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(rawUrl)}`;
     }
   } catch {
     // keep original URL

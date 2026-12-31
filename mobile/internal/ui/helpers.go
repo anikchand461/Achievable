@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"fmt"
 	"image"
 	"net/url"
+	"strings"
 
 	"campushive/mobile/internal/platform"
 	"gioui.org/op/clip"
@@ -24,15 +26,38 @@ func clipRect(sz image.Point) clip.Op {
 	return clip.Rect{Max: sz}.Op()
 }
 
+func toInAppViewerURL(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return rawURL
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || host == "127.0.0.1" || host == "docs.google.com" {
+		return rawURL
+	}
+	if (host == "github.com" || host == "www.github.com") && strings.HasSuffix(strings.ToLower(u.Path), ".pdf") {
+		parts := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
+		if len(parts) >= 5 && parts[2] == "blob" {
+			rawPDF := fmt.Sprintf("https://raw.githubusercontent.com/%s/%s/%s", parts[0], parts[1], strings.Join(parts[3:], "/"))
+			return "https://docs.google.com/gview?embedded=true&url=" + url.QueryEscape(rawPDF)
+		}
+	}
+	if strings.HasSuffix(strings.ToLower(u.Path), ".pdf") {
+		return "https://docs.google.com/gview?embedded=true&url=" + url.QueryEscape(rawURL)
+	}
+	return rawURL
+}
+
 func openExternal(a *App, rawURL string) {
 	if rawURL == "" {
 		return
 	}
+	targetURL := toInAppViewerURL(rawURL)
 	if platform.HasEmbeddedWebView() {
-		a.OpenWebView(rawURL, extractDomain(rawURL))
+		a.OpenWebView(targetURL, extractDomain(rawURL))
 		return
 	}
-	if err := platform.OpenInApp(rawURL); err != nil {
+	if err := platform.OpenInApp(targetURL); err != nil {
 		a.Toast("Could not open link: " + err.Error())
 	}
 }
