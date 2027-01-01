@@ -52,7 +52,10 @@ const PUBLIC_PATHS = new Set([
 
 const PUBLIC_API_PREFIXES = ["/api/auth/", "/api/health", "/api/submissions/public/"];
 
-function isPublicApi(pathname: string) {
+function isPublicApi(pathname: string, method: string) {
+  if (pathname === "/api/reviews" && method === "GET") {
+    return true;
+  }
   return PUBLIC_API_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(prefix)
   );
@@ -104,7 +107,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (isPublicPath(pathname) || (isApi && isPublicApi(pathname))) {
+  if (isPublicPath(pathname) || (isApi && isPublicApi(pathname, request.method))) {
     return NextResponse.next();
   }
 

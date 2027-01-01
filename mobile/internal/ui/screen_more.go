@@ -270,7 +270,7 @@ func (m *MoreScreen) layoutVerificationForm(gtx layout.Context, th *Theme) layou
 
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.Muted(gtx, "Type your college name (pick from suggestions or enter your own) and university roll number.")
+			return th.Muted(gtx, "Type your college name (pick from suggestions or enter your own).")
 		}),
 		layout.Rigid(layout.Spacer{Height: 12}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -311,10 +311,6 @@ func (m *MoreScreen) layoutVerificationForm(gtx layout.Context, th *Theme) layou
 					})
 				})
 			})
-		}),
-		layout.Rigid(layout.Spacer{Height: 10}.Layout),
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return th.InputBox(gtx, &m.rollEd, "University roll number (required)")
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if errText == "" {
@@ -361,16 +357,13 @@ func (m *MoreScreen) handleRollEvents(gtx layout.Context, u *api.AuthUser) {
 	}
 	if m.rollSave.Clicked(gtx) && !m.rollSaving {
 		collegeVal := strings.TrimSpace(m.collegeEd.Text())
-		rollVal := strings.TrimSpace(m.rollEd.Text())
 		if collegeVal == "" {
 			m.rollErr = "Please enter your college name."
-		} else if rollVal == "" {
-			m.rollErr = "Please enter your university roll number."
 		} else {
 			m.rollErr = ""
 			m.rollSaving = true
-			go func(college, roll string) {
-				updated, err := m.app.client.UpdateRollNumber(college, roll)
+			go func(college string) {
+				updated, err := m.app.client.UpdateRollNumber(college, "")
 				m.mu.Lock()
 				m.rollSaving = false
 				if err != nil {
@@ -394,22 +387,17 @@ func (m *MoreScreen) handleRollEvents(gtx layout.Context, u *api.AuthUser) {
 						if updated.RollNumber != nil {
 							r := *updated.RollNumber
 							next.RollNumber = &r
-						} else {
-							r := strings.ToUpper(roll)
-							next.RollNumber = &r
 						}
 						next.VerificationStatus = updated.VerificationStatus
 					} else {
 						c := college
-						r := strings.ToUpper(roll)
 						next.College = &c
-						next.RollNumber = &r
 						next.VerificationStatus = "verified"
 					}
 					m.app.SetUser(&next)
 				}
 				m.app.Toast("Verified tick added!")
-			}(collegeVal, rollVal)
+			}(collegeVal)
 		}
 	}
 }
@@ -454,7 +442,6 @@ func (m *MoreScreen) LayoutAccount(gtx layout.Context) layout.Dimensions {
 	name := "Student"
 	email := ""
 	collegeText := ""
-	rollText := ""
 	isOwner := false
 	if u != nil {
 		if strings.TrimSpace(u.Name) != "" {
@@ -465,11 +452,8 @@ func (m *MoreScreen) LayoutAccount(gtx layout.Context) layout.Dimensions {
 		if u.College != nil {
 			collegeText = strings.TrimSpace(*u.College)
 		}
-		if u.RollNumber != nil {
-			rollText = strings.TrimSpace(*u.RollNumber)
-		}
 	}
-	isVerified := collegeText != "" && rollText != ""
+	isVerified := collegeText != ""
 	initials := userInitials(name, email)
 
 	base := th.List(gtx, &m.list, 1, func(gtx layout.Context, _ int) layout.Dimensions {
@@ -923,9 +907,7 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 		}
 
 		email := ""
-		hasRoll := false
 		hasCollege := false
-		rollText := ""
 		collegeText := ""
 		if u != nil {
 			email = u.Email
@@ -933,12 +915,8 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 				hasCollege = true
 				collegeText = strings.TrimSpace(*u.College)
 			}
-			if u.RollNumber != nil && strings.TrimSpace(*u.RollNumber) != "" {
-				hasRoll = true
-				rollText = strings.TrimSpace(*u.RollNumber)
-			}
 		}
-		isVerified := hasCollege && hasRoll
+		isVerified := hasCollege
 
 		profileRowWidget := func(gtx layout.Context) layout.Dimensions {
 			return m.profileRow.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -961,9 +939,9 @@ func (m *MoreScreen) LayoutHub(gtx layout.Context) layout.Dimensions {
 							}
 							sub := email
 							if isVerified {
-								sub = fmt.Sprintf("%s · %s", collegeText, rollText)
+								sub = collegeText
 							} else if sub == "" {
-								sub = "Change DP, add college & roll number, or sign out"
+								sub = "Change DP, add college name, or sign out"
 							}
 							return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 								layout.Rigid(func(gtx layout.Context) layout.Dimensions {

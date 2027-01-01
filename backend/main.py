@@ -7,6 +7,8 @@ import json
 import re
 import secrets
 import smtplib
+import time
+import uuid
 from urllib.parse import quote, unquote, urljoin, urlparse
 
 import httpx
@@ -839,9 +841,7 @@ def update_user_roll_number(payload: RollNumberUpdateRequest, current_user: dict
         raise HTTPException(status_code=400, detail="Please enter your college name.")
 
     roll = re.sub(r"\s+", " ", (payload.rollNumber or "").strip()).upper()
-    if not roll:
-        raise HTTPException(status_code=400, detail="Please enter your university roll number.")
-    if not _ROLL_NUMBER_PATTERN.match(roll):
+    if roll and not _ROLL_NUMBER_PATTERN.match(roll):
         raise HTTPException(
             status_code=400,
             detail="Roll number must be 3–40 characters (letters, numbers, '/', '-', or spaces).",
@@ -855,35 +855,49 @@ def update_user_roll_number(payload: RollNumberUpdateRequest, current_user: dict
         if not existing:
             raise HTTPException(status_code=404, detail="User record not found. Please sign in again.")
 
-        university = (existing["university"] or "MAKAUT").strip().lower()
-        conflict = conn.execute(
-            """
-            SELECT id FROM users
-            WHERE LOWER(COALESCE(university, 'MAKAUT')) = ?
-              AND UPPER(roll_number) = ?
-              AND id != ?
-            """,
-            (university, roll, existing["id"]),
-        ).fetchone()
-        if conflict:
-            raise HTTPException(
-                status_code=409,
-                detail="This university roll number is already linked to another account.",
-            )
+        if roll:
+            university = (existing["university"] or "MAKAUT").strip().lower()
+            conflict = conn.execute(
+                """
+                SELECT id FROM users
+                WHERE LOWER(COALESCE(university, 'MAKAUT')) = ?
+                  AND UPPER(roll_number) = ?
+                  AND id != ?
+                """,
+                (university, roll, existing["id"]),
+            ).fetchone()
+            if conflict:
+                raise HTTPException(
+                    status_code=409,
+                    detail="This university roll number is already linked to another account.",
+                )
 
-        conn.execute(
-            """
-            UPDATE users
-            SET college = ?,
-                roll_number = ?,
-                verification_status = CASE
-                    WHEN verification_status = 'blocked' THEN 'blocked'
-                    ELSE 'verified'
-                END
-            WHERE id = ?
-            """,
-            (college, roll, existing["id"]),
-        )
+            conn.execute(
+                """
+                UPDATE users
+                SET college = ?,
+                    roll_number = ?,
+                    verification_status = CASE
+                        WHEN verification_status = 'blocked' THEN 'blocked'
+                        ELSE 'verified'
+                    END
+                WHERE id = ?
+                """,
+                (college, roll, existing["id"]),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE users
+                SET college = ?,
+                    verification_status = CASE
+                        WHEN verification_status = 'blocked' THEN 'blocked'
+                        ELSE 'verified'
+                    END
+                WHERE id = ?
+                """,
+                (college, existing["id"]),
+            )
         updated = conn.execute("SELECT * FROM users WHERE id = ?", (existing["id"],)).fetchone()
 
     invalidate_user_cache(current_user["email"])
@@ -1253,7 +1267,7 @@ def create_resource_review(payload: CreateReviewRequest, current_user: dict = De
         clean_comment = clean_comment[:1000]
 
     rev_id = f"rev-{int(time.time() * 1000)}-{uuid.uuid4().hex[:5]}"
-    created_at = _now_iso()
+    created_at = datetime.now(timezone.utc).isoformat()
     user_email = str(current_user.get("email") or "").strip().lower()
     user_name = str(current_user.get("name") or user_email.split("@")[0] or "Student").strip()
 

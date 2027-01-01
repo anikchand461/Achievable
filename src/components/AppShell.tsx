@@ -124,9 +124,7 @@ export function AppShell({
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const avatarSrc = avatarOverride ?? session?.user?.image ?? null;
-  const isVerifiedTick = Boolean(
-    session?.user?.college?.trim() && session?.user?.rollNumber?.trim()
-  );
+  const isVerifiedTick = Boolean(session?.user?.college?.trim());
 
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

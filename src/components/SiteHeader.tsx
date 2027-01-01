@@ -66,19 +66,16 @@ export function SiteHeader() {
   const [tourOpen, setTourOpen] = useState(false);
   const [rollFormOpen, setRollFormOpen] = useState(false);
   const [collegeInput, setCollegeInput] = useState("");
-  const [rollInput, setRollInput] = useState("");
   const [rollSaving, setRollSaving] = useState(false);
   const [rollError, setRollError] = useState<string | null>(null);
   const moreRef = useRef<HTMLDivElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
 
-  const hasRollNumber = Boolean(session?.user?.rollNumber?.trim());
   const hasCollege = Boolean(session?.user?.college?.trim());
-  const isVerifiedTick = hasRollNumber && hasCollege;
+  const isVerifiedTick = hasCollege;
 
   const openVerificationForm = () => {
     setCollegeInput(session?.user?.college?.trim() ?? "");
-    setRollInput(session?.user?.rollNumber ?? "");
     setRollError(null);
     setRollFormOpen(true);
   };
@@ -86,13 +83,8 @@ export function SiteHeader() {
   const handleSaveRollNumber = async (e: React.FormEvent) => {
     e.preventDefault();
     const college = collegeInput.trim();
-    const value = rollInput.trim();
     if (!college) {
       setRollError("Please enter your college name.");
-      return;
-    }
-    if (!value) {
-      setRollError("Please enter your university roll number.");
       return;
     }
     if (rollSaving) return;
@@ -103,7 +95,7 @@ export function SiteHeader() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ college, rollNumber: value }),
+        body: JSON.stringify({ college }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -113,7 +105,6 @@ export function SiteHeader() {
       await refresh();
       setRollFormOpen(false);
       setCollegeInput("");
-      setRollInput("");
     } catch {
       setRollError("Network error while saving verification details.");
     } finally {
@@ -363,12 +354,12 @@ export function SiteHeader() {
                           {isVerifiedTick ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-[10px] font-semibold text-brand-text min-w-0">
                               <span className="truncate max-w-[140px]">
-                                {session.user.college} · {session.user.rollNumber}
+                                {session.user.college}
                               </span>
                             </span>
                           ) : (
                             <span className="text-[11px] text-muted-foreground">
-                              Add college &amp; roll no.
+                              Add college name
                             </span>
                           )}
                           <button
@@ -384,15 +375,6 @@ export function SiteHeader() {
                           <CollegeAutocomplete
                             value={collegeInput}
                             onChange={setCollegeInput}
-                            className="w-full rounded-lg border border-line bg-background px-2.5 py-1.5 text-[12px] text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
-                          />
-                          <input
-                            type="text"
-                            value={rollInput}
-                            onChange={(e) => setRollInput(e.target.value)}
-                            placeholder="University roll number (required)"
-                            maxLength={40}
-                            required
                             className="w-full rounded-lg border border-line bg-background px-2.5 py-1.5 text-[12px] text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
                           />
                           {rollError && (
@@ -411,7 +393,7 @@ export function SiteHeader() {
                             </button>
                             <button
                               type="submit"
-                              disabled={rollSaving || !collegeInput.trim() || !rollInput.trim()}
+                              disabled={rollSaving || !collegeInput.trim()}
                               className="rounded-full bg-brand px-3 py-1 text-[11px] font-semibold text-white hover:opacity-90 disabled:opacity-50 cursor-pointer"
                             >
                               {rollSaving ? "Saving..." : "Save"}
@@ -686,23 +668,14 @@ export function SiteHeader() {
                       className="text-[11px] font-semibold text-brand-text hover:underline cursor-pointer"
                     >
                       {isVerifiedTick
-                        ? `${session.user.college} · Roll: ${session.user.rollNumber} · Edit`
-                        : "Add college & roll number for verified tick"}
+                        ? `${session.user.college} · Edit`
+                        : "Add college name for verified tick"}
                     </button>
                   ) : (
                     <form onSubmit={handleSaveRollNumber} className="space-y-1.5">
                       <CollegeAutocomplete
                         value={collegeInput}
                         onChange={setCollegeInput}
-                        className="w-full rounded-lg border border-line bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
-                      />
-                      <input
-                        type="text"
-                        value={rollInput}
-                        onChange={(e) => setRollInput(e.target.value)}
-                        placeholder="University roll number (required)"
-                        maxLength={40}
-                        required
                         className="w-full rounded-lg border border-line bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
                       />
                       {rollError && (
@@ -721,7 +694,7 @@ export function SiteHeader() {
                         </button>
                         <button
                           type="submit"
-                          disabled={rollSaving || !collegeInput.trim() || !rollInput.trim()}
+                          disabled={rollSaving || !collegeInput.trim()}
                           className="rounded-full bg-brand px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50 cursor-pointer"
                         >
                           {rollSaving ? "Saving..." : "Save"}
