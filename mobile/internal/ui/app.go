@@ -769,6 +769,16 @@ func (a *App) handleDeepLink(rawURI string) {
 	if idx := strings.IndexByte(slug, '/'); idx != -1 {
 		slug = slug[:idx]
 	}
+	switch slug {
+	case "apna-college-dsa":
+		slug = "apna-college-java-dsa"
+	case "campusx-ml":
+		slug = "campusx-100-days-ml"
+	case "chai-aur-code":
+		slug = "chai-aur-code-fullstack"
+	case "swayam-plus":
+		slug = "swayam-plus-india"
+	}
 	for _, res := range a.explore.combinedResources() {
 		if res.Slug == slug {
 			a.OpenResource(res)
