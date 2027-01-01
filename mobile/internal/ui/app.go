@@ -1676,7 +1676,6 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 				rating = 5
 			}
 			slug := r.Slug
-			a.detailReviewEd.SetText("")
 			go func() {
 				rev, err := a.client.CreateReview(slug, rating, comment)
 				if err != nil {
@@ -1684,6 +1683,7 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 					return
 				}
 				if rev != nil {
+					a.detailReviewEd.SetText("")
 					a.detailRevMu.Lock()
 					if a.detailReviewsSlug == slug {
 						a.detailReviews = append([]api.ResourceReview{*rev}, a.detailReviews...)
@@ -1825,6 +1825,90 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 								return a.th.H2(gtx, fmt.Sprintf("Student Reviews (%d)", len(reviews)))
 							}),
+						}
+						if len(reviews) > 0 {
+							total := len(reviews)
+							sum := 0
+							var starCounts [6]int
+							for _, rev := range reviews {
+								sum += rev.Rating
+								if rev.Rating >= 1 && rev.Rating <= 5 {
+									starCounts[rev.Rating]++
+								}
+							}
+							avg := float64(sum) / float64(total)
+							revText := "reviews"
+							if total == 1 {
+								revText = "review"
+							}
+							revChildren = append(revChildren,
+								layout.Rigid(layout.Spacer{Height: 10}.Layout),
+								layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+									return a.th.Card(gtx, 12, func(gtx layout.Context) layout.Dimensions {
+										return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+											layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+												return layout.Inset{Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+													return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
+														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+															l := material.Label(a.th.Mat, unit.Sp(24), fmt.Sprintf("%.1f ★", avg))
+															l.Color = a.th.P.Text
+															l.Font.Weight = font.Bold
+															return l.Layout(gtx)
+														}),
+														layout.Rigid(layout.Spacer{Height: 2}.Layout),
+														layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+															return a.th.Caption(gtx, fmt.Sprintf("%d %s", total, revText))
+														}),
+													)
+												})
+											}),
+											layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+												var rows []layout.FlexChild
+												for s := 5; s >= 1; s-- {
+													star := s
+													cnt := starCounts[star]
+													if star < 5 {
+														rows = append(rows, layout.Rigid(layout.Spacer{Height: 4}.Layout))
+													}
+													rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+														return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+															layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+																return layout.Inset{Right: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+																	l := material.Label(a.th.Mat, unit.Sp(11), fmt.Sprintf("%d ★", star))
+																	l.Color = a.th.P.Text
+																	l.Font.Weight = font.Medium
+																	return l.Layout(gtx)
+																})
+															}),
+															layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+																barW := gtx.Constraints.Max.X
+																barH := gtx.Dp(6)
+																fillBox(gtx, image.Pt(barW, barH), 3, a.th.P.Surface2)
+																if cnt > 0 && total > 0 {
+																	fw := (barW * cnt) / total
+																	if fw < gtx.Dp(4) {
+																		fw = gtx.Dp(4)
+																	}
+																	fillBox(gtx, image.Pt(fw, barH), 3, color.NRGBA{R: 251, G: 191, B: 36, A: 255})
+																}
+																return layout.Dimensions{Size: image.Pt(barW, barH)}
+															}),
+															layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+																return layout.Inset{Left: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+																	return a.th.Caption(gtx, fmt.Sprintf("%d", cnt))
+																})
+															}),
+														)
+													}))
+												}
+												return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
+											}),
+										)
+									})
+								}),
+							)
+						}
+						revChildren = append(revChildren,
 							layout.Rigid(layout.Spacer{Height: 10}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 								return a.th.FlowWrap(gtx, 6, 6, 5, func(gtx layout.Context, si int) layout.Dimensions {
@@ -1839,7 +1923,7 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 								return a.th.PrimaryBtn(gtx, &a.detailReviewSubmitBtn, "Post Review")
 							}),
-						}
+						)
 
 						if reviewsLoading {
 							revChildren = append(revChildren,

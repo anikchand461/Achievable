@@ -14,7 +14,6 @@ export default function ProfilePage() {
   const user = session?.user;
 
   const [collegeDraft, setCollegeDraft] = useState<string | null>(null);
-  const [rollDraft, setRollDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveErr, setSaveErr] = useState<string | null>(null);
   const [saveOk, setSaveOk] = useState(false);
@@ -25,11 +24,10 @@ export default function ProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const college = collegeDraft ?? (user?.college?.trim() ?? "");
-  const rollNumber = rollDraft ?? (user?.rollNumber?.trim() ?? "");
 
   const avatarSrc = avatarOverride ?? user?.image ?? null;
   const initials = (user?.name ?? user?.email ?? "A").slice(0, 1).toUpperCase();
-  const isVerifiedTick = Boolean(user?.college?.trim() && user?.rollNumber?.trim());
+  const isVerifiedTick = Boolean(user?.college?.trim());
 
   const handleAvatarFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -85,13 +83,8 @@ export default function ProfilePage() {
   const handleSaveVerification = async (e: FormEvent) => {
     e.preventDefault();
     const trimmedCollege = college.trim();
-    const trimmedRoll = rollNumber.trim();
     if (!trimmedCollege) {
       setSaveErr("Please enter your college name.");
-      return;
-    }
-    if (!trimmedRoll) {
-      setSaveErr("Please enter your university roll number.");
       return;
     }
     setSaving(true);
@@ -103,7 +96,6 @@ export default function ProfilePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           college: trimmedCollege,
-          rollNumber: trimmedRoll,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -240,25 +232,6 @@ export default function ProfilePage() {
           />
         </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="profile-roll" className="text-xs font-medium text-foreground">
-            University Roll Number
-          </label>
-          <input
-            id="profile-roll"
-            type="text"
-            value={rollNumber}
-            onChange={(e) => {
-              setRollDraft(e.target.value);
-              setSaveOk(false);
-            }}
-            placeholder="e.g. 10300124029"
-            maxLength={40}
-            required
-            className="w-full rounded-xl border border-line bg-background px-3.5 py-2.5 text-sm text-foreground placeholder:text-faint focus:border-brand focus:outline-none"
-          />
-        </div>
-
         {saveErr && (
           <p className="text-xs text-rose-500">{saveErr}</p>
         )}
@@ -272,7 +245,7 @@ export default function ProfilePage() {
         <div className="pt-1">
           <button
             type="submit"
-            disabled={saving || !college.trim() || !rollNumber.trim()}
+            disabled={saving || !college.trim()}
             className="btn-hive px-5 py-2.5 text-sm disabled:opacity-50 cursor-pointer"
           >
             {saving ? "Saving..." : "Save & Get Verified Tick"}

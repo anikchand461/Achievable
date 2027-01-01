@@ -52,11 +52,12 @@ export function ResourceReviews({
       const res = await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ slug, rating, comment: trimmed }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data?.error ?? "Failed to post review.");
+        setError(data?.error ?? data?.detail ?? "Failed to post review.");
         return;
       }
       if (data?.review) {
@@ -77,6 +78,7 @@ export function ResourceReviews({
     try {
       const res = await fetch(`/api/reviews?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
+        credentials: "include",
       });
       if (res.ok) {
         setReviews((prev) => prev.filter((r) => r.id !== id));
@@ -113,6 +115,61 @@ export function ResourceReviews({
           </div>
         )}
       </div>
+
+      {reviews.length > 0 && (() => {
+        const total = reviews.length;
+        const avg = reviews.reduce((sum, r) => sum + r.rating, 0) / total;
+        return (
+          <div className="grid gap-4 sm:grid-cols-[auto_1fr] items-center rounded-2xl border border-line bg-surface-2 p-4 sm:p-5">
+            <div className="flex sm:flex-col items-center sm:items-start gap-3 sm:gap-1.5 sm:pr-5 sm:border-r sm:border-line">
+              <div className="flex items-baseline gap-1.5">
+                <span className="text-3xl font-bold tracking-tight text-foreground">
+                  {avg.toFixed(1)}
+                </span>
+                <span className="text-sm font-medium text-muted-foreground">/ 5</span>
+              </div>
+              <div className="flex items-center gap-0.5 text-amber-400">
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <Star
+                    key={s}
+                    className={`h-3.5 w-3.5 ${
+                      s <= Math.round(avg)
+                        ? "fill-amber-400 text-amber-400"
+                        : "text-muted-foreground/30"
+                    }`}
+                  />
+                ))}
+              </div>
+              <span className="text-xs text-muted-foreground">
+                {total} {total === 1 ? "review" : "reviews"}
+              </span>
+            </div>
+
+            <div className="space-y-1.5 min-w-0">
+              {[5, 4, 3, 2, 1].map((star) => {
+                const count = reviews.filter((r) => r.rating === star).length;
+                const pct = Math.round((count / total) * 100);
+                return (
+                  <div key={star} className="flex items-center gap-2.5 text-xs">
+                    <span className="w-7 shrink-0 font-medium text-foreground tabular-nums">
+                      {star} ★
+                    </span>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-background/80 shadow-[inset_0_0_0_1px_var(--line)]">
+                      <div
+                        className="h-full rounded-full bg-amber-400 transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="w-8 shrink-0 text-right text-muted-foreground tabular-nums">
+                      {count}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {isAuthenticated ? (
         <form
