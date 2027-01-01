@@ -21,16 +21,46 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : process.env.VERCEL === "1"
+        ? "https://campushivee.vercel.app"
+        : "http://localhost:3000");
+
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"
-  ),
+  metadataBase: new URL(siteUrl),
   title: {
     default: "CampusHive: resources worth your time",
     template: "%s · CampusHive",
   },
   description:
     "Curated courses, cheat sheets, tools, and books for students and developers — free, freemium, and worth-it paid picks.",
+  openGraph: {
+    type: "website",
+    siteName: "CampusHive",
+    title: "CampusHive: resources worth your time",
+    description:
+      "Curated courses, cheat sheets, tools, and books for students and developers — free, freemium, and worth-it paid picks.",
+    images: [
+      {
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "CampusHive: resources worth your time",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "CampusHive: resources worth your time",
+    description:
+      "Curated courses, cheat sheets, tools, and books for students and developers — free, freemium, and worth-it paid picks.",
+    images: ["/opengraph-image"],
+  },
 };
 
 export default function RootLayout({

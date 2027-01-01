@@ -610,12 +610,6 @@ func (e *ExploreScreen) Layout(gtx layout.Context) layout.Dimensions {
 											}
 											return th.Badge(gtx, fmt.Sprintf("%s · %s", r.Type, r.Pricing), bBg, bFg)
 										}),
-										layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-											return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
-										}),
-										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-											return th.Badge(gtx, fmt.Sprintf("%d/9", r.Score), th.P.SuccessSoft, th.P.Success)
-										}),
 									)
 								}),
 								layout.Rigid(layout.Spacer{Height: 6}.Layout),

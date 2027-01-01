@@ -1757,7 +1757,7 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 								if addedBy == "" {
 									addedBy = "CampusHive"
 								}
-								return a.th.Caption(gtx, fmt.Sprintf("%s · Rubric Score: %d/9 · Added by %s", r.Domain, r.Score, addedBy))
+								return a.th.Caption(gtx, fmt.Sprintf("%s · Added by %s", r.Domain, addedBy))
 							}),
 							layout.Rigid(layout.Spacer{Height: 12}.Layout),
 							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -1776,42 +1776,6 @@ func (a *App) layoutResourceDetail(gtx layout.Context) layout.Dimensions {
 									layout.Rigid(layout.Spacer{Width: 8}.Layout),
 									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 										return a.th.ShareIconBtn(gtx, &a.detailShareBtn)
-									}),
-								)
-							}),
-						)
-					})
-				}),
-				layout.Rigid(layout.Spacer{Height: 12}.Layout),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return a.th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return a.th.H2(gtx, "Editorial Review")
-							}),
-							layout.Rigid(layout.Spacer{Height: 6}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return a.th.Muted(gtx, r.Review)
-							}),
-						)
-					})
-				}),
-				layout.Rigid(layout.Spacer{Height: 12}.Layout),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return a.th.Card(gtx, 16, func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return a.th.CircularGauge(gtx, float32(r.Score)/9.0, 62, a.th.P.Success, fmt.Sprintf("%d/9", r.Score))
-							}),
-							layout.Rigid(layout.Spacer{Width: 14}.Layout),
-							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-								return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return a.th.H2(gtx, "9-Point Rubric")
-									}),
-									layout.Rigid(layout.Spacer{Height: 4}.Layout),
-									layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-										return a.th.Muted(gtx, "Depth, Clarity & Practicality combined curation score.")
 									}),
 								)
 							}),

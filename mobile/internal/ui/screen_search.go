@@ -83,7 +83,7 @@ func (s *SearchScreen) collectResults(q string) []searchResult {
 			if match(res.Title, res.Summary, res.Domain, res.Shelf, res.Type, strings.Join(res.Tags, " ")) {
 				out = append(out, searchResult{score: lastScore,
 					Category: "Resources",
-					Badge:    fmt.Sprintf("%s · %s · %d/9", data.ShelfName(res.Shelf), res.Type, res.Score),
+					Badge:    fmt.Sprintf("%s · %s", data.ShelfName(res.Shelf), res.Type),
 					Title:    res.Title,
 					Subtitle: res.Summary,
 					ThumbKey:    res.Slug,
