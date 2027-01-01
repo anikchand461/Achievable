@@ -11,6 +11,7 @@ import {
   getResourcesByShelf,
 } from "@/data/resources";
 import { getShelfBySlug } from "@/data/shelves";
+import resourceThumbnails from "@/data/resource-thumbnails.json";
 import { type StoredSubmission } from "@/lib/submissions-store";
 import { getBackendUrl } from "@/lib/backend";
 
@@ -93,9 +94,36 @@ export async function generateMetadata({
   const { slug } = await params;
   const resolved = await resolveResource(slug, true);
   if (!resolved) return { title: "Resource" };
+
+  const thumbMap = resourceThumbnails as Record<string, string | undefined>;
+  const rawThumb = resolved.resource.thumbnailUrl || thumbMap[resolved.resource.slug];
+  const validThumb =
+    rawThumb &&
+    (rawThumb.startsWith("/") ||
+      rawThumb.startsWith("https://") ||
+      rawThumb.startsWith("http://"))
+      ? rawThumb
+      : undefined;
+
+  const images = validThumb
+    ? [validThumb, "/opengraph-image"]
+    : ["/opengraph-image"];
+
   return {
     title: resolved.resource.title,
     description: resolved.resource.summary,
+    openGraph: {
+      type: "article",
+      title: resolved.resource.title,
+      description: resolved.resource.summary,
+      images,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: resolved.resource.title,
+      description: resolved.resource.summary,
+      images,
+    },
   };
 }
 
